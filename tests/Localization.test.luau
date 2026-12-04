@@ -59,6 +59,18 @@ equal(L.source("Permanent • R$ 99", "zh-tw"), "永久 • R$ 99")
 equal(L.source("15 min • R$ 99", "zh-cn"), "15 分钟 • R$ 99")
 equal(L.source("FROST DUST  /  3 CR PER UNIT", "zh-cn"), "冰霜月尘 / 每单位 3 金币")
 equal(L.source("长按清扫", "zh-cn"), "长按清扫") -- Property-change callbacks are idempotent.
+equal(L.source("Cargo full · 22 m", "zh-cn"), "背包已满 · 22 米")
+equal(L.source("Cargo full · 22 m", "zh-tw"), "背包已滿 · 22 公尺")
+equal(L.source("Cargo full · 22 m", "en-us"), "Cargo full · 22 m")
+equal(L.source("2.2 / 4.0 KG", "zh-cn"), "2.2 / 4.0 千克")
+equal(L.source("0.0 / 2.2 KG", "zh-tw"), "0.0 / 2.2 公斤")
+equal(L.source("Third person [V]", "zh-tw"), "第三人稱 [V]")
+equal(L.source("Party code: DISPATCH · Share it with friends", "zh-cn"), "组队码：DISPATCH · 分享给好友")
+equal(L.source("Pilot Toothbrush", "zh-cn"), "玩家 Toothbrush")
+equal(L.original("背包已滿 · 22 公尺"), "Cargo full · 22 m")
+equal(L.original("2.2 / 4.0 千克"), "2.2 / 4.0 KG")
+equal(L.original("第三人稱 [V]"), "Third person [V]")
+equal(L.original("组队码：DISPATCH · 分享给好友"), "Party code: DISPATCH · Share it with friends")
 
 local function printfKinds(value)
 	return value:gsub("%%%%", ""):gsub("[^%%]", "") -- Count unescaped format specifiers.
@@ -76,16 +88,26 @@ for _, row in Catalog do
 	equal(L.t(row.key or row[1], nil, "zh-tw"), row[3])
 	if row[1]:find("%%") then
 		local args = {}
-		for kind in row[1]:gsub("%%%%", ""):gmatch("%%[0-9]*([dsg])") do
-			table.insert(args, if kind == "s" then "Toothbrush" elseif kind == "g" then 0.8 else 17)
+		for kind in row[1]:gsub("%%%%", ""):gmatch("%%[0-9]*%.?[0-9]*([dsfg])") do
+			table.insert(args, if kind == "s" then "Toothbrush" elseif kind == "g" or kind == "f" then 0.8 else 17)
 		end
 		local source = string.format(row[1], table.unpack(args))
 		equal(L.source(source, "en-us"), source)
 		args = table.clone(args)
 		for i, value in args do
-			if type(value) == "string" then args[i] = L.source(value, "zh-cn") end
+			if type(value) == "string" and not row.literalArguments then args[i] = L.source(value, "zh-cn") end
 		end
-		equal(L.source(source, "zh-cn"), string.format(row[2], table.unpack(args)))
+		local simplified = string.format(row[2], table.unpack(args))
+		equal(L.source(source, "zh-cn"), simplified)
+		equal(L.source(L.original(simplified), "zh-cn"), simplified)
+		for i, value in args do
+			if type(value) == "string" and not row.literalArguments then
+				args[i] = L.source(L.original(value), "zh-tw")
+			end
+		end
+		local traditional = string.format(row[3], table.unpack(args))
+		equal(L.source(source, "zh-tw"), traditional)
+		equal(L.source(L.original(traditional), "zh-tw"), traditional)
 	end
 end
 print(("Localization: %d checks passed (%d catalog entries)"):format(checks, #Catalog))

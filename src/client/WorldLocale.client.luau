@@ -1,0 +1,5 @@
+-- Compatibility entry point for main. Localize.client owns MoonLocalized world
+-- labels/prompts, including locale changes. Do not also write MoonChineseText:
+-- that legacy simplified-only fallback overwrites Traditional Chinese and loses
+-- the authored English source. Roblox's native AutoLocalize is disabled per node
+-- by Localize.client so the two translators cannot fight over the same text.

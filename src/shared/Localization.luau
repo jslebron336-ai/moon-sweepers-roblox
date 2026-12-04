@@ -13,17 +13,21 @@ function Localization.locale(localeId)
 end
 
 local function currentLocale()
-	return if game then game:GetService("LocalizationService").RobloxLocaleId else "en"
+	if not game then return "en" end
+	local override = game:GetService("RunService"):IsStudio() and workspace:GetAttribute("MoonStudioLocale")
+	return if type(override) == "string" then override else game:GetService("LocalizationService").RobloxLocaleId
 end
 
 local entries = {}
 local templates = {}
+local originalSources = {}
+local translatedTemplates = {}
 local function escape(text)
 	return (text:gsub("([%^%$%(%)%%%.%[%]%*%+%-%?])", "%%%1"))
 end
 
 -- Only the checked-in catalog's printf templates are patterns, never arbitrary text.
-local function compile(source)
+local function compile(source, singleTokenArguments)
 	local parts, kinds = {}, {}
 	local index = 1
 	while index <= #source do
@@ -32,11 +36,12 @@ local function compile(source)
 			table.insert(parts, "%%")
 			index += 2
 		elseif char == "%" then
-			local token = source:sub(index):match("^%%[0-9]*[dsg]")
+			local token = source:sub(index):match("^%%[0-9]*%.?[0-9]*[dsfg]")
 			assert(token, "Unsupported localization format: " .. source)
 			local kind = token:sub(-1)
 			table.insert(kinds, kind)
-			table.insert(parts, if kind == "s" then "(.-)" elseif kind == "g" then "(%d+%.?%d*)" else "(%d+)")
+			table.insert(parts, if kind == "s" then (if singleTokenArguments then "(%S+)" else "(.-)")
+				elseif kind == "g" or kind == "f" then "(%d+%.?%d*)" else "(%d+)")
 			index += #token
 		else
 			table.insert(parts, escape(char))
@@ -54,12 +59,22 @@ for _, row in Catalog do
 		entries[row.key] = row
 	end
 	if row[1]:find("%%") then
-		local pattern, kinds = compile(row[1])
+		local pattern, kinds = compile(row[1], row.singleTokenArguments)
 		table.insert(templates, { row = row, pattern = pattern, kinds = kinds })
+	end
+	for index = 2, 3 do
+		originalSources[row[index]] = row[1]
+		if row[1]:find("%%") then
+			local pattern, kinds = compile(row[index], row.singleTokenArguments)
+			table.insert(translatedTemplates, { row = row, pattern = pattern, kinds = kinds })
+		end
 	end
 end
 -- Specific templates take priority over general number/name templates.
 table.sort(templates, function(a, b)
+	return #a.row[1] > #b.row[1]
+end)
+table.sort(translatedTemplates, function(a, b)
 	return #a.row[1] > #b.row[1]
 end)
 
@@ -93,7 +108,11 @@ local function translate(source, index, depth)
 		local values = { source:match(template.pattern) }
 		if #values == #template.kinds and #values > 0 then
 			for i, kind in template.kinds do
-				values[i] = if kind == "s" then translate(values[i], index, depth + 1) else tonumber(values[i])
+				if kind ~= "s" then
+					values[i] = tonumber(values[i])
+				elseif not template.row.literalArguments then
+					values[i] = translate(values[i], index, depth + 1)
+				end
 			end
 			return string.format(template.row[index] or template.row[1], table.unpack(values))
 		end
@@ -116,6 +135,33 @@ end
 function Localization.source(source, localeId)
 	local index = column(localeId)
 	return if index == 1 then source else translate(source, index, 0)
+end
+
+-- Main can create UI/tools with T(...) already translated. Recover a controlled
+-- catalog source before binding, so those nodes can also switch back to English.
+-- Same scope restriction as source(): never use for user input or player names.
+local function original(source, depth)
+	if entries[source] then return source end
+	if originalSources[source] then return originalSources[source] end
+	if depth > 5 or not source:find("[\128-\255]") then return source end
+	for _, template in translatedTemplates do
+		local values = { source:match(template.pattern) }
+		if #values == #template.kinds and #values > 0 then
+			for i, kind in template.kinds do
+				if kind ~= "s" then
+					values[i] = tonumber(values[i])
+				elseif not template.row.literalArguments then
+					values[i] = original(values[i], depth + 1)
+				end
+			end
+			return string.format(template.row[1], table.unpack(values))
+		end
+	end
+	return source
+end
+
+function Localization.original(source)
+	return original(source, 0)
 end
 
 return Localization

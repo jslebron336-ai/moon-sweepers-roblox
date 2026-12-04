@@ -2,6 +2,7 @@
 local Players = game:GetService("Players")
 local LocalizationService = game:GetService("LocalizationService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
 local L = require(ReplicatedStorage:WaitForChild("MoonSweepers"):WaitForChild("Localization"))
 local player = Players.LocalPlayer
 local screens = {
@@ -9,13 +10,17 @@ local screens = {
 	["Lunar Drone Bay"] = true,
 	["Lunar Outfitters"] = true,
 	["Lunar Dispatch"] = true,
+	["Lunar Action Dock"] = true,
+	["Upgrade Stations"] = true,
+	["Moon Parties"] = true,
+	["SweepCamera"] = true,
 }
 local bound = setmetatable({}, { __mode = "k" })
 
 local function bind(object, property)
 	bound[object] = bound[object] or {}
 	if bound[object][property] then return end
-	local source = object[property]
+	local source = L.original(object[property])
 	local lastTranslation
 	local connection
 	local function refresh()
@@ -25,7 +30,7 @@ local function bind(object, property)
 		local current = object[property]
 		-- Keep the authored text: our own property-change callback must not replace
 		-- it with Chinese, or a later locale change could not restore English.
-		if current ~= lastTranslation then source = current end
+		if current ~= lastTranslation then source = L.original(current) end
 		local translated = L.source(source)
 		lastTranslation = translated
 		if current ~= translated then
@@ -47,19 +52,24 @@ end
 
 -- Studio's language emulator (and app settings) can initialize after the GUI.
 -- A locale change itself does not trigger any Text/ActionText property signal.
-LocalizationService:GetPropertyChangedSignal("RobloxLocaleId"):Connect(function()
+local function refreshAll()
 	for _, properties in bound do
 		for _, refresh in properties do refresh() end
 	end
-end)
+end
+LocalizationService:GetPropertyChangedSignal("RobloxLocaleId"):Connect(refreshAll)
+workspace:GetAttributeChangedSignal("MoonStudioLocale"):Connect(refreshAll)
 
 local function text(object)
 	if object:IsA("TextLabel") or object:IsA("TextButton") then
 		bind(object, "Text")
+	elseif object:IsA("TextBox") then
+		-- Localize the hint, never the player's typed party code or other input.
+		bind(object, "PlaceholderText")
 	elseif object:IsA("ProximityPrompt") then
 		bind(object, "ActionText")
 		bind(object, "ObjectText")
-	elseif object:IsA("Tool") and object:GetAttribute("MoonSweeper") then
+	elseif object:IsA("Tool") and (object:GetAttribute("MoonSweeper") or object:GetAttribute("MoonBuildHammer")) then
 		bind(object, "Name")
 		bind(object, "ToolTip")
 	end
@@ -91,6 +101,9 @@ workspace.ChildAdded:Connect(function(object)
 end)
 local outpost = workspace:FindFirstChild("Lunar Outpost 07")
 if outpost then watch(outpost) end
+-- Main tags world labels/prompts before parenting; also cover tagged build/airlock UI.
+CollectionService:GetInstanceAddedSignal("MoonLocalized"):Connect(text)
+for _, object in CollectionService:GetTagged("MoonLocalized") do text(object) end
 watch(player:WaitForChild("Backpack"))
 player.ChildAdded:Connect(function(object)
 	if object:IsA("Backpack") then watch(object) end

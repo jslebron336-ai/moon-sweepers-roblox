@@ -41,10 +41,26 @@ not need structural edits. Mark already-translated GUI objects `Localized=true`
 and user-authored content `LocalizationSkip=true`; register new ScreenGui names
 in `src/client/Localize.client.luau`. Do not translate internal instance identifiers.
 
+Main's `Strings.forLocale(locale)` / `PlayerLocale(player)` API still returns a
+`T(source, ...)` formatter, now backed by the same three-language catalog rather
+than a second Simplified-Chinese-only dictionary. The client uses the Roblox app
+locale, the server retains each player's locale, and Studio's `MoonStudioLocale`
+override is preserved. Printf arguments (including player names and party codes)
+are never translated by this formatter; translate controlled tool names explicitly
+before inserting them. Catalog templates with literal names/codes use
+`literalArguments=true` so the source adapter also leaves them untouched.
+`WorldLocale.client.luau` is a compatibility entry point only: the scoped adapter
+owns `MoonLocalized` world labels/prompts, avoiding competing native or
+Simplified-Chinese writers. New main UI includes the action dock, upgrade picker,
+mobile hammer hotbar, moon parties, decimal cargo weight and metre distances.
+
 Run `luau tests/Localization.test.luau` for language aliases, fallback, interpolation,
 and dynamic notification coverage. Run `python3 tests/Localize.test.py` for the
 runtime adapter's late locale initialization, language switching, and UI lifecycle
-regressions (requires the Luau CLI). In Studio, select Chinese in the localization
+regressions (requires the Luau CLI).
+Run `python3 tests/PlayerLocale.test.py` for the legacy formatter API, app/player
+locale precedence, Studio override, Traditional Chinese and literal arguments.
+In Studio, select Chinese in the localization
 emulator, restart Play, and confirm the client's `RobloxLocaleId` is `zh-cn`;
 check labels, sales/upgrades, both shops, daily rewards,
 respawned tools and world signs on desktop and phone viewports. Switch to English
