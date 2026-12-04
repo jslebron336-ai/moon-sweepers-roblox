@@ -39,6 +39,9 @@ do
 		assert(bottom >= 8 + 58 + 8)
 		assert(math.round(9 + 316 * MobileActionLayout.statsScale(width, height, 9, 316)) <= dockLeft - 12)
 	end
+	assert(MobileActionLayout.promptClearance(830, 184, 76, 610, 88, 490, 63) == 147)
+	assert(MobileActionLayout.promptClearance(830, 184, 76, 610, 88, 490, 0) == 75)
+	assert(MobileActionLayout.promptClearance(1180, 184, 76, 1010, 92, 886, 66) == 75)
 	print("Moon Sweepers mobile control spacing: all assertions passed")
 end
 

@@ -18,4 +18,17 @@ function MobileActionLayout.fit(width: number, height: number, jumpLeft: number?
 	return right, if width < 440 then 108 else 76, sweepSize, right - sweepSize - gap, autoSize
 end
 
+function MobileActionLayout.promptClearance(width: number, promptWidth: number, buttonBottom: number,
+	sweepRight: number, sweepSize: number, autoRight: number, autoSize: number): number
+	local left, right = (width - promptWidth) / 2, (width + promptWidth) / 2
+	local clearance = 75
+	if right > sweepRight - sweepSize and left < sweepRight then
+		clearance = math.max(clearance, buttonBottom + sweepSize + 8)
+	end
+	if autoSize > 0 and right > autoRight - autoSize and left < autoRight then
+		clearance = math.max(clearance, buttonBottom + autoSize + 8)
+	end
+	return clearance
+end
+
 return MobileActionLayout

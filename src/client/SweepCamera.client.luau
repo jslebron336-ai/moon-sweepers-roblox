@@ -19,7 +19,7 @@ gui.ResetOnSpawn = false
 gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 gui.Parent = playerGui
 
-local toggle, caption = ActionDock.add(playerGui, 3, "◎", T("Third person"), Color3.fromRGB(255, 202, 123))
+local toggle = ActionDock.add(playerGui, 3, "camera", T("Third person"), Color3.fromRGB(255, 202, 123))
 
 local crosshair = Instance.new("TextLabel")
 crosshair.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -60,7 +60,8 @@ local function setMode(value)
 	player.CameraMinZoomDistance = if first then initialMin else math.clamp(4, initialMin, player.CameraMaxZoomDistance)
 	player.CameraMode = if first then Enum.CameraMode.LockFirstPerson else Enum.CameraMode.Classic
 	local label = T(if first then "Third person" else "First person")
-	caption.Text = if UserInputService.TouchEnabled then label else T("%s [V]", label)
+	toggle.Name = if UserInputService.TouchEnabled then label else T("%s [V]", label)
+	toggle.BackgroundColor3 = if first then Color3.fromRGB(255, 202, 123) else Color3.fromRGB(112, 245, 223)
 end
 
 local function choose(value)

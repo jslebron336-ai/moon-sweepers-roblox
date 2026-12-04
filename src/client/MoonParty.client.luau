@@ -22,7 +22,7 @@ local function make(class, parent, props)
 end
 
 local playerGui = player:WaitForChild("PlayerGui")
-local launch = Dock.add(playerGui, 4, "◉", T("MOONS"), ice)
+local launch = Dock.add(playerGui, 4, "moons", T("MOONS"), ice)
 local gui = make("ScreenGui", playerGui, {
 	Name = "Moon Parties", ResetOnSpawn = false, Enabled = false, DisplayOrder = 12,
 	ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets,

@@ -4,6 +4,7 @@ local T = require(ReplicatedStorage:WaitForChild("MoonSweepers"):WaitForChild("P
 local Rules = require(ReplicatedStorage.MoonSweepers.Rules)
 local TweenService = game:GetService("TweenService")
 local MobileActionLayout = require(script.Parent.MobileActionLayout)
+local ButtonStyle = require(script.Parent.ButtonStyle)
 
 local View = {}
 
@@ -226,23 +227,26 @@ function View.create(playerGui, touch)
 	local function mobileButton(tint)
 		local button = new("TextButton", viewport, {
 			AnchorPoint = Vector2.new(1, 1), Text = "",
-			Font = Enum.Font.SourceSansBold, TextSize = 18, TextWrapped = true, TextColor3 = navy,
 			BorderSizePixel = 0, BackgroundColor3 = tint, Visible = false,
 		})
-		new("UICorner", button, { CornerRadius = UDim.new(0.5, 0) })
-		outline(button, white)
-		return button
+		local body = ButtonStyle.face(button, UDim.new(0.5, 0), true, true)
+		local caption = new("TextLabel", body, {
+			Position = UDim2.fromScale(0.09, 0.15), Size = UDim2.fromScale(0.82, 0.65),
+			Text = "", TextColor3 = ButtonStyle.ink, TextScaled = true, TextWrapped = true,
+			Font = Enum.Font.SourceSansBold, BackgroundTransparency = 1,
+		})
+		new("UITextSizeConstraint", caption, { MaxTextSize = 21 })
+		return button, caption
 	end
-	local sweep = mobileButton(View.ice)
-	local auto = mobileButton(View.lilac)
+	local sweep, sweepCaption = mobileButton(View.ice)
+	local auto, autoCaption = mobileButton(View.lilac)
 
 	local action = new("TextButton", viewport, {
 		Size = pos(184, 42), AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -67), BackgroundColor3 = View.ice,
 		Text = "", BorderSizePixel = 0, Visible = false, AutoButtonColor = false,
 	})
-	round(action, 12)
-	outline(action, Color3.fromRGB(220, 250, 247))
+	ButtonStyle.face(action, UDim.new(0, 12), false, false)
 	local primary = text(action, 6, 3, 172, 20, "", 14, navy, Enum.Font.GothamBold)
 	local secondary = text(action, 6, 21, 172, 15, "", 11, navy, Enum.Font.GothamMedium)
 	primary.TextXAlignment, secondary.TextXAlignment = Enum.TextXAlignment.Center, Enum.TextXAlignment.Center
@@ -278,9 +282,6 @@ function View.create(playerGui, touch)
 		restingScale = math.clamp(size.X / 335, 0.9, 1)
 		actionScale.Scale = restingScale
 		local clearance = if touch then 75 else 68
-		action.Position = UDim2.new(0.5, 0, 1, -clearance)
-		fullPill.Position = UDim2.new(0.5, 0, 1, -clearance - (if action.Visible then 48 else 0))
-		toast.Position = UDim2.new(0.5, 0, 1, -clearance - (if fullPill.Visible and action.Visible then 81 else 41))
 		if touch then
 			local jumpLeft = if jump and jump:IsDescendantOf(playerGui) and jump.AbsoluteSize.X > 0
 				then jump.AbsolutePosition.X - viewport.AbsolutePosition.X else nil
@@ -288,7 +289,14 @@ function View.create(playerGui, touch)
 			sweep.Size, auto.Size = pos(sweepSize, sweepSize), pos(autoSize, autoSize)
 			sweep.Position = UDim2.new(0, right, 1, -bottom)
 			auto.Position = UDim2.new(0, autoRight, 1, -bottom)
+			if action.Visible and sweep.Visible then
+				clearance = MobileActionLayout.promptClearance(size.X, 184 * restingScale, bottom,
+					right, sweepSize, autoRight, if auto.Visible then autoSize else 0)
+			end
 		end
+		action.Position = UDim2.new(0.5, 0, 1, -clearance)
+		fullPill.Position = UDim2.new(0.5, 0, 1, -clearance - (if action.Visible then 48 else 0))
+		toast.Position = UDim2.new(0.5, 0, 1, -clearance - (if fullPill.Visible and action.Visible then 81 else 41))
 		toastScale = math.min(1, (size.X - 18) / 304)
 		toastMotion.Scale = math.max(0.3, toastScale)
 	end
@@ -319,10 +327,16 @@ function View.create(playerGui, touch)
 		sweep = sweep,
 		auto = auto,
 		showMobile = function(visible, equipped, enabled, toggled)
-			sweep.Visible, auto.Visible = touch and visible, touch and visible and equipped
+			local showSweep, showAuto = touch and visible, touch and visible and equipped
+			if sweep.Visible ~= showSweep or auto.Visible ~= showAuto then
+				sweep.Visible, auto.Visible = showSweep, showAuto
+				if action.Visible then
+					fit()
+				end
+			end
 			sweep.Interactable, auto.Interactable = enabled, enabled or toggled
-			sweep.Text = if equipped then T("SWEEP") else T("EQUIP")
-			auto.Text = if toggled then T("AUTO ON") else T("AUTO OFF")
+			sweepCaption.Text = if equipped then T("SWEEP") else T("EQUIP")
+			autoCaption.Text = if toggled then T("AUTO ON") else T("AUTO OFF")
 			auto.BackgroundColor3 = if toggled then View.ice else View.lilac
 		end,
 		showCompass = function(captions, angle, target)

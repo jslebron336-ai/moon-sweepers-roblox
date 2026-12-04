@@ -44,7 +44,7 @@ local function button(parent, x, y, w, h, text)
 end
 
 local playerGui = player:WaitForChild("PlayerGui")
-local launcher, _, badge = ActionDock.add(playerGui, 1, "≡", T("MISSIONS"), cyan)
+local launcher, setBadgeCount = ActionDock.add(playerGui, 1, "missions", T("MISSIONS"), cyan)
 local backdrop = make("ScreenGui", playerGui, {
 	Name = "Dispatch Backdrop", ResetOnSpawn = false, DisplayOrder = 10,
 	IgnoreGuiInset = true, ScreenInsets = Enum.ScreenInsets.None, ClipToDeviceSafeArea = false, Enabled = false,
@@ -113,7 +113,7 @@ end
 
 local function render()
 	local available = reward and not reward.claimed
-	badge.Visible = available == true
+	setBadgeCount(if available then 1 else 0)
 	claim.Active = available == true and not waiting
 	claim.Interactable = claim.Active
 	claim.BackgroundColor3 = if claim.Active then cyan else blue
