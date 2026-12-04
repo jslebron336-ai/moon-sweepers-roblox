@@ -44,6 +44,8 @@ shared:SetAttribute("GuideSweep", zones[1].tiles[math.ceil(Rules.Zones[1].column
 shared:SetAttribute("GuideSell", depot.Parent.Position)
 shared:SetAttribute("GuideUpgrade", toolShop.Parent.Position)
 shared:SetAttribute("GuideBackpack", packShop.Parent.Position)
+shared:SetAttribute("UpgradeTerminal", toolShop.Parent.CFrame)
+shared:SetAttribute("BackpackTerminal", packShop.Parent.CFrame)
 shared:SetAttribute("GuideDrone", droneShop.Parent.Position)
 shared:SetAttribute("GuideGlacier", zones[2].entry.Parent.Position)
 local cleanedTiles = create("IntValue", "CleanedTiles", shared, 0)
@@ -325,6 +327,7 @@ local function addPlayer(player)
 	end)
 	updateOnboarding()
 	local function onCharacter(character)
+		player:SetAttribute("MoonReturnAirlock", nil)
 		giveSweeper(player, state, character)
 		BuildService.giveHammer(state, character)
 		if state.funnel then
@@ -697,12 +700,14 @@ for _, zone in zones do
 				return
 			end
 			moveThroughAirlock(player, root, zone.arrival)
+			player:SetAttribute("MoonReturnAirlock", zone.exit.Parent.Position)
 			if zone == zones[2] then
 				state.markOnboarding(Onboarding.ReachedGlacier)
 			end
 		end)
 		onStation(zone.exit, function(player, _, root)
 			moveThroughAirlock(player, root, zone.returnPoint)
+			player:SetAttribute("MoonReturnAirlock", nil)
 		end)
 	end
 end

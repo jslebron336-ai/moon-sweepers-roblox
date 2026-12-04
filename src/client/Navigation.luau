@@ -2,13 +2,14 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local Rules = require(shared:WaitForChild("Rules"))
+local Onboarding = require(shared:WaitForChild("Onboarding"))
 local Navigation = {}
 
 Navigation.labels = {
 	Sweep = "Dust field", Sell = "Deposit", Upgrade = "Tools", Backpack = "Backpack",
-	Build = "Build socket", Drone = "05 Drones", Glacier = "Glacier Rift",
+	Build = "Build socket", Drone = "05 Drones", Glacier = "Glacier Rift", Return = "Return to depot",
 }
-Navigation.icons = { Sweep = "✦", Sell = "↓", Upgrade = "↑", Backpack = "▣", Build = "+", Drone = "✦", Glacier = "↑" }
+Navigation.icons = { Sweep = "✦", Sell = "↓", Upgrade = "↑", Backpack = "▣", Build = "+", Drone = "✦", Glacier = "↑", Return = "↑" }
 
 function Navigation.target(player, step)
 	if step == "Glacier" then
@@ -41,12 +42,14 @@ function Navigation.distance(from, to)
 	return math.round(math.sqrt(dx * dx + dz * dz) * Rules.MetresPerStud)
 end
 
-function Navigation.shopWaypoint(player)
-	local target = player:GetAttribute("MoonUpgradeWaypoint")
-	if target == "Upgrade" or target == "Backpack" then
-		return target
+function Navigation.waypoint(player, step, full)
+	local shopTarget = player:GetAttribute("MoonUpgradeWaypoint")
+	local returnAirlock = player:GetAttribute("MoonReturnAirlock")
+	local waypoint = Onboarding.waypointStep(step, full, shopTarget, returnAirlock ~= nil)
+	if waypoint == "Return" then
+		return waypoint, returnAirlock
 	end
-	return nil
+	return Navigation.target(player, waypoint)
 end
 
 return Navigation

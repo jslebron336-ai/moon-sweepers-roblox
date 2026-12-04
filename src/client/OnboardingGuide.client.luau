@@ -5,7 +5,6 @@ local Navigation = require(script.Parent.Navigation)
 
 local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
-local Onboarding = require(shared:WaitForChild("Onboarding"))
 local T = require(shared:WaitForChild("PlayerLocale"))(player)
 local marker = Instance.new("Part")
 marker.Name = "Onboarding waypoint"
@@ -52,8 +51,7 @@ TweenService:Create(arrow, TweenInfo.new(0.55, Enum.EasingStyle.Sine, Enum.Easin
 local origin, attachedRoot, attachedTarget
 local function update()
 	local full = player:GetAttribute("MoonCargoFull")
-	local step, target = Navigation.target(player, Onboarding.waypointStep(
-		Navigation.shopWaypoint(player) or player:GetAttribute("MoonOnboarding"), full))
+	local step, target = Navigation.waypoint(player, player:GetAttribute("MoonOnboarding"), full)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if target and root then

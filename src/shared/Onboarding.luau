@@ -44,8 +44,11 @@ function Onboarding.objective(step: unknown, equipped: boolean, full: boolean): 
 	return nil, nil
 end
 
-function Onboarding.waypointStep(step: string?, full: boolean?): string?
-	return if full then "Sell" else step
+function Onboarding.waypointStep(step: string?, full: boolean?, shopTarget: string?, hasReturnAirlock: boolean?): string?
+	if hasReturnAirlock and (shopTarget or full) then
+		return "Return"
+	end
+	return if full then "Sell" else shopTarget or step
 end
 
 return Onboarding

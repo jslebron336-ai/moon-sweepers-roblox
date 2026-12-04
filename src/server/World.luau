@@ -2,7 +2,7 @@ local CollectionService = game:GetService("CollectionService")
 local shared = game:GetService("ReplicatedStorage"):WaitForChild("MoonSweepers")
 local Strings = require(shared.Strings)
 local Rules = require(shared.Rules)
-local StationLayout = require(script.Parent.StationLayout)
+local StationLayout = require(shared.StationLayout)
 local translations = shared:WaitForChild("MoonTranslations")
 local Z = Strings.forLocale("zh-cn")
 local Landscape = require(script.Parent.Landscape)
@@ -178,7 +178,7 @@ local function station(parent, x, z, direction, title, action, accent, glyph, ke
 	local prompt = Instance.new("ProximityPrompt")
 	localizePrompt(prompt, action, title, options and options.chineseAction)
 	prompt.RequiresLineOfSight = false
-	prompt.MaxActivationDistance = 8
+	prompt.MaxActivationDistance = StationLayout.activationDistance
 	prompt.HoldDuration = options and options.holdDuration or 0.3
 	prompt.KeyboardKeyCode = key
 	prompt.GamepadKeyCode = key == Enum.KeyCode.E and Enum.KeyCode.ButtonX or Enum.KeyCode.ButtonY
@@ -190,7 +190,7 @@ end
 function World.nearTerminal(prompt, position, radius)
 	local terminal = prompt.Parent
 	local offset = terminal.CFrame:PointToObjectSpace(position)
-	return offset.Magnitude <= radius and StationLayout.inside(offset.X, offset.Y, offset.Z)
+	return StationLayout.inReach(offset.X, offset.Y, offset.Z, radius)
 end
 
 local function landing(x, z, direction)

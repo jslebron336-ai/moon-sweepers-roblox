@@ -1,5 +1,4 @@
 local Players = game:GetService("Players")
-local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ActionDock = require(script.Parent.ActionDock)
 local Style = require(script.Parent.ButtonStyle)
@@ -8,6 +7,7 @@ local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local Rules = require(shared:WaitForChild("Rules"))
+local StationLayout = require(shared:WaitForChild("StationLayout"))
 local T = require(shared:WaitForChild("PlayerLocale"))(player)
 local remote = shared:WaitForChild("UpgradeShop")
 local inventory = player:WaitForChild("MoonInventory", 30)
@@ -59,9 +59,21 @@ close.TextXAlignment = Enum.TextXAlignment.Center
 close.Modal = true
 close.Activated:Connect(function()
 	screen.Enabled = false
+	player:SetAttribute("MoonUpgradeWaypoint", nil)
 end)
 
 local rows = {}
+local function canBuyHere(target)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local terminal = shared:GetAttribute(target .. "Terminal")
+	if not root or not terminal then
+		return false
+	end
+	local offset = terminal:PointToObjectSpace(root.Position)
+	return StationLayout.inReach(offset.X, offset.Y, offset.Z, StationLayout.activationDistance + 1)
+end
+
 local function render()
 	balance.Text = T("BALANCE   %d CR", credits.Value)
 	for _, row in rows do
@@ -100,14 +112,14 @@ for index, config in {
 	label.TextXAlignment = Enum.TextXAlignment.Center
 	make("UITextSizeConstraint", label, { MaxTextSize = 15 })
 	local level = inventory:WaitForChild(config.level)
-	local row = { id = config.id, tiers = config.tiers, level = level, heading = heading, detail = detail,
+	local row = { id = config.id, target = config.target, tiers = config.tiers, level = level, heading = heading, detail = detail,
 		button = button, label = label, near = false }
 	rows[config.id] = row
 	button.Activated:Connect(function()
 		if not config.tiers[level.Value + 1] then
 			return
 		end
-		if row.near then
+		if canBuyHere(config.target) then
 			remote:FireServer(config.id, level.Value)
 		else
 			player:SetAttribute("MoonUpgradeWaypoint", config.target)
@@ -122,23 +134,33 @@ for index, config in {
 	end)
 end
 
-local function promptChanged(prompt, shown)
-	local row = rows[prompt:GetAttribute("MissionStation")]
-	if row then
-		row.near = shown
-		render()
+local function refreshStations()
+	local changed = false
+	local waypoint = player:GetAttribute("MoonUpgradeWaypoint")
+	for _, row in rows do
+		local near = canBuyHere(row.target)
+		if near and row.target == waypoint then
+			player:SetAttribute("MoonUpgradeWaypoint", nil)
+		end
+		if near ~= row.near then
+			row.near = near
+			changed = true
+		end
 	end
+	return changed
 end
-ProximityPromptService.PromptShown:Connect(function(prompt)
-	promptChanged(prompt, true)
-end)
-ProximityPromptService.PromptHidden:Connect(function(prompt)
-	promptChanged(prompt, false)
-end)
 credits.Changed:Connect(render)
 launcher.Activated:Connect(function()
+	refreshStations()
 	render()
 	screen.Enabled = true
+end)
+task.spawn(function()
+	while task.wait(0.1) do
+		if (screen.Enabled or player:GetAttribute("MoonUpgradeWaypoint")) and refreshStations() and screen.Enabled then
+			render()
+		end
+	end
 end)
 player.CharacterAdded:Connect(function()
 	screen.Enabled = false
