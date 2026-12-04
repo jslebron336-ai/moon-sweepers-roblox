@@ -188,13 +188,15 @@ function World.build(tileSize, zoneDefinitions, rebirthBonus)
 	spawn.Color = Color3.fromRGB(68, 94, 110)
 	spawn.Parent = moon
 
-	local sell = station(moon, -27, "01  DEPOT", "Sell lunar dust", ice, Enum.KeyCode.E)
-	local tool = station(moon, -9, "02  TOOLS", "Upgrade sweeper", amber, Enum.KeyCode.F)
-	local pack = station(moon, 9, "03  STORAGE", "Upgrade backpack", lilac, Enum.KeyCode.E)
-	local rebirth = station(moon, 27, "04  REBIRTH", "Reset credits, gear & cargo", lime, Enum.KeyCode.E, {
+	local sell = station(moon, -34, "01  DEPOT", "Sell lunar dust", ice, Enum.KeyCode.E)
+	local tool = station(moon, -17, "02  TOOLS", "Upgrade sweeper", amber, Enum.KeyCode.F)
+	local pack = station(moon, 0, "03  STORAGE", "Upgrade backpack", lilac, Enum.KeyCode.E)
+	local rebirth = station(moon, 17, "04  REBIRTH", "Reset credits, gear & cargo", lime, Enum.KeyCode.E, {
 		subtitle = string.format("MAX TOOL REQUIRED  /  +%d%% BASE SALES", rebirthBonus * 100),
 		holdDuration = 1.5,
 	})
+	local drone = station(moon, 34, "05  DRONES", "Open drone bay", Color3.fromRGB(130, 227, 255), Enum.KeyCode.R)
+	drone.GamepadKeyCode = Enum.KeyCode.ButtonL1
 
 	local planet = part(moon, "Blue planet", Vector3.one * 99, Vector3.new(130, 106, 440), Color3.fromRGB(62, 119, 212), Enum.Material.Neon)
 	planet.Shape = Enum.PartType.Ball
@@ -216,7 +218,7 @@ function World.build(tileSize, zoneDefinitions, rebirthBonus)
 		table.insert(zones, buildZone(moon, definition, tileSize))
 	end
 
-	return zones, sell, tool, pack, rebirth, spawn
+	return zones, sell, tool, pack, rebirth, spawn, drone
 end
 
 function World.findZone(zones, position)

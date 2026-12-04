@@ -1,5 +1,6 @@
 local Rules = require("../src/shared/Rules")
 local SaveData = require("../src/server/SaveData")
+local DroneConfig = require("../src/shared/DroneConfig")
 
 local dust = 0
 local credits = 0
@@ -26,6 +27,12 @@ assert(level == 1 and balance == 36 and reason == "NEED 4 MORE CR")
 
 firstTrip()
 assert(credits == 44, "A single full starter load buys the first upgraded tool")
+local droneBalance, droneReason = DroneConfig.purchase(credits, false)
+assert(droneBalance == credits - DroneConfig.Price and droneReason == nil, "One full starter cargo funds a drone")
+droneBalance, droneReason = DroneConfig.purchase(DroneConfig.Price - 1, false)
+assert(droneBalance == DroneConfig.Price - 1 and droneReason == "NEED 1 MORE CR")
+droneBalance, droneReason = DroneConfig.purchase(credits, true)
+assert(droneBalance == credits and droneReason == "DRONE ALREADY DEPLOYED", "Never charge twice")
 tool, credits, reason = Rules.purchase(tool, credits, Rules.Tools)
 assert(tool == 2 and credits == 4 and reason == nil)
 assert(Rules.Tools[tool].tiles > Rules.Tools[1].tiles and Rules.Tools[tool].reach > Rules.Tools[1].reach)

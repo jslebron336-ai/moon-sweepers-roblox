@@ -16,6 +16,8 @@ A Roblox MVP inspired by the [Steam game Moon Sweepers](https://store.steampower
    使用基地跑道两端的气闸进入**冰川裂谷**（工具 3 级，每单位 3 金币）或**余烬盆地**（工具 5 级，每单位 5 金币）。通过返程气闸回到基地出售，混装月尘也会按各自的价格结算。
 5. With the highest-tier tool, hold the prompt at **04 REBIRTH** to return to starter gear and clear credits and cargo. Each rebirth adds 50% of the base payout to future sales. Your rebirth count appears on the leaderboard.<br>
    清扫工具升到满级后，在 **04 REBIRTH** 长按互动键即可重生：装备回到初始等级，金币和背包中的月尘清零。每次重生都会让后续出售收入增加基础售价的 50%；排行榜会显示重生次数。
+6. The **Kestrel Mk I** costs **36 CR** at **05 DRONES** (hold **R**, **LB**, or the touch prompt). It follows you and sweeps into your backpack only in zones your tool has unlocked. If it reads **CARGO FULL**, sell at the depot to resume. The drone survives ordinary respawns but is recalled on Rebirth or when you leave the server.<br>
+   到 **05 DRONES** 花费 **36 金币**即可部署 **Kestrel Mk I**（长按 **R**、手柄 **LB** 或触屏提示）。无人机跟随你，只在工具已解锁的区域自动收集月尘；装满后可去仓库出售。普通复活不影响部署，但主动重生或退出服务器时会收回无人机。
 
 ## Build · 构建
 
