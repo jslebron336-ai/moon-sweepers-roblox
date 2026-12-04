@@ -94,6 +94,7 @@ for i = 1, 5 do
 	local y = 146 + (i - 1) * 25
 	label(ranking, 16, y, 32, 24, tostring(i), 12, if i == 1 then gold else cyan, true)
 	local name = label(ranking, 52, y, 201, 24, "—", 13, pale, false)
+	name:SetAttribute("LocalizationSkip", true) -- Player names are never translated.
 	local dust = label(ranking, 256, y, 100, 24, "", 13, pale, true)
 	dust.TextXAlignment = Enum.TextXAlignment.Right
 	rows[i] = { name = name, dust = dust }

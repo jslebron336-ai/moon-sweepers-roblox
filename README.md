@@ -21,6 +21,36 @@ A Roblox MVP inspired by the [Steam game Moon Sweepers](https://store.steampower
 
 ## Build · 构建
 
+### Languages · 多语言
+
+The client follows the Roblox app language (`LocalizationService.RobloxLocaleId`):
+English, Simplified Chinese (`zh-cn`, `zh-hans`, `zh-sg`) and Traditional Chinese
+(`zh-tw`, `zh-hant`, `zh-hk`, `zh-mo`). Other languages fall back to English.
+HUD, shops, daily rewards, world signs, tool names and interaction/transaction
+messages are translated locally; server state, prices and saved data are unchanged.
+Player names and Roblox's built-in UI are not translated by this code.
+
+客户端自动跟随 Roblox 应用语言显示英文、简体中文或繁体中文，其他语言回退到英文。
+覆盖 HUD、商店、每日奖励、场景路牌、工具名与互动/交易提示；不改变经济、存档或用户名。
+
+New UI should call `Localization.t("onboarding.upgrade.hint", { amount = 40 })`
+from `ReplicatedStorage.MoonSweepers.Localization`. Add translations to
+`src/shared/LocalizationCatalog.luau`; keep named/printf placeholders identical.
+The existing HUD and server-authored text use a scoped local adapter so they do
+not need structural edits. Mark already-translated GUI objects `Localized=true`
+and user-authored content `LocalizationSkip=true`; register new ScreenGui names
+in `src/client/Localize.client.luau`. Do not translate internal instance identifiers.
+
+Run `luau tests/Localization.test.luau` for language aliases, fallback, interpolation,
+and dynamic notification coverage. Run `python3 tests/Localize.test.py` for the
+runtime adapter's late locale initialization, language switching, and UI lifecycle
+regressions (requires the Luau CLI). In Studio, select Chinese in the localization
+emulator, restart Play, and confirm the client's `RobloxLocaleId` is `zh-cn`;
+check labels, sales/upgrades, both shops, daily rewards,
+respawned tools and world signs on desktop and phone viewports. Switch to English
+and an unsupported language to confirm fallback. Test onboarding with its feature
+branch too; the catalog includes the shared `onboarding.*` keys.
+
 With [Rojo](https://rojo.space/) 7 installed, run:
 
 ```sh
