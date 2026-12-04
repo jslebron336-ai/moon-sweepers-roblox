@@ -84,7 +84,12 @@ function Landscape.ground(parent, zone, tileSize)
 			end
 		end
 		local edge = math.min(x - zone.minX, zone.maxX - x, z - zone.minZ, zone.maxZ - z)
-		return blend * height - 0.8 * math.clamp(-edge / skirt, 0, 1)
+		local deckClearance = 0
+		if definition.requiredTool == 1 then
+			local deckInset = math.min(49 - math.abs(x - centerX), z + 39, -z)
+			deckClearance = math.clamp(deckInset / resolution, 0, 1) * 0.85
+		end
+		return blend * height - 0.8 * math.clamp(-edge / skirt, 0, 1) - deckClearance
 	end
 
 	local region = Region3.new(
@@ -101,7 +106,7 @@ function Landscape.ground(parent, zone, tileSize)
 		end
 		for k = 1, count.Z do
 			local x, z = origin.X + (i - 0.5) * resolution, origin.Z + (k - 0.5) * resolution
-			local height = surface(x, z)
+			local height = surface(x, z) - resolution / 2
 			local shade = math.noise(x / 19, z / 19, 2.21)
 			local playableFloor = math.abs(x - centerX) <= flatX and z >= flatMinZ and z <= flatMaxZ
 			local material = playableFloor and soilMaterial
@@ -120,7 +125,7 @@ function Landscape.ground(parent, zone, tileSize)
 		local x = centerX + side * (flatX + rng:NextNumber(4, 24))
 		local z = rng:NextNumber(zone.minZ, zone.maxZ)
 		local size = vec(rng:NextNumber(1, 7), rng:NextNumber(0.8, 4), rng:NextNumber(1, 8))
-		local frame = CFrame.new(x, surface(x, z) + size.Y * 0.15, z)
+		local frame = CFrame.new(x, surface(x, z) - resolution / 2 + size.Y * 0.15, z)
 			* CFrame.Angles(rng:NextNumber(-0.4, 0.4), rng:NextNumber(0, math.pi), rng:NextNumber(-0.4, 0.4))
 		scenicBall(parent, "Basalt", size, frame, rgb(87, 84, 82):Lerp(rgb(131, 126, 119), rng:NextNumber()), rockMaterial)
 	end
