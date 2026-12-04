@@ -15,6 +15,7 @@ local MoonSlots = require("../src/shared/MoonSlots")
 local StationLayout = require("../src/server/StationLayout")
 local MobileActionLayout = require("../src/client/MobileActionLayout")
 local DroneDeployNotice = require("../src/client/DroneDeployNotice")
+local MoonAnalytics = require("../src/server/MoonAnalytics")
 
 do
 	local note = { Text = "", TextColor3 = "muted" }
@@ -24,6 +25,35 @@ do
 	end)
 	assert(note.Text == "NEED 1 MORE CR" and note.TextColor3 == "255,187,111")
 	print("Moon Sweepers drone deployment error notice: all assertions passed")
+end
+do
+	local logged = {}
+	local observe = MoonAnalytics.funnel(function(step, name)
+		assert(step == #logged + 1)
+		table.insert(logged, name)
+	end)
+	observe(1)
+	observe(5)
+	observe(6)
+	local saved = observe(3)
+	assert(#logged == 1 and logged[1] == "Ready")
+	local profile = SaveData.encode(0, 1, 1, "funnel", 0, nil, nil, false, saved)
+	local decoded = SaveData.decode(profile, #Rules.Tools, #Rules.Packs, Rules.validSavedBuilds)
+	assert(decoded and decoded.onboardingMilestones == saved)
+	observe(2)
+	observe(2)
+	assert(#logged == 3 and logged[3] == "First sale")
+	observe(4)
+	observe(5)
+	assert(#logged == 6 and logged[5] == "First robot" and logged[6] == "Zone 2 unlocked")
+	local resumed = {}
+	local resume = MoonAnalytics.funnel(function(_, name)
+		table.insert(resumed, name)
+	end, decoded.onboardingMilestones)
+	resume(2)
+	resume(4)
+	assert(#resumed == 6 and resumed[5] == "First robot")
+	print("Moon Sweepers analytics funnel ordering: all assertions passed")
 end
 
 do
@@ -407,6 +437,8 @@ do
 	assert(waiting == bin and stillFull == stored and stalled == 0)
 	local left, cargo, collected = Rules.transferDust(stored, 20, 22)
 	assert(left == 30 and cargo == 22 and Rules.sale(collected, Rules.Zones[2].dustValue) == 6)
+	local sweeperLeft, fullPack, fromSweeper = Rules.transferDust(8, 19, 22)
+	assert(sweeperLeft == 5 and fullPack == 22 and fromSweeper == 3)
 	print("Moon Sweepers build pads, v3 saves, and capsule accounting: all assertions passed")
 end
 

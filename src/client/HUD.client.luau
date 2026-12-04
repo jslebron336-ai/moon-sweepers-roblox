@@ -57,6 +57,7 @@ local function stop(tool)
 	if activeTool and activeTool == tool then
 		activeTool = nil
 		player:SetAttribute("MoonLocalSweeping", false)
+		fx.stopSweep()
 		sequence += 1
 		hud.hold(nil)
 	end
@@ -376,8 +377,9 @@ task.spawn(function()
 	end
 end)
 
-sweep.OnClientEvent:Connect(function(position)
-	fx.sweep(position)
+sweep.OnClientEvent:Connect(function(position, level)
+	local vacuumActive = equipped and Rules.Tools[toolLevel.Value].pattern == "Pull"
+	fx.sweep(position, if (activeTool or vacuumActive) and level == toolLevel.Value then level else nil)
 end)
 notify.OnClientEvent:Connect(function(message, kind, amount, position, friendBonus, dailyBonus)
 	if kind == "sale" then

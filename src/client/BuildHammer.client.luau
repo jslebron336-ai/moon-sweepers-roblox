@@ -53,16 +53,17 @@ local function watchPad(pad)
 	end) }
 end
 
-local function watchCatcher(model)
+local function watchStorage(model)
 	local housing = model:WaitForChild("Housing", 5)
-	local prompt = housing and housing:WaitForChild("CatcherPrompt", 5)
-	if not prompt then
+	local prompt = housing and housing:WaitForChild("MachineCollectPrompt", 5)
+	local config = Rules.Buildables[model:GetAttribute("BuildKind")]
+	if not prompt or not config then
 		return
 	end
 	prompt.Enabled = model:GetAttribute("OwnerUserId") == player.UserId
 	prompt.ActionText = T("Collect dust")
 	local function update()
-		prompt.ObjectText = T("%s  %d/%d", T("Capsule Catcher"), model:GetAttribute("Dust") or 0, Rules.Buildables.Catcher.capacity)
+		prompt.ObjectText = T("%s  %d/%d", T(config.name), model:GetAttribute("Dust") or 0, config.capacity)
 	end
 	model:GetAttributeChangedSignal("Dust"):Connect(update)
 	update()
@@ -76,12 +77,12 @@ CollectionService:GetInstanceRemovedSignal("MoonBuildPad"):Connect(function(pad)
 		pads[pad] = nil
 	end
 end)
-CollectionService:GetInstanceAddedSignal("MoonBuildCatcher"):Connect(watchCatcher)
+CollectionService:GetInstanceAddedSignal("MoonBuildStorage"):Connect(watchStorage)
 for _, pad in CollectionService:GetTagged("MoonBuildPad") do
 	task.spawn(watchPad, pad)
 end
-for _, model in CollectionService:GetTagged("MoonBuildCatcher") do
-	task.spawn(watchCatcher, model)
+for _, model in CollectionService:GetTagged("MoonBuildStorage") do
+	task.spawn(watchStorage, model)
 end
 
 local function refresh()

@@ -1,5 +1,7 @@
+local AnalyticsService = game:GetService("AnalyticsService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local Rules = require(shared.Rules)
 local CameraConfig = require(shared.CameraConfig)
@@ -14,8 +16,12 @@ local MissionCalendar = require(script.Parent.MissionCalendar)
 local DepotSale = require(script.Parent.DepotSale)
 local BuildService = require(script.Parent.BuildService)
 local MoonParty = require(script.Parent.MoonParty)
+local MoonAnalytics = require(script.Parent.MoonAnalytics)
 
 local AUTOSAVE_INTERVAL = 60
+local analytics = MoonAnalytics.start(AnalyticsService, not RunService:IsStudio(), game.PlaceVersion)
+local gameplay = Enum.AnalyticsEconomyTransactionType.Gameplay
+local shop = Enum.AnalyticsEconomyTransactionType.Shop
 
 local function create(className, name, parent, value)
 	local instance = Instance.new(className)
@@ -273,6 +279,20 @@ local function addPlayer(player)
 		session = session,
 	}
 	players[player] = state
+	if profile and (profile.revision == "" or bit32.btest(state.onboardingMilestones, MoonAnalytics.stepBit(1))) then
+		local observe = analytics.onboarding(player, state.onboardingMilestones)
+		state.funnel = function(step)
+			local milestones = observe(step)
+			state.onboardingMilestones = bit32.bor(state.onboardingMilestones, milestones)
+		end
+	end
+	state.robotPurchased = function(kind, price)
+		analytics.economy(state, "Sink", price, shop, kind)
+		analytics.event(player, if kind == "Drone" then "drone_deployed" else "machine_built_" .. kind, 1)
+		if state.funnel and kind ~= "Catcher" then
+			state.funnel(5)
+		end
+	end
 	player:SetAttribute("MoonSlot", slot)
 	player:SetAttribute("MoonCameraPreference", state.cameraMode or CameraConfig.DefaultMode)
 	buildService.attach(state)
@@ -307,6 +327,9 @@ local function addPlayer(player)
 	local function onCharacter(character)
 		giveSweeper(player, state, character)
 		BuildService.giveHammer(state, character)
+		if state.funnel then
+			state.funnel(1)
+		end
 	end
 	player.CharacterAdded:Connect(onCharacter)
 	if player.Character then
@@ -453,6 +476,8 @@ local function updateFieldProgress(zone, cleaned)
 			for player, state in players do
 				if not state.closing and not state.traveling and zone.contributors[player.UserId] then
 					state.credits.Value += reward
+					analytics.economy(state, "Source", reward, gameplay, "ZoneCompletion")
+					analytics.event(player, "zone_cleaned", zone.index)
 					local T = playerLocale(player)
 					notify:FireClient(player, T("%s cleaned  /  +%d CR", T(zone.definition.name:upper()), reward), "zone")
 				end
@@ -509,6 +534,9 @@ local function collectNearby(state, zone, flat, target, sweeper)
 	if dust > startingDust then
 		zone.contributors[state.player.UserId] = true
 		missions.recordDust(state.player, dust - startingDust)
+		if state.funnel then
+			state.funnel(2)
+		end
 	end
 	updateFieldProgress(zone, cleaned)
 	return firstHit
@@ -545,8 +573,9 @@ buildService = BuildService.start(shared, Rules, zones, getPilot, function(state
 	World.paint(nearest)
 	updateFieldProgress(zone, nearest.remaining == 0 and 1 or 0)
 	missions.recordDust(state.player, amount)
+	sweep:FireClient(state.player, nearest.position)
 	return amount
-end, function(state, zone, stored)
+end, function(state, zone, stored, kind)
 	local T = playerLocale(state.player)
 	local capacity = Rules.Packs[state.packLevel.Value].capacity
 	local left, cargo, amount = Rules.transferDust(stored, state.dust.Value, capacity)
@@ -555,7 +584,7 @@ end, function(state, zone, stored)
 	end
 	state.dust.Value = cargo
 	state.cargoValue += Rules.sale(amount, zone.definition.dustValue)
-	return left, T("Collected %d dust from the catcher.", amount)
+	return left, T(if kind == "Sweeper" then "Collected %d dust from the sweeper." else "Collected %d dust from the catcher.", amount)
 end)
 
 cameraPreference.OnServerEvent:Connect(function(player, mode)
@@ -570,6 +599,7 @@ skipOnboarding.OnServerEvent:Connect(function(player)
 	local state = players[player]
 	if state and not state.closing and not state.traveling and not state.onboardingSkipped then
 		state.onboardingSkipped = true
+		analytics.event(player, "onboarding_skipped", 1)
 		state.updateOnboarding()
 	end
 end)
@@ -615,7 +645,7 @@ local function performSweep(player, aim, passive)
 	end
 	local hit = collectNearby(state, zone, flat, target, config)
 	if hit then
-		sweep:FireClient(player, hit)
+		sweep:FireClient(player, hit, level)
 	end
 end
 
@@ -635,8 +665,16 @@ end)
 
 local recallDrone = DroneService.start(shared, droneShop, getPilot, function(state, flat, target, sweeper, root)
 	local zone = World.findZone(zones, root.Position)
-	if zone and Rules.canEnterZone(state.toolLevel.Value, zone.definition) and World.findZone(zones, flat) == zone then
-		return collectNearby(state, zone, flat, target, sweeper)
+	if zone and Rules.canEnterZone(state.toolLevel.Value, zone.definition) then
+		if World.findZone(zones, flat) ~= zone then
+			flat = Vector3.new(root.Position.X, 0, root.Position.Z)
+			target = flat
+		end
+		local hit = collectNearby(state, zone, flat, target, sweeper)
+		if hit then
+			sweep:FireClient(state.player, hit)
+			return Vector3.new(hit.X, Rules.PlayableGroundY + 0.28, hit.Z)
+		end
 	end
 end)
 
@@ -678,6 +716,10 @@ local function settleSale(player, state, friendCount)
 	state.cargoValue = 0
 	state.dust.Value = 0
 	state.credits.Value += income
+	analytics.economy(state, "Source", income, gameplay, "DepotSale")
+	if state.funnel then
+		state.funnel(3)
+	end
 	local message = T("SHIPMENT SENT  /  +%d CR", income)
 	if friendBonus > 0 then
 		message ..= T("  /  FRIEND BONUS +%d%%", friendBonus)
@@ -736,6 +778,7 @@ end)
 
 local function upgrade(player, state, level, upgrades, label)
 	local T = playerLocale(player)
+	local previousLevel = level.Value
 	local newLevel, credits, reason = Rules.purchase(level.Value, state.credits.Value, upgrades, T)
 	if reason then
 		notify:FireClient(player, T(label) .. "  /  " .. reason)
@@ -743,6 +786,21 @@ local function upgrade(player, state, level, upgrades, label)
 	end
 	level.Value = newLevel
 	state.credits.Value = credits
+	local toolUpgrade = level == state.toolLevel
+	analytics.economy(state, "Sink", upgrades[newLevel].cost, shop, (if toolUpgrade then "Tool" else "Pack") .. newLevel)
+	if toolUpgrade then
+		if state.funnel and newLevel == 2 then
+			state.funnel(4)
+		end
+		for _, zone in zones do
+			if not Rules.canEnterZone(previousLevel, zone.definition) and Rules.canEnterZone(newLevel, zone.definition) then
+				analytics.event(player, "zone_unlocked", zone.index)
+				if state.funnel and zone.index == 2 then
+					state.funnel(6)
+				end
+			end
+		end
+	end
 	notify:FireClient(player, T("%s  /  LEVEL %d INSTALLED", T(label), newLevel), "upgrade")
 	return true
 end
@@ -785,7 +843,10 @@ onStation(rebirthStation, function(player, state)
 		return
 	end
 
+	local discardedCredits = state.credits.Value - reset.credits
 	state.credits.Value = reset.credits
+	analytics.economy(state, "Sink", discardedCredits, gameplay, "Rebirth")
+	analytics.event(player, "rebirth_completed", reset.rebirths)
 	state.dust.Value = reset.dust
 	state.cargoValue = reset.cargoValue
 	state.toolLevel.Value = reset.toolLevel
