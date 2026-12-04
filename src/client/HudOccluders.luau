@@ -1,5 +1,6 @@
 local HudOccluders = {}
 local objects = {}
+local jumpRect = {}
 
 function HudOccluders.add(gui)
 	local rect = {}
@@ -21,15 +22,25 @@ local function shown(gui)
 	return false
 end
 
-function HudOccluders.read(bounds)
+local function readRect(bounds, gui, rect)
+	local size = gui.AbsoluteSize
+	if size.X > 0 and size.Y > 0 and shown(gui) then
+		local position = gui.AbsolutePosition
+		rect[1], rect[2], rect[3], rect[4] = position.X, position.Y, size.X, size.Y
+		table.insert(bounds, rect)
+	end
+end
+
+function HudOccluders.read(bounds, playerGui)
 	table.clear(bounds)
 	for gui, rect in objects do
-		local size = gui.AbsoluteSize
-		if size.X > 0 and size.Y > 0 and shown(gui) then
-			local position = gui.AbsolutePosition
-			rect[1], rect[2], rect[3], rect[4] = position.X, position.Y, size.X, size.Y
-			table.insert(bounds, rect)
-		end
+		readRect(bounds, gui, rect)
+	end
+	local touchGui = playerGui:FindFirstChild("TouchGui")
+	local controls = touchGui and touchGui:FindFirstChild("TouchControlFrame")
+	local jump = controls and controls:FindFirstChild("JumpButton")
+	if jump and jump:IsA("GuiObject") then
+		readRect(bounds, jump, jumpRect)
 	end
 end
 
