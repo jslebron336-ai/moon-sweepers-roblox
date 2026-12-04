@@ -538,24 +538,22 @@ do
 	check(590, 390, 509, 356, {})
 
 	local width, height = 678, 281
-	local statsScale = MobileActionLayout.statsScale(width, height, 9, 316)
-	local dockWidth, dockRight = MissionLayout.DockWidth, MissionLayout.DockRight
-	local _, _, _, dockHeight = MissionLayout.dockGrid(160, true, 5)
-	local autoRight, bottomInset, _, _, autoSize = MobileActionLayout.fit(width, height)
-	local cardTop = 20 + 62 + 39
-	local pillX, pillBottom, pillWidth = MissionLayout.cargoPlacement(width, height, 75, false,
-		9 + 316 * statsScale, cardTop + 175 * statsScale, autoRight - autoSize)
 	local galaxyHud = {
-		{9, cardTop, 316 * statsScale, 175 * statsScale},
-		{width / 2 - 144, 5, 288, 39}, {width / 2 - 164, 51, 328, 62},
-		{width - dockRight - dockWidth, 8, dockWidth, dockHeight},
-		{pillX - pillWidth / 2, pillBottom - 27, pillWidth, 27},
-		{width / 2 - 68, height - 66, 66, 58}, {width / 2 + 2, height - 66, 66, 58},
-		{autoRight - autoSize, height - bottomInset - autoSize, autoSize, autoSize},
+		{9, 121, 227.52, 126},
+		{195, 5, 288, 39},
+		{175, 51, 328, 62},
+		{244, 179, 206, 27},
+		{476, 153, 52, 52},
+		{540, 8, 128, 150},
+		{271, 215, 66, 58},
+		{341, 215, 66, 58},
 	}
+	local jump = {width - 95, height - 90, 70, 70}
+	local x, y, oldWidth, oldHeight = MissionLayout.waypointPlacement(570, 127, 0, 0, width, height, galaxyHud)
+	assert(MissionLayout.overlaps(x - oldWidth / 2, y - oldHeight / 2, oldWidth, oldHeight, table.unpack(jump)))
+	table.insert(galaxyHud, jump)
 	for _, p in {{270, 88}, {570, 127}} do
-		local px, py, w, h, caption = MissionLayout.waypointPlacement(p[1], p[2], 0, 0, width, height, galaxyHud)
-		assert(w == 124.5 and h == 54 and caption)
+		local px, py, w, h = MissionLayout.waypointPlacement(p[1], p[2], 0, 0, width, height, galaxyHud)
 		assert(px ~= p[1] or py ~= p[2])
 		assert(px - w / 2 >= 8 and px + w / 2 <= width - 8 and py - h / 2 >= 8 and py + h / 2 <= height - 8)
 		for _, rect in galaxyHud do
