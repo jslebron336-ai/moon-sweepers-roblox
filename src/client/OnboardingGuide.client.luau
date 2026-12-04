@@ -1,11 +1,12 @@
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local HudOccluders = require(script.Parent.HudOccluders)
 local Layout = require(script.Parent.MissionLayout)
 local Navigation = require(script.Parent.Navigation)
 
 local player = Players.LocalPlayer
-local playerGui = player:WaitForChild("PlayerGui")
 local T = require(script.Parent.HudLocale).translate
 local marker = Instance.new("Part")
 marker.Name = "Onboarding waypoint"
@@ -60,28 +61,26 @@ TweenService:Create(arrow, TweenInfo.new(0.55, Enum.EasingStyle.Sine, Enum.Easin
 }):Play()
 
 local origin, attachedRoot, attachedTarget
-local cargoPill
-RunService:BindToRenderStep("MoonWaypointCargoAvoidance", Enum.RenderPriority.Camera.Value + 2, function()
+local obstacles = {}
+RunService:BindToRenderStep("MoonWaypointHudAvoidance", Enum.RenderPriority.Camera.Value + 2, function()
 	local camera = workspace.CurrentCamera
-	local lift = 0
-	if marker.Parent and camera and cargoPill and cargoPill.Visible then
-		local projected = camera:WorldToScreenPoint(marker.Position + waypoint.StudsOffsetWorldSpace)
-		if projected.Z > 0 then
-			local p, size = cargoPill.AbsolutePosition, cargoPill.AbsoluteSize
-			lift = Layout.waypointLift(projected.X - labelWidth / 2, projected.Y - labelHeight / 2,
-				labelWidth, labelHeight, p.X, p.Y, size.X, size.Y)
+	local offset = Vector2.zero
+	if marker.Parent and camera then
+		local projected, onScreen = camera:WorldToScreenPoint(marker.Position + waypoint.StudsOffsetWorldSpace)
+		if onScreen and projected.Z > 0 then
+			local safe = GuiService:GetInsetArea(Enum.ScreenInsets.CoreUISafeInsets)
+			HudOccluders.read(obstacles)
+			local x, y = Layout.waypointCenter(projected.X, projected.Y, labelWidth, labelHeight,
+				safe.Min.X, safe.Min.Y, safe.Max.X, safe.Max.Y, obstacles)
+			offset = Vector2.new((x - projected.X) / labelWidth, (projected.Y - y) / labelHeight)
 		end
 	end
-	local offset = Vector2.new(0, lift / labelHeight)
 	if waypoint.SizeOffset ~= offset then
 		waypoint.SizeOffset = offset
 	end
 end)
 
 local function update()
-	if not cargoPill or not cargoPill.Parent then
-		cargoPill = playerGui:FindFirstChild(Layout.FullCargoName, true)
-	end
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local step, target = Navigation.target(player, root and root.Position)

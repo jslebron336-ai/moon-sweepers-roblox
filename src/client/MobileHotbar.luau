@@ -3,6 +3,7 @@ local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Rules = require(ReplicatedStorage:WaitForChild("MoonSweepers"):WaitForChild("Rules"))
 local HudLocale = require(script.Parent.HudLocale)
+local HudOccluders = require(script.Parent.HudOccluders)
 local HudTextFit = require(script.Parent.HudTextFit)
 local ToolPortrait = require(script.Parent.ToolPortrait)
 local MobileHotbar = {}
@@ -70,6 +71,7 @@ function MobileHotbar.mount(player, viewport, touch, toolLevel)
 		button.Text = ""
 		button.Visible = false
 		button.Parent = container
+		HudOccluders.add(button)
 		local corner = Instance.new("UICorner", button)
 		corner.CornerRadius = UDim.new(0, 10)
 		local border = Instance.new("UIStroke", button)

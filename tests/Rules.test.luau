@@ -527,18 +527,30 @@ assert(galaxyWidth == 206 and galaxyX - galaxyWidth / 2 >= 245 and galaxyX + gal
 assert(galaxyBottom < 280 - 66 and galaxyBottom - 27 >= 105)
 print("Moon Sweepers safe dock, jump and cargo layout: all assertions passed")
 
-local pillX, pillBottom, pillWidth = MissionLayout.cargoPlacement(677, 280, 75, false, 230, 130, 429)
-local pillLeft, pillTop = pillX - pillWidth / 2, pillBottom - 27
-local waypointWidth, waypointHeight = 166, 72
-local labelLeft = pillX - waypointWidth / 2
-for _, y in {pillTop - waypointHeight + 1, pillTop, pillBottom - 1} do
-	local lift = MissionLayout.waypointLift(labelLeft, y, waypointWidth, waypointHeight, pillLeft, pillTop, pillWidth, 27)
-	assert(lift > 0 and y - lift + waypointHeight == pillTop - MissionLayout.Margin)
+do
+	local function check(x, y, expectedX, expectedY, obstacles)
+		local px, py = MissionLayout.waypointCenter(x, y, 120, 60, 0, 0, 600, 400, obstacles)
+		assert(px == expectedX and py == expectedY)
+	end
+	check(250, 150, 250, 218, {{200, 100, 100, 80}})
+	check(250, 170, 250, 265, {{200, 100, 100, 80}, {200, 200, 100, 27}, {355, 10, 130, 340}})
+	check(250, 150, 250, 150, {{200, 100, 0, 80}})
+	check(590, 390, 532, 362, {})
+	check(250, 150, 250, 150, {{0, 0, 600, 400}})
+	local galaxyHud = {
+		{9, 8, 220, 120}, {235, 6, 258, 35}, {235, 46, 290, 62},
+		{539, 8, 128, 140}, {235, 178, 155, 27}, {270, 214, 136, 58},
+		{450, 181, 66, 66}, {402, 195, 45, 45},
+	}
+	for _, p in {{270, 88}, {570, 127}, {290, 191}, {315, 245}, {485, 219}} do
+		local px, py = MissionLayout.waypointCenter(p[1], p[2], 166, 72, 0, 0, 677, 280, galaxyHud)
+		assert(px >= 91 and px <= 586 and py >= 44 and py <= 236)
+		for _, rect in galaxyHud do
+			assert(not MissionLayout.overlaps(px - 83, py - 36, 166, 72, table.unpack(rect)))
+		end
+	end
 end
-assert(MissionLayout.waypointLift(labelLeft, pillTop - waypointHeight, waypointWidth, waypointHeight, pillLeft, pillTop, pillWidth, 27) == 0)
-assert(MissionLayout.waypointLift(pillLeft - waypointWidth, pillTop, waypointWidth, waypointHeight, pillLeft, pillTop, pillWidth, 27) == 0)
-assert(MissionLayout.waypointLift(labelLeft, pillTop, waypointWidth, waypointHeight, pillLeft, pillTop, 0, 27) == 0)
-print("Moon Sweepers waypoint and full cargo avoidance: all assertions passed")
+print("Moon Sweepers waypoint and HUD avoidance: all assertions passed")
 
 local ActionDockStyle = require("../src/client/ActionDockStyle")
 local dockIcons = {}
