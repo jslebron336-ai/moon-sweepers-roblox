@@ -18,9 +18,10 @@ local metal = Color3.fromRGB(147, 150, 151)
 local paintedMetal = Color3.fromRGB(232, 232, 235)
 local ice = Color3.fromRGB(92, 238, 227)
 local amber = Color3.fromRGB(255, 200, 102)
-local dustColor = Color3.fromRGB(49, 44, 48)
-local trailColor = Color3.fromRGB(235, 228, 222)
+local dustColor = Color3.fromRGB(79, 72, 82)
+local trailColor = Color3.fromRGB(252, 249, 247)
 local pixelsPerStud = 6
+local deckTop = 0.3
 
 local function part(parent, name, size, position, color, material)
 	local p = Instance.new("Part")
@@ -99,18 +100,20 @@ local function localizePrompt(prompt, action, title, chineseAction)
 	CollectionService:AddTag(prompt, "MoonLocalized")
 end
 
-local function station(parent, id, x, z, key, rebirthBonus)
+local function station(parent, id, key, rebirthBonus)
 	local spec = Stations.byId[id]
+	local x, z = table.unpack(StationVisuals.locations[id])
 	local bonusText = "MAX TOOL REQUIRED  /  +%d%% BASE SALES"
 	local detail = if rebirthBonus then string.format(bonusText, rebirthBonus * 100) else spec.detail
-	local console, waypoint = StationVisuals.build(parent, Vector3.new(x, Rules.PlayableGroundY, z), id, spec, detail, function(label, source)
+	local console = StationVisuals.build(parent, Vector3.new(x, deckTop, z), id, spec, detail, function(label, source)
 		label.RootLocalizationTable = translations
 		label:SetAttribute("MoonFormattedText", true)
 		label:SetAttribute("MoonChineseText",
 			if rebirthBonus and source == detail then Z(bonusText, rebirthBonus * 100) else Z(source))
 		CollectionService:AddTag(label, "MoonLocalized")
 	end)
-	shared:SetAttribute(Stations.waypointPrefix .. id, waypoint)
+	console.Parent = parent
+
 	local prompt = Instance.new("ProximityPrompt")
 	localizePrompt(prompt, spec.action, spec.title, Z(spec.action))
 	prompt.KeyboardKeyCode = key
@@ -234,13 +237,15 @@ local function buildZone(moon, definition, tileSize)
 			stamp.ImageColor3 = trailColor:Lerp(accent, 0.09)
 			stamp.ZIndex = 2
 			stamp.Visible = false
-			local dust = stamp:Clone()
+			local dust = Instance.new("Frame")
 			dust.Name = "Surface dust"
+			dust.AnchorPoint = stamp.AnchorPoint
+			dust.Position = stamp.Position
+			dust.BorderSizePixel = 0
 			dust.ZIndex = 1
-			dust.Size = UDim2.fromOffset(tileSize * pixelsPerStud * 1.7, tileSize * pixelsPerStud * 1.7)
-			dust.ImageColor3 = dustColor:Lerp(accent, 0.14)
-			dust.ImageTransparency = RegolithTrail.dustTransparency(quantity, quantity)
-			dust.Visible = true
+			dust.Size = UDim2.fromOffset(tileSize * pixelsPerStud, tileSize * pixelsPerStud)
+			dust.BackgroundColor3 = dustColor:Lerp(accent, 0.2 + variation)
+			dust.BackgroundTransparency = RegolithTrail.dustTransparency(quantity, quantity)
 			dust.Parent = canvas
 			stamp.Parent = canvas
 			local tile = {
@@ -262,18 +267,18 @@ function World.build(tileSize, zoneDefinitions, rebirthBonus)
 	moon.Parent = workspace
 	LunarSky.buildBackdrop(moon)
 
-	part(moon, "Outpost deck", Vector3.new(90, 0.4, 31), Vector3.new(0, 0.1, -19), metal, Enum.Material.DiamondPlate)
+	part(moon, "Outpost deck", Vector3.new(90, 0.4, 51), Vector3.new(0, deckTop - 0.2, -29), metal, Enum.Material.DiamondPlate)
 	for x = -36, 36, 18 do
 		for _, side in { -1, 1 } do
 			local inset = part(moon, "Deck inset", Vector3.new(2.8, 0.045, 0.19),
-				Vector3.new(x, 0.32, -19 + side * 14.7), paintedMetal, Enum.Material.Metal)
+				Vector3.new(x, deckTop + 0.02, -29 + side * 24.7), paintedMetal, Enum.Material.Metal)
 			inset.CanCollide = false
 		end
 	end
 	local stripe = part(moon, "Runway stripe", Vector3.new(86, 0.06, 0.22), Vector3.new(0, 0.33, -4),
 		ice:Lerp(metal, 0.65), Enum.Material.Metal)
 	stripe.CanCollide = false
-	sign(moon, "LUNAR OUTPOST  /  07", ice, Vector3.new(0, Rules.PlayableGroundY + 9.5, -32), Vector3.new(27, 3.1, 0.35))
+	sign(moon, "LUNAR OUTPOST  /  07", ice, Vector3.new(0, 21, -32), Vector3.new(27, 3.1, 0.35))
 
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "Arrival"
@@ -286,14 +291,14 @@ function World.build(tileSize, zoneDefinitions, rebirthBonus)
 	spawn.Color = paintedMetal:Lerp(ice, 0.16)
 	spawn.Parent = moon
 
-	local sell = station(moon, "depot", -34, -19, Enum.KeyCode.E)
-	local tool = station(moon, "tools", -17, -19, Enum.KeyCode.F)
-	local pack = station(moon, "storage", 0, -19, Enum.KeyCode.E)
-	local rebirth = station(moon, "rebirth", 17, -19, Enum.KeyCode.E, rebirthBonus)
-	local drone = station(moon, "drone", 34, -19, Enum.KeyCode.R)
+	local sell = station(moon, "depot", Enum.KeyCode.E)
+	local tool = station(moon, "tools", Enum.KeyCode.F)
+	local pack = station(moon, "storage", Enum.KeyCode.E)
+	local rebirth = station(moon, "rebirth", Enum.KeyCode.E, rebirthBonus)
+	local drone = station(moon, "drone", Enum.KeyCode.R)
 	drone.GamepadKeyCode = Enum.KeyCode.ButtonL1
-	station(moon, "outfits", -8.5, -29, Enum.KeyCode.E)
-	station(moon, "dispatch", 8.5, -29, Enum.KeyCode.E)
+	station(moon, "outfits", Enum.KeyCode.E)
+	station(moon, "dispatch", Enum.KeyCode.E)
 
 	for x = -76, 76, 8 do
 		local marker = part(moon, "Field marker", Vector3.new(1, 0.15, 0.65), Vector3.new(x, 0.18, 1),
@@ -321,7 +326,7 @@ end
 
 function World.paint(tile)
 	local stamp = tile.stamp
-	tile.dust.ImageTransparency = RegolithTrail.dustTransparency(tile.remaining, tile.original)
+	tile.dust.BackgroundTransparency = RegolithTrail.dustTransparency(tile.remaining, tile.original)
 	if tile.remaining == tile.original then
 		stamp.Visible = false
 		return

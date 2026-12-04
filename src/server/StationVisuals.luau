@@ -1,9 +1,14 @@
 local StationVisuals = {}
-local vec, rgb = Vector3.new, Color3.fromRGB
-local shell, chassis, grip = rgb(237, 232, 220), rgb(53, 53, 53), rgb(81, 80, 77)
-local orange, ink = rgb(237, 131, 48), rgb(33, 32, 31)
-local glass = rgb(73, 115, 139)
-local metal, plate, neon = Enum.Material.Metal, Enum.Material.DiamondPlate, Enum.Material.Neon
+
+StationVisuals.locations = {
+	depot = { -34, -19 },
+	tools = { -17, -19 },
+	storage = { 0, -19 },
+	rebirth = { 17, -19 },
+	drone = { 34, -19 },
+	outfits = { -8.5, -44 },
+	dispatch = { 8.5, -44 },
+}
 
 local function rect(parent, color, x, y, w, h)
 	local frame = Instance.new("Frame")
@@ -38,7 +43,8 @@ local function display(board, face, width, height)
 	return gui
 end
 
-local function equipment(id, part, accent)
+local function equipment(id, part, accent, shell, grip, metal, neon)
+	local vec = Vector3.new
 	if id == "depot" then
 		for _, x in { -2.7, 0, 2.7 } do
 			local tank = part("Sample drum", vec(1.55, 1.7, 1.25), vec(x, 3.98, -2), grip, metal)
@@ -88,6 +94,10 @@ local function equipment(id, part, accent)
 end
 
 function StationVisuals.build(parent, origin, id, spec, detail, localize)
+	local vec, rgb = Vector3.new, Color3.fromRGB
+	local shell, chassis, grip = rgb(237, 232, 220), rgb(53, 53, 53), rgb(81, 80, 77)
+	local orange, ink, glass = rgb(237, 131, 48), rgb(33, 32, 31), rgb(73, 115, 139)
+	local metal, plate, neon = Enum.Material.Metal, Enum.Material.DiamondPlate, Enum.Material.Neon
 	local booth = Instance.new("Model")
 	booth.Name = spec.title
 	local accent = rgb(table.unpack(spec.color))
@@ -107,38 +117,43 @@ function StationVisuals.build(parent, origin, id, spec, detail, localize)
 		return p
 	end
 
-	part("Low-profile deck", vec(12.5, .25, 7.8), vec(0, .10, .65), grip, plate, true)
-	part("Rear bulkhead", vec(12, 6.7, .42), vec(0, 3.57, -2.85), shell, metal, true)
-	part("Bulkhead insert", vec(8.55, 2.6, .09), vec(0, 4.03, -2.59), chassis)
-	equipment(id, part, accent)
-	part("Canopy", vec(12.5, .42, 6.9), vec(0, 7.13, .39), shell, metal, true)
-	part("Canopy trim", vec(12.42, .18, .13), vec(0, 6.94, 3.89), orange)
-	part("Door header", vec(5.3, .34, .36), vec(0, 5.0, 3.37), orange)
+	part("Low-profile deck", vec(13.4, .28, 19.8), vec(0, -.02, .05), grip, plate, true)
+	part("Rear bulkhead", vec(13.15, 16, .42), vec(0, 8.12, -9.23), shell, metal, true)
+	part("Bulkhead insert", vec(9.4, 3.2, .09), vec(0, 5.36, -8.97), chassis)
+	equipment(id, function(name, size, offset, color, material)
+		return part(name, size, offset + vec(0, 1.35, -6.3), color, material)
+	end, accent, shell, grip, metal, neon)
+	part("Rear roof cap", vec(13.4, .42, 3.4), vec(0, 16.27, -7.8), shell, metal)
+	part("Entry canopy", vec(13.4, .42, 2.8), vec(0, 16.27, 8.15), shell, metal)
+	part("Canopy trim", vec(13.4, .24, .13), vec(0, 16.0, 9.58), orange)
+	part("Door header", vec(11.2, .8, .5), vec(0, 13.35, 9.34), shell, metal, true)
+	part("Door header trim", vec(11.2, .22, .11), vec(0, 13.09, 9.65), orange)
 	for _, side in { -1, 1 } do
-		part("Pressure wall", vec(.42, 6.7, 6.1), vec(side * 5.8, 3.57, .21), shell, metal, true)
-		part("Side baseboard", vec(.12, .76, 6.14), vec(side * 6.01, .56, .21), chassis)
-		part("Facade pier", vec(3.47, 6.7, .42), vec(side * 4.25, 3.57, 3.28), shell, metal, true)
-		part("Facade baseboard", vec(3.49, .76, .11), vec(side * 4.25, .56, 3.54), chassis)
-		part("Door jamb", vec(.30, 4.8, .38), vec(side * 2.54, 2.63, 3.41), orange)
-		part("Window casing", vec(2.11, 1.5, .16), vec(side * 4.3, 4.22, 3.57), chassis)
-		part("Window strip", vec(1.84, 1.21, .07), vec(side * 4.3, 4.22, 3.68), glass)
-		part("Approach light", vec(.17, .055, 3.25), vec(side * 2.14, .25, 2.56), accent, neon)
+		part("Pressure wall", vec(.42, 16, 18.2), vec(side * 6.37, 8.12, .08), shell, metal, true)
+		part("Side baseboard", vec(.12, .8, 18.2), vec(side * 6.59, .52, .08), chassis)
+		part("Roof rail", vec(1.65, .36, 18.95), vec(side * 5.9, 16.28, .06), shell, metal)
+		part("Facade pier", vec(1.4, 16, .42), vec(side * 5.91, 8.12, 9.3), shell, metal, true)
+		part("Facade baseboard", vec(1.4, .8, .11), vec(side * 5.91, .52, 9.53), chassis)
+		part("Door jamb", vec(.28, 12.83, .5), vec(side * 5.36, 6.535, 9.38), orange, metal, true)
+		part("Window casing", vec(.64, 3.9, .16), vec(side * 6.03, 7.25, 9.54), chassis)
+		part("Window strip", vec(.42, 3.62, .07), vec(side * 6.03, 7.25, 9.65), glass)
+		part("Approach light", vec(.16, .026, 5), vec(side * 4.35, .145, 6.9), accent, neon)
 	end
-	local deckMark = part("Interaction zone", vec(4.08, .04, 2.35), vec(0, .25, 3.21), chassis)
-	local zone = display(deckMark, Enum.NormalId.Top, 388, 196)
+	local deckMark = part("Interaction zone", vec(5.2, .025, 3.6), vec(0, .145, 3.21), chassis)
+	local zone = display(deckMark, Enum.NormalId.Top, 416, 288)
 	rect(zone, accent, .06, .09, .88, .055)
 	rect(zone, accent, .06, .86, .88, .055)
 	label(zone, spec.icon, accent, .27, .2, .46, .6).AutoLocalize = false
 
-	local console = part(spec.title, vec(.3, .3, .3), vec(0, 1.8, 0), shell)
+	local console = part(spec.title, vec(.3, .3, .3), vec(0, 1.8 - origin.Y, 0), shell)
 	console.Transparency = 1
-	part("Console cabinet", vec(4.7, 2.4, .98), vec(0, 1.42, -1.94), shell, metal, true)
-	local fascia = part("Terminal face", vec(4.42, 1.38, .08), vec(0, 1.78, -1.43), chassis)
+	part("Console cabinet", vec(5.6, 2.8, 1.15), vec(0, 1.52, -7.98), shell, metal, true)
+	local fascia = part("Terminal face", vec(5.3, 1.38, .08), vec(0, 1.98, -7.36), chassis)
 	local terminal = display(fascia, Enum.NormalId.Back, 442, 138)
 	rect(terminal, accent, 0, 0, 1, .09)
 	label(terminal, spec.icon, accent, .03, .25, .17, .55).AutoLocalize = false
 	localize(label(terminal, detail, shell, .22, .25, .73, .52, Enum.Font.GothamMedium), detail)
-	local lamp = part("Task light", vec(5.15, .08, .46), vec(0, 5.38, 1.35), shell, neon)
+	local lamp = part("Task light", vec(6.1, .08, .46), vec(0, 9.25, -8.18), shell, neon)
 	local light = Instance.new("SurfaceLight")
 	light.Face = Enum.NormalId.Bottom
 	light.Range = 10
@@ -146,8 +161,8 @@ function StationVisuals.build(parent, origin, id, spec, detail, localize)
 	light.Angle = 105
 	light.Parent = lamp
 
-	local marquee = part("Marquee", vec(11.5, 1.5, .23), vec(0, 6.17, 3.62), shell)
-	local sign = display(marquee, Enum.NormalId.Back, 920, 120)
+	local marquee = part("Marquee", vec(12.8, 2.1, .23), vec(0, 14.8, 9.53), shell)
+	local sign = display(marquee, Enum.NormalId.Back, 896, 147)
 	rect(sign, chassis, 0, 0, 1, 1)
 	rect(sign, accent, 0, 0, .045, 1)
 	rect(sign, orange, .048, 0, .14, 1)
@@ -157,7 +172,7 @@ function StationVisuals.build(parent, origin, id, spec, detail, localize)
 	localize(title, spec.title)
 	label(sign, "▼", orange, .88, .17, .08, .66).AutoLocalize = false
 	booth.Parent = parent
-	return console, deckMark.Position
+	return console
 end
 
 return StationVisuals

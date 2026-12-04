@@ -10,47 +10,4 @@ Stations.byId = {
 	dispatch = { title = "07  DISPATCH", action = "DISPATCH", detail = "DAILY REWARDS / GLOBAL RANKS", icon = "≡", color = { 146, 208, 255 } },
 }
 
-Stations.waypointPrefix = "StationWaypoint_"
-
-local function normalized(name)
-	return (name:lower():match("^%s*(.-)%s*$"):gsub("%s+", " "))
-end
-
-local idByTitle = { ["03 storage"] = "storage" }
-for id, spec in Stations.byId do
-	idByTitle[normalized(spec.title)] = id
-end
-
-function Stations.resolveId(stationId)
-	if type(stationId) ~= "string" then
-		return nil
-	end
-	local key = normalized(stationId)
-	return if Stations.byId[key] then key else idByTitle[key]
-end
-
-function Stations.waypointFor(stationId, translate)
-	local id = Stations.resolveId(stationId)
-	if not id then
-		return nil, nil
-	end
-	local position = script.Parent:GetAttribute(Stations.waypointPrefix .. id)
-	if not position then
-		return nil, nil
-	end
-	if not translate then
-		local player = game:GetService("Players").LocalPlayer
-		translate = player and require(script.Parent.PlayerLocale)(player)
-	end
-	local title = Stations.byId[id].title
-	return position, if translate then translate(title) else title
-end
-
-function Stations.objectiveId(objective, full, zone)
-	if objective ~= nil then
-		return Stations.resolveId(objective)
-	end
-	return if full and zone == 1 then "depot" else nil
-end
-
 return Stations

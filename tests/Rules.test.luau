@@ -10,8 +10,9 @@ local DroneConfig = require("../src/shared/DroneConfig")
 local FriendCache = require("../src/server/FriendCache")
 local RegolithTrail = require("../src/server/RegolithTrail")
 local Strings = require("../src/shared/Strings")
-local Stations = require("../src/shared/StationPresentation")
 local Onboarding = require("../src/shared/Onboarding")
+local MoonSlots = require("../src/shared/MoonSlots")
+require("./StationBuild")
 
 do
 	local en, zh = Strings.forLocale("en-us"), Strings.forLocale("ZH-CN")
@@ -42,30 +43,27 @@ do
 	assert(Onboarding.step(1, 0, 44, 0, firstCost) == "Upgrade")
 	assert(Onboarding.step(2, 0, 4, 0, firstCost) == "Done")
 	assert(Onboarding.step(1, 1, 0, 0, firstCost) == "Done")
+	for _, case in {
+		{ "Sweep", false, false, 1, "Equip your sweeper" },
+		{ "Sweep", true, false, 1, "Hold to collect moon dust" },
+		{ "Sell", true, false, 2, "Fill your pack, then go to 01 Depot" },
+		{ "Sell", true, true, 2, "Walk to 01 Depot to sell" },
+		{ "Upgrade", true, false, 3, "Upgrade at 02 Tools" },
+	} do
+		local number, instruction = Onboarding.objective(case[1], case[2], case[3])
+		assert(number == case[4] and instruction == case[5] and zh(instruction) ~= instruction)
+	end
+	assert(Onboarding.objective("Done", true, false) == nil)
+	assert(Onboarding.objective(nil, false, false) == nil)
+	assert(zh("Cargo %d/%d", 11, 22) == "货舱 11/22")
+	assert(zh("%s · %d m", zh("Deposit"), 18) == "存入 · 18 米")
+	assert(en("%.1f / %.1f KG", 11 * Rules.DustKgPerUnit, 22 * Rules.DustKgPerUnit) == "1.1 / 2.2 KG")
+	assert(zh("Skip") == "跳过")
+	local profile = SaveData.encode(0, 1, 1, "skip", nil, nil, nil, true)
+	assert(SaveData.decode(profile, #Rules.Tools, #Rules.Packs, Rules.validSavedBuilds).onboardingSkipped)
+	profile.onboardingSkipped = nil
+	assert(not SaveData.decode(profile, #Rules.Tools, #Rules.Packs, Rules.validSavedBuilds).onboardingSkipped)
 	print("Moon Sweepers onboarding: all assertions passed")
-end
-
-do
-	local zh = Strings.forLocale("zh-cn")
-	local titles = {}
-	for _, spec in Stations.byId do
-		assert(not titles[spec.title] and Strings.chinese[spec.title] and Strings.chinese[spec.action], spec.title)
-		assert(not spec.detail or Strings.chinese[spec.detail], spec.title)
-		titles[spec.title] = true
-	end
-	for id, spec in Stations.byId do
-		assert(Stations.resolveId(id) == id and Stations.resolveId(spec.title) == id)
-	end
-	assert(Stations.resolveId(" 05 Drones ") == "drone")
-	assert(Stations.resolveId("03 Storage") == "storage")
-	assert(Stations.objectiveId("02 Tools", true, 1) == "tools")
-	assert(Stations.objectiveId("rebirth", false, 2) == "rebirth")
-	assert(Stations.objectiveId(nil, true, 1) == "depot")
-	assert(Stations.objectiveId(nil, false, 1) == nil)
-	assert(Stations.objectiveId(nil, true, 2) == nil)
-	assert(Stations.objectiveId("unknown", true, 1) == nil)
-	assert(zh("DUST INTAKE") == "月尘回收口" and zh("%d studs", 42) == "42 格")
-	print("Moon Sweepers station waypoints: all assertions passed")
 end
 
 local dust = 0
@@ -417,6 +415,8 @@ assert(width > tileSize and depth > tileSize, "Neighboring cleared cells can for
 local u, v = RegolithTrail.topOffset(8, -16, 6)
 assert(RegolithTrail.dustTransparency(4, 4) < RegolithTrail.dustTransparency(2, 4))
 assert(RegolithTrail.dustTransparency(2, 4) < RegolithTrail.dustTransparency(0, 4))
+assert(RegolithTrail.dustTransparency(4, 4) < 0.6 and RegolithTrail.dustTransparency(0, 4) == 1,
+	"Dust has strong coverage and an exhausted tile exposes the ground completely")
 assert(RegolithTrail.dustTransparency(0, 4) == 1)
 assert(Rules.zoneCompletionReward(Rules.Zones[1]) == 20)
 assert(Rules.zoneCompletionReward(Rules.Zones[2]) == 30)
@@ -424,3 +424,27 @@ assert(Rules.zoneCompletionReward(Rules.Zones[3]) == 50)
 print("Moon Sweepers dust reveal and zone rewards: all assertions passed")
 assert(u == 96 and v == 48, "A Roblox top face maps image axes to negative Z and positive X")
 print("Moon Sweepers regolith trail: all assertions passed")
+
+do
+	assert(MoonSlots.key(42, 1) == "player_42", "Slot one reads the existing profile without copying it")
+	assert(MoonSlots.key(42, 2) == "player_42_moon_2" and MoonSlots.key(42, 3) == "player_42_moon_3")
+	assert(not MoonSlots.valid(0) and not MoonSlots.valid(4) and not MoonSlots.valid(1.5))
+	assert(not MoonSlots.valid("2") and not MoonSlots.valid(0 / 0))
+	assert(MoonSlots.roomCode(" ab23cdef ") == "AB23CDEF" and MoonSlots.roomCode("BAD!") == nil)
+	local initial = { host = 42, serverId = "private-id", accessCode = "test-access-code", members = {} }
+	local room = assert(MoonSlots.admit(initial, 42, 2, "host-ticket", false))
+	assert(next(initial.members) == nil, "An admission does not mutate the prior record")
+	assert(not MoonSlots.admit(room, 47, 2, "ticket", false), "Non-friends cannot join")
+	for friend = 43, 45 do
+		room = assert(MoonSlots.admit(room, friend, 3, "friend-" .. friend, true))
+	end
+	assert(not MoonSlots.admit(room, 46, 1, "ticket", true), "A fifth account cannot join")
+	assert(MoonSlots.arrivalSlot(room, 42, "private-id", "host-ticket") == 2)
+	assert(MoonSlots.arrivalSlot(room, 43, "private-id", "friend-43") == 3)
+	assert(not MoonSlots.arrivalSlot(room, 44, "private-id", "friend-43"), "Tickets cannot be shared")
+	assert(not MoonSlots.arrivalSlot(room, 42, "other-server", "host-ticket"), "Tickets are bound to a server")
+	local rejoin = assert(MoonSlots.admit(room, 43, 1, "new-ticket", true))
+	assert(not MoonSlots.arrivalSlot(rejoin, 43, "private-id", "friend-43"))
+	assert(MoonSlots.arrivalSlot(rejoin, 43, "private-id", "new-ticket") == 1)
+	print("Moon Sweepers moon slots and private party admissions: all assertions passed")
+end

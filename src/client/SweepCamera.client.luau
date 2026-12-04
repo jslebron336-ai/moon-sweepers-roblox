@@ -1,7 +1,9 @@
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
+local ActionDock = require(script.Parent.ActionDock)
 
 local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
@@ -17,18 +19,7 @@ gui.ResetOnSpawn = false
 gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 gui.Parent = playerGui
 
-local toggle = Instance.new("TextButton")
-toggle.AnchorPoint = Vector2.new(1, 1)
-toggle.Position = UDim2.new(1, -14, 1, -145)
-toggle.Size = UDim2.fromOffset(114, 42)
-toggle.BackgroundColor3 = Color3.fromRGB(24, 44, 62)
-toggle.TextColor3 = Color3.fromRGB(214, 248, 246)
-toggle.TextSize = 14
-toggle.Font = Enum.Font.GothamBold
-toggle.Parent = gui
-local round = Instance.new("UICorner")
-round.CornerRadius = UDim.new(0, 9)
-round.Parent = toggle
+local toggle, caption = ActionDock.add(playerGui, 3, "◎", T("Third person"), Color3.fromRGB(255, 202, 123))
 
 local crosshair = Instance.new("TextLabel")
 crosshair.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -69,7 +60,7 @@ local function setMode(value)
 	player.CameraMinZoomDistance = if first then initialMin else math.clamp(4, initialMin, player.CameraMaxZoomDistance)
 	player.CameraMode = if first then Enum.CameraMode.LockFirstPerson else Enum.CameraMode.Classic
 	local label = T(if first then "Third person" else "First person")
-	toggle.Text = if UserInputService.TouchEnabled then label else T("%s [V]", label)
+	caption.Text = if UserInputService.TouchEnabled then label else T("%s [V]", label)
 end
 
 local function choose(value)
@@ -147,11 +138,62 @@ local function setTool(tool)
 	viewmodel.Parent = visuals
 end
 
+local worldCast = RaycastParams.new()
+worldCast.RespectCanCollide = true
+worldCast.IgnoreWater = true
+local obstructionQuery = OverlapParams.new()
+obstructionQuery.FilterType = Enum.RaycastFilterType.Include
+local function updateObstructions()
+	obstructionQuery.FilterDescendantsInstances = CollectionService:GetTagged("MoonCameraObstruction")
+end
+CollectionService:GetInstanceAddedSignal("MoonCameraObstruction"):Connect(updateObstructions)
+CollectionService:GetInstanceRemovedSignal("MoonCameraObstruction"):Connect(updateObstructions)
+updateObstructions()
+local faded = {}
+local castCharacter
+local function protectCamera(camera, character, root)
+	local nearby = {}
+	if mode == "FirstPerson" and camera and root and camera.CameraType == Enum.CameraType.Custom then
+		if character ~= castCharacter then
+			castCharacter = character
+			worldCast.FilterDescendantsInstances = { character }
+		end
+		local frame = camera.CFrame
+		local viewport = camera.ViewportSize
+		local nearDepth = math.abs(camera.NearPlaneZ)
+		local halfHeight = nearDepth * math.tan(math.rad(camera.FieldOfView * 0.5))
+		local aspect = viewport.X / math.max(1, viewport.Y)
+		local radius = math.clamp(halfHeight * math.sqrt(1 + aspect * aspect) + 0.05, 0.16, 0.65)
+		local nearCenter = frame.Position + frame.LookVector * nearDepth
+		local offset = nearCenter - root.Position
+		local hit = if offset.Magnitude > 0.001 then workspace:Spherecast(root.Position, radius, offset, worldCast) else nil
+		if hit then
+			local safeCenter = root.Position + offset.Unit * math.max(0, hit.Distance - 0.02)
+			camera.CFrame += safeCenter - nearCenter
+			nearCenter = safeCenter
+		end
+		for _, part in workspace:GetPartBoundsInRadius(nearCenter, radius + nearDepth, obstructionQuery) do
+			nearby[part] = true
+			if faded[part] == nil then
+				faded[part] = part.LocalTransparencyModifier
+				part.LocalTransparencyModifier = 1
+			end
+		end
+	end
+	for part, previous in faded do
+		if not nearby[part] then
+			part.LocalTransparencyModifier = previous
+			faded[part] = nil
+		end
+	end
+end
+
 RunService:BindToRenderStep("MoonSweepCamera", Enum.RenderPriority.Camera.Value + 1, function()
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local tool = character and character:FindFirstChildOfClass("Tool")
 	local camera = workspace.CurrentCamera
+	protectCamera(camera, character, root)
 	local sweeping = mode == "FirstPerson" and camera and root and tool and tool:GetAttribute("MoonSweeper")
 	crosshair.Visible = sweeping == true
 	setTool(if sweeping then tool else nil)

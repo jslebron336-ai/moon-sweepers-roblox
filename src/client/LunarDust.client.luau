@@ -45,6 +45,7 @@ grains.Parent = effect
 
 local ray = RaycastParams.new()
 ray.IgnoreWater = true
+ray.RespectCanCollide = true
 local previousCargo = cargo.Value
 cargo.Changed:Connect(function(current)
 	local gained = current - previousCargo
