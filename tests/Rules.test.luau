@@ -592,6 +592,26 @@ for _, text in {"建造锤", "建造錘", "长按清扫", "長按清掃"} do
 end
 print("Moon Sweepers mobile HUD captions: all assertions passed")
 
+local function assertCaptionFits(caption, width, height, maxSize, minSize)
+	local fitted, size = HudTextFit.fit(caption, width, height, maxSize, measureHudText)
+	local measuredWidth, measuredHeight = measureHudText(fitted, size)
+	assert(fitted:gsub("\n", " ") == caption and size >= minSize)
+	assert(measuredWidth <= width and measuredHeight <= height)
+end
+for _, caption in {"Build Hammer", "Toothbrush", "建造锤", "建造錘"} do
+	assertCaptionFits(caption, 60, 18, 12, 8)
+end
+for _, viewport in {{750, 381}, {677, 280}} do
+	local _, _, sweepDiameter, _, autoDiameter = MobileActionLayout.fit(viewport[1], viewport[2])
+	for _, caption in {"HOLD TO SWEEP", "长按清扫", "長按清掃"} do
+		assertCaptionFits(caption, sweepDiameter * 0.8, sweepDiameter * 0.29, 16, 9)
+	end
+	for _, caption in {"AUTO OFF", "自动关闭", "自動關閉"} do
+		assertCaptionFits(caption, autoDiameter * 0.82, autoDiameter * 0.42, 15, 9)
+	end
+end
+print("Moon Sweepers compact tool and sweep captions: all assertions passed")
+
 local StationApproach = require("../src/client/StationApproach")
 assert(not StationApproach.inside(0, 10.85, 0, -4.6, 10, 4))
 assert(not StationApproach.inside(0, 10.85, 0, -4.6, 0, 10.85))

@@ -134,7 +134,14 @@ local function setTool(tool)
 		end
 	end
 	viewmodel.WorldPivot = CFrame.identity
-	viewmodel:ScaleTo(0.35)
+	viewmodel:ScaleTo(0.47)
+	local edge = Instance.new("Highlight")
+	edge.Adornee = viewmodel
+	edge.DepthMode = Enum.HighlightDepthMode.Occluded
+	edge.FillTransparency = 1
+	edge.OutlineColor = Color3.fromRGB(255, 199, 106)
+	edge.OutlineTransparency = 0.34
+	edge.Parent = viewmodel
 	viewmodel.Parent = visuals
 end
 
@@ -195,16 +202,20 @@ RunService:BindToRenderStep("MoonSweepCamera", Enum.RenderPriority.Camera.Value 
 	local camera = workspace.CurrentCamera
 	protectCamera(camera, character, root)
 	local sweeping = mode == "FirstPerson" and camera and root and tool and tool:GetAttribute("MoonSweeper")
+	local holdingHammer = mode == "FirstPerson" and camera and root and tool and tool:GetAttribute("MoonBuildHammer")
 	crosshair.Visible = sweeping == true
-	setTool(if sweeping then tool else nil)
-	local aim
-	if sweeping then
+	setTool(if sweeping or holdingHammer then tool else nil)
+	if sweeping or holdingHammer then
 		for source in sourceParts do
 			source.LocalTransparencyModifier = 1
 		end
 		if viewmodel then
-			viewmodel:PivotTo(camera.CFrame * CFrame.new(0.51, -0.45, -1.05) * CFrame.Angles(math.rad(-12), math.rad(-17), math.rad(10)))
+			local pitch = if holdingHammer then 14 else -12
+			viewmodel:PivotTo(camera.CFrame * CFrame.new(0.47, -0.39, -1.14) * CFrame.Angles(math.rad(pitch), math.rad(-17), math.rad(10)))
 		end
+	end
+	local aim
+	if sweeping then
 		local pos, direction = camera.CFrame.Position, camera.CFrame.LookVector
 		local reach = tool:GetAttribute("MoonSweepReach") or 9
 		local surfaceY = Rules.PlayableGroundY + 0.06

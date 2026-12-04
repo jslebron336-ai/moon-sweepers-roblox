@@ -80,17 +80,23 @@ local function requestSweep()
 	end
 end
 
+local function backpackSweeper()
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if backpack then
+		for _, item in backpack:GetChildren() do
+			if item:IsA("Tool") and item:GetAttribute("MoonSweeper") then
+				return item
+			end
+		end
+	end
+end
+
 local function equipSweeper()
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	local backpack = player:FindFirstChildOfClass("Backpack")
-	if humanoid and backpack then
-		for _, item in backpack:GetChildren() do
-			if item:IsA("Tool") and item:GetAttribute("MoonSweeper") then
-				humanoid:EquipTool(item)
-				return
-			end
-		end
+	local tool = backpackSweeper()
+	if humanoid and tool then
+		humanoid:EquipTool(tool)
 	end
 end
 
@@ -98,6 +104,7 @@ local function stop(tool)
 	if activeTool and activeTool == tool then
 		activeTool = nil
 		sequence += 1
+		hud.showSweepActive(false)
 	end
 end
 
@@ -106,6 +113,7 @@ local function start(tool)
 		return
 	end
 	activeTool = tool
+	if sweepInput then hud.showSweepActive(true) end
 	sequence += 1
 	local attempt = sequence
 	task.spawn(function()
@@ -204,8 +212,8 @@ local function updateObjective()
 		if detail then L.t("onboarding." .. detail, params) else nil, T("Cargo %d/%d", dust.Value, capacity), distance)
 
 	local depot = Navigation.position("Sell", root and root.Position)
-	hud.showFull(if dust.Value < capacity then nil elseif root and depot
-		then T("%s · %d m", T("Cargo full"), Navigation.distance(root.Position, depot)) else T("Cargo full"))
+	hud.showFull(if dust.Value >= capacity then T("Cargo full") else nil,
+		if dust.Value >= capacity and root and depot then T("%d m", Navigation.distance(root.Position, depot)) else nil)
 	local camera = workspace.CurrentCamera
 	if root and targetPosition and camera then
 		if final and player:GetAttribute("MoonShopWaypoint") and (targetPosition - root.Position).Magnitude < 6 then
@@ -219,7 +227,7 @@ local function updateObjective()
 		local directions = { "N", "E", "S", "W" }
 		local heading = math.round(bearing / (math.pi / 2))
 		hud.showCompass({ T(directions[(heading - 1) % 4 + 1]), T(directions[heading % 4 + 1]),
-			T(directions[(heading + 1) % 4 + 1]) }, turn, Navigation.icons[targetStep] .. " " .. distance)
+			T(directions[(heading + 1) % 4 + 1]) }, turn, Navigation.icons[targetStep], distance)
 	else
 		hud.showCompass(nil)
 	end
@@ -229,7 +237,8 @@ local function updateMobile()
 	local character = player.Character
 	local tool = character and character:FindFirstChildOfClass("Tool")
 	local hasRoom = dust.Value < Rules.Packs[packLevel.Value].capacity
-	hud.showMobile(usingTouch() and character ~= nil and (not tool or equipped ~= nil), equipped ~= nil, hasRoom, autoSweep)
+	hud.showMobile(usingTouch() and character ~= nil and (not tool or equipped ~= nil), equipped ~= nil, hasRoom, autoSweep,
+		equipped or (touch and backpackSweeper()) or nil)
 end
 
 local function render()
@@ -409,6 +418,9 @@ UserInputService.WindowFocused:Connect(function()
 end)
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(render)
 if touch then
+	local backpack = player:WaitForChild("Backpack")
+	backpack.ChildAdded:Connect(updateMobile)
+	backpack.ChildRemoved:Connect(updateMobile)
 	RunService.Heartbeat:Connect(function()
 		if activeTool or sweepInput or time() < nextSweep then
 			return

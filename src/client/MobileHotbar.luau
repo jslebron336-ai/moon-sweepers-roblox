@@ -4,8 +4,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Rules = require(ReplicatedStorage:WaitForChild("MoonSweepers"):WaitForChild("Rules"))
 local HudLocale = require(script.Parent.HudLocale)
 local HudTextFit = require(script.Parent.HudTextFit)
+local ToolPortrait = require(script.Parent.ToolPortrait)
 local MobileHotbar = {}
-local active = Color3.fromRGB(112, 245, 223)
+local active = Color3.fromRGB(255, 206, 91)
 local idle = Color3.fromRGB(54, 75, 103)
 
 function MobileHotbar.mount(player, viewport, touch, toolLevel)
@@ -37,9 +38,10 @@ function MobileHotbar.mount(player, viewport, touch, toolLevel)
 		for _, entry in buttons do
 			local tool = findTool(entry.attribute)
 			entry.button.Visible = tool ~= nil
+			entry.portrait(tool)
 			if tool then
 				local name = if entry.attribute == "MoonSweeper" then Rules.Tools[toolLevel.Value].name else "Build Hammer"
-				HudTextFit.apply(entry.button, T(name), 56, 48, 15)
+				HudTextFit.apply(entry.caption, T(name), 60, 18, 12)
 				entry.border.Color = if tool.Parent == player.Character then active else idle
 			end
 		end
@@ -65,9 +67,7 @@ function MobileHotbar.mount(player, viewport, touch, toolLevel)
 		button.BorderSizePixel = 0
 		button.AutoLocalize = false
 		button:SetAttribute("Localized", true)
-		button.TextSize = 15
-		button.Font = Enum.Font.SourceSansBold
-		button.TextColor3 = Color3.new(1, 1, 1)
+		button.Text = ""
 		button.Visible = false
 		button.Parent = container
 		local corner = Instance.new("UICorner", button)
@@ -75,7 +75,22 @@ function MobileHotbar.mount(player, viewport, touch, toolLevel)
 		local border = Instance.new("UIStroke", button)
 		border.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		border.Thickness = 2
-		table.insert(buttons, { button = button, border = border, attribute = attribute })
+		local portrait = ToolPortrait.mount(button, UDim2.fromOffset(16, 2), UDim2.fromOffset(37, 37))
+		local function label(x, y, width, height, value, size)
+			local caption = Instance.new("TextLabel")
+			caption.Position, caption.Size = UDim2.fromOffset(x, y), UDim2.fromOffset(width, height)
+			caption.BackgroundTransparency = 1
+			caption.AutoLocalize = false
+			caption:SetAttribute("Localized", true)
+			caption.Text, caption.TextSize = value, size
+			caption.Font = Enum.Font.SourceSansBold
+			caption.TextColor3 = Color3.new(1, 1, 1)
+			caption.Parent = button
+			return caption
+		end
+		label(3, 2, 12, 14, tostring(index), 12).TextColor3 = active
+		local caption = label(3, 38, 60, 18, "", 12)
+		table.insert(buttons, { button = button, border = border, attribute = attribute, caption = caption, portrait = portrait })
 		button.Activated:Connect(function()
 			toggle(attribute)
 		end)
