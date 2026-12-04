@@ -1,0 +1,79 @@
+local L = require("../src/shared/Localization")
+local Catalog = require("../src/shared/LocalizationCatalog")
+local checks = 0
+local function equal(actual, expected)
+	checks += 1
+	assert(actual == expected, ("Expected %q, got %q"):format(tostring(expected), tostring(actual)))
+end
+
+for _, locale in { "zh", "zh-cn", "zh_CN", "zh-sg", "zh-hans", "zh-Hans-CN" } do
+	equal(L.locale(locale), "zh-cn")
+end
+for _, locale in { "zh-tw", "zh_TW", "zh-hk", "zh-mo", "zh-Hant", "zh-Hant-TW" } do
+	equal(L.locale(locale), "zh-tw")
+end
+for _, locale in { "en-us", "es-es", "fr-fr", "ja-jp", "", "zh-invalid" } do
+	equal(L.locale(locale), "en")
+end
+equal(L.locale(nil), "en")
+equal(L.t("onboarding.title"), "FIRST MISSION") -- CLI fallback without Roblox services.
+equal(L.t("onboarding.title", nil, "zh-cn"), "首次任务")
+equal(L.t("onboarding.title", nil, "zh-tw"), "首次任務")
+equal(L.t("onboarding.upgrade.hint", { amount = 40 }, "zh-cn"), "赚取 40 金币后，前往 02 工具站。")
+equal(L.t("onboarding.robot.free", { level = 2, minutes = 5 }, "en"),
+	"Keep sweeping. Free at tool Lv 2 after 5 min here.")
+equal(L.t("onboarding.upgrade.hint", { amount = "100%" }, "en"), "Earn 100% CR, then visit 02 Tools.")
+equal(L.t("onboarding.zone.hint", nil, "en"), "Upgrade to tool Lv {level} to open the next airlock.")
+equal(L.t("onboarding.title", nil, "es"), "FIRST MISSION")
+equal(L.t("not.a.key", nil, "zh-cn"), "not.a.key")
+equal(L.source("Unknown server message", "zh-cn"), "Unknown server message")
+equal(L.source("", "zh-tw"), "")
+equal(L.source("HOLD TO SWEEP", "zh-cn"), "长按清扫")
+equal(L.source("HOLD TO SWEEP", "zh-tw"), "長按清掃")
+equal(L.source("BALANCE   123456 CR", "zh-cn"), "余额 123456 金币")
+equal(L.source("0 CR MORE NEEDED", "zh-cn"), "还需 0 金币")
+equal(L.source("0.8 s / SWEEP", "zh-tw"), "每 0.8 秒清掃一次")
+equal(L.source("Toothbrush  ·  PACK 02", "zh-cn"), "牙刷  ·  背包 02 级")
+equal(L.source("Hold E  ·  40 CR", "zh-cn"), "长按 E  ·  40 金币")
+equal(L.source("Hold L1  ·  MAX LEVEL", "zh-tw"), "長按 L1  ·  已達滿級")
+equal(L.source("Friend bonus   +20%  /  Daily bonus   +10%", "zh-cn"), "好友加成 +20%  /  每日加成 +10%")
+equal(L.source("SWEEPER  /  NEED 40 MORE CR", "zh-cn"), "清扫工具  /  还需 40 金币")
+equal(L.source("BACKPACK  /  LEVEL 2 INSTALLED", "zh-cn"), "背包 / 已升至 2 级")
+equal(L.source("GLACIER RIFT LOCKED  /  TOOL LEVEL 3 REQUIRED", "zh-cn"), "冰川裂谷 未解锁 / 需要 3 级工具")
+equal(L.source("EMBER BASIN CLEAN  /  NEW DUST IN 12 SECONDS", "zh-tw"), "餘燼盆地 已清空 / 12 秒後出現新月塵")
+equal(L.source("REBIRTH 2 COMPLETE  /  +100% BASE SALES", "zh-cn"), "第 2 次重生完成 / 基础出售收益 +100%")
+equal(L.source("Stardust active • 12:03 remaining", "zh-cn"), "星尘生效中 · 剩余 12:03")
+equal(L.source("Permanent • R$ 99", "zh-tw"), "永久 • R$ 99")
+equal(L.source("15 min • R$ 99", "zh-cn"), "15 分钟 • R$ 99")
+equal(L.source("FROST DUST  /  3 CR PER UNIT", "zh-cn"), "冰霜月尘 / 每单位 3 金币")
+equal(L.source("长按清扫", "zh-cn"), "长按清扫") -- Property-change callbacks are idempotent.
+
+local function printfKinds(value)
+	return value:gsub("%%%%", ""):gsub("[^%%]", "") -- Count unescaped format specifiers.
+end
+for _, row in Catalog do
+	assert(type(row[2]) == "string" and row[2] ~= "", "Missing simplified Chinese: " .. row[1])
+	assert(type(row[3]) == "string" and row[3] ~= "", "Missing traditional Chinese: " .. row[1])
+	equal(printfKinds(row[2]), printfKinds(row[1]))
+	equal(printfKinds(row[3]), printfKinds(row[1]))
+	for placeholder in row[1]:gmatch("{[%w_]+}") do
+		assert(row[2]:find(placeholder, 1, true) and row[3]:find(placeholder, 1, true), row[1])
+	end
+	equal(L.t(row.key or row[1], nil, "en"), row[1])
+	equal(L.t(row.key or row[1], nil, "zh-cn"), row[2])
+	equal(L.t(row.key or row[1], nil, "zh-tw"), row[3])
+	if row[1]:find("%%") then
+		local args = {}
+		for kind in row[1]:gsub("%%%%", ""):gmatch("%%[0-9]*([dsg])") do
+			table.insert(args, if kind == "s" then "Toothbrush" elseif kind == "g" then 0.8 else 17)
+		end
+		local source = string.format(row[1], table.unpack(args))
+		equal(L.source(source, "en-us"), source)
+		args = table.clone(args)
+		for i, value in args do
+			if type(value) == "string" then args[i] = L.source(value, "zh-cn") end
+		end
+		equal(L.source(source, "zh-cn"), string.format(row[2], table.unpack(args)))
+	end
+end
+print(("Localization: %d checks passed (%d catalog entries)"):format(checks, #Catalog))
