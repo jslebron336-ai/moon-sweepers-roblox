@@ -6,7 +6,9 @@ local UserInputService = game:GetService("UserInputService")
 local DispatchLayout = require(script.Parent.DispatchLayout)
 local hudText = require(script.Parent.HudText)
 local player = Players.LocalPlayer
-local remote = ReplicatedStorage:WaitForChild("MoonSweepers"):WaitForChild("MissionCalendar")
+local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
+local T = require(shared:WaitForChild("PlayerLocale"))(player)
+local remote = shared:WaitForChild("MissionCalendar")
 local rgb = Color3.fromRGB
 local navy, blue = rgb(18, 26, 43), rgb(35, 55, 77)
 local cyan, pale, muted = rgb(131, 232, 255), rgb(237, 247, 255), rgb(166, 192, 212)
@@ -83,22 +85,22 @@ local header = make("Frame", card, {
 	Position = UDim2.fromOffset(8, 6), Size = UDim2.fromOffset(356, 48), BackgroundColor3 = cyan, BorderSizePixel = 0,
 })
 rounded(header, 11)
-local kicker = label(card, 16, 9, 266, 20, "LUNAR OUTPOST / MISSION CONTROL", 11, cyan, true)
-local heading = label(card, 16, 28, 266, 32, "Lunar Dispatch", 25, pale, true)
+local kicker = label(card, 16, 9, 266, 20, T("LUNAR OUTPOST / MISSION CONTROL"), 11, cyan, true)
+local heading = label(card, 16, 28, 266, 32, T("Lunar Dispatch"), 25, pale, true)
 local close = button(card, 306, 12, 52, 48, "×")
 close.TextSize = 24
 close.BackgroundColor3 = rgb(157, 45, 65)
-local dailyTab = button(card, 16, 68, 166, 44, "DAILY REWARD")
-local rankTab = button(card, 190, 68, 166, 44, "GLOBAL RANKS")
+local dailyTab = button(card, 16, 68, 166, 44, T("DAILY REWARD"))
+local rankTab = button(card, 190, 68, 166, 44, T("GLOBAL RANKS"))
 local daily = make("Frame", card, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
 local ranking = make("Frame", card, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false })
 
-local title = label(daily, 16, 120, 340, 34, "Connecting to Mission Control…", 19, pale, true)
+local title = label(daily, 16, 120, 340, 34, T("Connecting to Mission Control…"), 19, pale, true)
 local streak = label(daily, 16, 154, 340, 25, "", 13, gold, true)
 local detail = label(daily, 16, 181, 340, 27, "", 13, muted, false)
-local claim = button(daily, 16, 219, 340, 52, "LOADING")
-local countdown = label(daily, 16, 276, 340, 20, "Resets daily at 00:00 UTC", 11, muted, false)
-local boardTitle = label(ranking, 16, 116, 340, 27, "Lifetime lunar dust swept", 16, pale, true)
+local claim = button(daily, 16, 219, 340, 52, T("LOADING"))
+local countdown = label(daily, 16, 276, 340, 20, T("Resets daily at 00:00 UTC"), 11, muted, false)
+local boardTitle = label(ranking, 16, 116, 340, 27, T("Lifetime lunar dust swept"), 16, pale, true)
 local rows = {}
 for i = 1, 5 do
 	local y = 146 + (i - 1) * 25
@@ -109,7 +111,7 @@ for i = 1, 5 do
 	dust.TextXAlignment = Enum.TextXAlignment.Right
 	rows[i] = { place = place, name = name, dust = dust }
 end
-local lifetime = label(ranking, 16, 275, 340, 22, "Ranks refresh about once a minute", 11, muted, false)
+local lifetime = label(ranking, 16, 275, 340, 22, T("Ranks refresh about once a minute"), 11, muted, false)
 
 local function moveToY(gui, y)
 	gui.Position = UDim2.fromOffset(gui.Position.X.Offset, y)
@@ -126,9 +128,7 @@ local function fit()
 	outside[2].Position, outside[2].Size = UDim2.new(0, 0, 0.5, halfHeight), outside[1].Size
 	outside[3].Position, outside[3].Size = UDim2.new(0, 0, 0.5, -halfHeight), UDim2.new(0.5, -halfWidth, 0, 2 * halfHeight)
 	outside[4].Position, outside[4].Size = UDim2.new(0.5, halfWidth, 0.5, -halfHeight), outside[3].Size
-	badge.AnchorPoint = Vector2.new(1, 0)
-	badge.Position = UDim2.new(1, -DispatchLayout.buttonRight(view.X, view.Y, compact), 0,
-		DispatchLayout.buttonTop(view.X, view.Y, compact))
+	badge.Position = UDim2.fromOffset(DispatchLayout.Margin, DispatchLayout.buttonTop(UserInputService.TouchEnabled))
 	header.Visible = compact
 	heading.TextColor3 = if compact then navy else pale
 	close.Size = UDim2.fromOffset(52, if compact then 44 else 48)
@@ -175,29 +175,29 @@ local function render()
 	claim.BackgroundColor3 = if claim.Active then cyan else blue
 	claim.TextColor3 = if claim.Active then navy else pale
 	if reward then
-		title.Text = if reward.claimed then ("+%d%% sale bonus active"):format(reward.bonus)
-			else ("Claim +%d%% on dust sales"):format(reward.bonus)
-		streak.Text = if reward.streak == 1 then "1 DAY STREAK" else ("%d DAY STREAK"):format(reward.streak)
-		detail.Text = if reward.claimed then "Sweep and sell before the daily reset."
-			else "Claim daily to build a streak and boost sales."
+		title.Text = if reward.claimed then T("+%d%% sale bonus active", reward.bonus)
+			else T("Claim +%d%% on dust sales", reward.bonus)
+		streak.Text = if reward.streak == 1 then T("1 DAY STREAK") else T("%d DAY STREAK", reward.streak)
+		detail.Text = if reward.claimed then T("Sweep and sell before the daily reset.")
+			else T("Claim daily to build a streak and boost sales.")
 	else
-		title.Text = if initialized then "Daily reward unavailable" else "Connecting to Mission Control…"
+		title.Text = if initialized then T("Daily reward unavailable") else T("Connecting to Mission Control…")
 		streak.Text = ""
-		detail.Text = if initialized then "Reopen Dispatch to retry." else ""
+		detail.Text = if initialized then T("Reopen Dispatch to retry.") else ""
 	end
-	claim.Text = if waiting then "CONTACTING OUTPOST…" elseif available then "CLAIM DAILY BONUS"
-		elseif reward then "CLAIMED TODAY" elseif initialized then "UNAVAILABLE" else "LOADING"
-	countdown.Text = if preview then "Studio preview • resets when this session ends" else "Resets daily at 00:00 UTC"
+	claim.Text = if waiting then T("CONTACTING OUTPOST…") elseif available then T("CLAIM DAILY BONUS")
+		elseif reward then T("CLAIMED TODAY") elseif initialized then T("UNAVAILABLE") else T("LOADING")
+	countdown.Text = if preview then T("Studio preview • resets when this session ends") else T("Resets daily at 00:00 UTC")
 
-	boardTitle.Text = if not board then "Global ranks unavailable"
-		elseif #board == 0 then "No pilots ranked yet" else "Lifetime lunar dust swept"
+	boardTitle.Text = if not board then T("Global ranks unavailable")
+		elseif #board == 0 then T("No pilots ranked yet") else T("Lifetime lunar dust swept")
 	for i, row in rows do
 		local entry = board and board[i]
-		row.name.Text = if entry then entry.name else "—"
+		row.name.Text = if not entry then "—" elseif entry.name then entry.name else T("Pilot %s", tostring(entry.id))
 		row.dust.Text = if entry then tostring(entry.dust) else ""
 	end
-	lifetime.Text = if preview then ("Studio preview • your dust: %d"):format(total or 0)
-		else ("Your dust: %d  /  refreshes about once a minute"):format(total or 0)
+	lifetime.Text = if preview then T("Studio preview • your dust: %d", total or 0)
+		else T("Your dust: %d  /  refreshes about once a minute", total or 0)
 end
 
 local request = 0

@@ -28,13 +28,15 @@ local pack = inventory:WaitForChild("PackLevel")
 local tool = inventory:WaitForChild("ToolLevel")
 
 local view = View.create(gui, L)
+local stationNames = {Depot = "01 Depot", Tools = "02 Tools", Drones = "05 Drones"}
 local targetKey
-local targetLabel
+local stationPresentation
 local connections = {}
 local function finish()
 	for _, connection in connections do
 		connection:Disconnect()
 	end
+	player:SetAttribute("ObjectiveTarget", nil)
 	view.destroy()
 end
 
@@ -51,7 +53,7 @@ local function render()
 		title, targetKey = "collect", "Dust"
 		detail = if UserInputService.PreferredInput == Enum.PreferredInput.Touch then "collect.touch" else "collect.desktop"
 	elseif step == 2 then
-		title, detail, targetKey = "sell", if full then "sell.ready" else "sell.hint", supply
+		title, detail, targetKey = "sell", if full then "sell.walk" else "sell.hint", supply
 	elseif step == 3 then
 		local cost = Rules.Tools[2].cost
 		title, detail, targetKey = "upgrade", "upgrade.hint", if credits.Value >= cost then "Tools" else supply
@@ -69,7 +71,7 @@ local function render()
 		params = {level = Rules.Zones[2].requiredTool}
 	end
 	view.update(step, #Steps.Order, L.t("onboarding." .. title), L.t("onboarding." .. detail, params))
-	targetLabel = if targetKey then L.t("onboarding.waypoint." .. string.lower(targetKey)) else nil
+	player:SetAttribute("ObjectiveTarget", stationNames[targetKey])
 end
 
 for _, value in {dust, credits, pack, tool} do
@@ -79,8 +81,22 @@ table.insert(connections, player:GetAttributeChangedSignal("OnboardingProgress")
 table.insert(connections, UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(render))
 table.insert(connections, view.dismiss:Connect(finish))
 table.insert(connections, RunService.RenderStepped:Connect(function()
-	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	view.point(targetKey and shared:GetAttribute("Onboarding" .. targetKey), targetLabel, root and root.Position)
+	local stationName = stationNames[targetKey]
+	local target = targetKey and shared:GetAttribute("Onboarding" .. targetKey)
+	if stationName then
+		if not stationPresentation then
+			local module = script.Parent:FindFirstChild("StationPresentation") or shared:FindFirstChild("StationPresentation")
+			if module and module:IsA("ModuleScript") then
+				stationPresentation = require(module)
+			end
+		end
+		if stationPresentation and type(stationPresentation.waypointFor) == "function" then
+			local stationPosition = stationPresentation.waypointFor(stationName)
+			if typeof(stationPosition) == "Vector3" then
+				target = stationPosition
+			end
+		end
+	end
+	view.point(target, stationName ~= nil and stationPresentation ~= nil)
 end))
 render()

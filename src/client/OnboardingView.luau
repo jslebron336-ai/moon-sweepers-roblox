@@ -61,22 +61,14 @@ function View.create(gui, L)
 	arrow.Visible = false
 	arrow.ZIndex = 4
 	new("UICorner", arrow, {CornerRadius = UDim.new(1, 0)})
-	local waypoint = label(root, "TextLabel", UDim2.fromOffset(0, 0), UDim2.fromOffset(146, 24), Enum.Font.GothamBold, 12, white)
-	waypoint.AnchorPoint = Vector2.new(0.5, 1)
-	waypoint.BackgroundTransparency = 0.08
-	waypoint.BackgroundColor3 = ink
-	waypoint.Visible = false
-	waypoint.ZIndex = 4
-	new("UICorner", waypoint, {CornerRadius = UDim.new(0, 8)})
-
 	local bottom
 	local markerTop = 24
-	local lastName, lastDistance
 	local function fit()
 		local size = root.AbsoluteSize
 		local touch = UserInputService.TouchEnabled
+		local scale = math.clamp(math.min(size.X / 520, size.Y / 470), 0.71, 1)
 		local x, y, width, height, compact, controlsTop = Layout.fit(size.X, size.Y, touch,
-			DispatchLayout.onboardingRight(size.X, size.Y, DispatchLayout.compact(touch, size.X, size.Y)))
+			if touch then DispatchLayout.mobileHudBottom(scale) else 207)
 		bottom = controlsTop
 		card.Visible = width >= 190 and (not bottom or y + height <= bottom)
 		gui:SetAttribute("OnboardingOwnsObjective", card.Visible)
@@ -109,12 +101,11 @@ function View.create(gui, L)
 			header.Text = ("%s  ·  %d/%d"):format(L.t("onboarding.title"), step, total)
 			title.Text, detail.Text = objective, hint
 		end,
-		point = function(target, targetName, origin)
+		point = function(target, edgeOnly)
 			local camera = workspace.CurrentCamera
 			local size = root.AbsoluteSize
 			if not target or not camera or size.X < 90 or size.Y < 160 then
 				arrow.Visible = false
-				waypoint.Visible = false
 				return
 			end
 			local point = camera:WorldToViewportPoint(target + Vector3.new(0, 2.6, 0))
@@ -128,11 +119,14 @@ function View.create(gui, L)
 			local minY = if markerTop <= maxY then markerTop else 24
 			if maxY < minY then
 				arrow.Visible = false
-				waypoint.Visible = false
 				return
 			end
 			local onScreen = point.Z > 0 and screen.X >= 24 and screen.X <= size.X - 24
 				and screen.Y >= minY and screen.Y <= maxY
+			if onScreen and edgeOnly then
+				arrow.Visible = false
+				return
+			end
 			local anchor = Vector2.new(center.X, (minY + maxY) / 2)
 			local horizontal = (anchor.X - 24) / math.abs(direction.X)
 			local vertical = (if direction.Y > 0 then maxY - anchor.Y else anchor.Y - minY) / math.abs(direction.Y)
@@ -141,16 +135,6 @@ function View.create(gui, L)
 			arrow.Position = UDim2.fromOffset(position.X, position.Y + bob)
 			arrow.Rotation = if onScreen then 180 else math.deg(math.atan2(direction.Y, direction.X)) + 90
 			arrow.Visible = true
-			waypoint.Visible = origin ~= nil and targetName ~= nil and position.Y >= markerTop + 43
-				and position.X >= 77 and position.X <= size.X - 77
-			if waypoint.Visible then
-				local distance = math.round((target - origin).Magnitude)
-				if targetName ~= lastName or distance ~= lastDistance then
-					waypoint.Text = L.t("onboarding.waypoint.distance", {name = targetName, distance = distance})
-					lastName, lastDistance = targetName, distance
-				end
-				waypoint.Position = UDim2.fromOffset(position.X, position.Y + bob - 20)
-			end
 		end,
 	}
 end

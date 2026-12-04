@@ -10,6 +10,7 @@ local english = {
 	["onboarding.sell"] = "Sell your dust",
 	["onboarding.sell.hint"] = "Fill your pack, then head to 01 Depot.",
 	["onboarding.sell.ready"] = "Hold the Sell action at 01 Depot.",
+	["onboarding.sell.walk"] = "Walk into 01 Depot to sell.",
 	["onboarding.upgrade"] = "Upgrade your brush",
 	["onboarding.upgrade.hint"] = "Earn {amount} CR, then visit 02 Tools.",
 	["onboarding.robot"] = "Get your first robot",
@@ -19,11 +20,6 @@ local english = {
 	["onboarding.zone.hint"] = "Upgrade to tool Lv {level} to open the next airlock.",
 	["onboarding.dismiss"] = "×",
 	["onboarding.skip"] = "Skip",
-	["onboarding.waypoint.dust"] = "Dust field",
-	["onboarding.waypoint.depot"] = "Dust depot",
-	["onboarding.waypoint.tools"] = "Tool station",
-	["onboarding.waypoint.drones"] = "Drone bay",
-	["onboarding.waypoint.distance"] = "{name} · {distance} studs",
 }
 
 return {

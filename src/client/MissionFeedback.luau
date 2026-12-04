@@ -1,4 +1,5 @@
 local Debris = game:GetService("Debris")
+local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -55,7 +56,7 @@ local function lowQuality()
 	return quality.Value <= Enum.SavedQualitySetting.QualityLevel3.Value
 end
 
-function Feedback.create()
+function Feedback.create(hud)
 	local audio = {}
 	for name, properties in sounds do
 		local sound = Instance.new("Sound")
@@ -91,11 +92,15 @@ function Feedback.create()
 			slot.dust:Clear()
 			slot.grains:Clear()
 			slot.location.Position = position + Vector3.new(0, 0.26, 0)
-			if lowQuality() then
-				slot.dust:Emit(4)
-			else
-				slot.dust:Emit(8)
-				slot.grains:Emit(6)
+			local low = lowQuality()
+			local dustCount = if low then 4 else 8
+			local grainCount = if low then 0 else 6
+			slot.dust:Emit(dustCount)
+			if grainCount > 0 then
+				slot.grains:Emit(grainCount)
+			end
+			if RunService:IsStudio() then
+				hud:SetAttribute("LastSweepParticleCount", dustCount + grainCount)
 			end
 		end,
 		sale = function(position)
