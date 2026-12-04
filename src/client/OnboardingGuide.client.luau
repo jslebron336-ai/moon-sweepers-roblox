@@ -51,8 +51,9 @@ TweenService:Create(arrow, TweenInfo.new(0.55, Enum.EasingStyle.Sine, Enum.Easin
 
 local origin, attachedRoot, attachedTarget
 local function update()
+	local full = player:GetAttribute("MoonCargoFull")
 	local step, target = Navigation.target(player, Onboarding.waypointStep(
-		player:GetAttribute("MoonOnboarding"), player:GetAttribute("MoonCargoFull")))
+		Navigation.shopWaypoint(player) or player:GetAttribute("MoonOnboarding"), full))
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if target and root then

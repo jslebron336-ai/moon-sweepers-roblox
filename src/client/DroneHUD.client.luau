@@ -3,6 +3,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
+local DroneDeployNotice = require(script.Parent.DroneDeployNotice)
 
 local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
@@ -230,8 +231,7 @@ remote.OnClientEvent:Connect(function(action, message)
 		chime:Play()
 	elseif action == "ERROR" then
 		pending = false
-		note.Text = message
-		note.TextColor3 = amber
+		DroneDeployNotice.showError(note, message, Color3.fromRGB)
 	end
 	update()
 end)

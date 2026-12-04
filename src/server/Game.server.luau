@@ -31,6 +31,7 @@ local sweep = create("RemoteEvent", "Sweep", shared)
 local notify = create("RemoteEvent", "Notify", shared)
 local cameraPreference = create("RemoteEvent", "CameraPreference", shared)
 local skipOnboarding = create("RemoteEvent", "SkipOnboarding", shared)
+local upgradeShop = create("RemoteEvent", "UpgradeShop", shared)
 local missions = MissionCalendar.start(shared)
 local zones, depot, toolShop, packShop, rebirthStation, spawn, droneShop = World.build(Rules.TileSize, Rules.Zones, Rules.RebirthBonus)
 shared:SetAttribute("GuideSweep", zones[1].tiles[math.ceil(Rules.Zones[1].columns / 2)].position + Vector3.new(0, 0.8, 0))
@@ -746,14 +747,34 @@ local function upgrade(player, state, level, upgrades, label)
 	return true
 end
 
-onStation(toolShop, function(player, state)
+local function upgradeTool(player, state)
 	if upgrade(player, state, state.toolLevel, Rules.Tools, "SWEEPER") then
 		giveSweeper(player, state, player.Character)
 	end
-end)
+end
 
-onStation(packShop, function(player, state)
+local function upgradePack(player, state)
 	upgrade(player, state, state.packLevel, Rules.Packs, "BACKPACK")
+end
+
+onStation(toolShop, upgradeTool)
+onStation(packShop, upgradePack)
+upgradeShop.OnServerEvent:Connect(function(player, kind, currentLevel)
+	local isTool = kind == "tools"
+	if not isTool and kind ~= "storage" then
+		return
+	end
+	local root, state = getPilot(player)
+	local prompt = if isTool then toolShop else packShop
+	if not root or not World.nearTerminal(prompt, root.Position, prompt.MaxActivationDistance + 1) then
+		return
+	end
+	local level = if isTool then state.toolLevel else state.packLevel
+	if level.Value ~= currentLevel then
+		return
+	end
+	local purchase = if isTool then upgradeTool else upgradePack
+	purchase(player, state)
 end)
 
 onStation(rebirthStation, function(player, state)

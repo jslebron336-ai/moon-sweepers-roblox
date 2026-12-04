@@ -41,4 +41,12 @@ function Navigation.distance(from, to)
 	return math.round(math.sqrt(dx * dx + dz * dz) * Rules.MetresPerStud)
 end
 
+function Navigation.shopWaypoint(player)
+	local target = player:GetAttribute("MoonUpgradeWaypoint")
+	if target == "Upgrade" or target == "Backpack" then
+		return target
+	end
+	return nil
+end
+
 return Navigation

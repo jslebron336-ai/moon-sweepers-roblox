@@ -130,7 +130,7 @@ function View.create(playerGui, touch, player)
 	progress.TextXAlignment, zoneHeading.TextXAlignment = Enum.TextXAlignment.Center, Enum.TextXAlignment.Center
 	local tool = text(card, 1, 107, 149, 17, "", 11, white, Enum.Font.SourceSansBold)
 	tool.TextStrokeTransparency = 0.3
-	local drone = text(card, 1, 126, 149, 22, "", 11, View.ice, Enum.Font.SourceSansBold)
+	local drone = text(card, 1, 126, 149, MobileActionLayout.droneBottom - 126, "", 11, View.ice, Enum.Font.SourceSansBold)
 	drone.TextWrapped = true
 	drone.TextStrokeTransparency = 0.3
 	local function updateDrone()
@@ -175,11 +175,14 @@ function View.create(playerGui, touch, player)
 	round(skip, 8)
 	outline(skip)
 
-	local fullPill = panel(viewport, 0, 0, 206, 27, navy, 12)
+	local fullPill = panel(viewport, 0, 0, MobileActionLayout.cargoPillWidth, MobileActionLayout.cargoPillHeight, navy, 12)
 	fullPill.AnchorPoint = Vector2.new(0.5, 1)
 	fullPill.Visible = false
 	outline(fullPill, View.amber)
 	local fullCaption = text(fullPill, 6, 0, 194, 27, "", 14, View.amber, Enum.Font.SourceSansBold)
+	fullCaption.Size = UDim2.new(1, -12, 1, 0)
+	fullCaption.TextScaled = true
+	new("UITextSizeConstraint", fullCaption, { MaxTextSize = 14 })
 	fullCaption.TextXAlignment = Enum.TextXAlignment.Center
 
 	local function mobileButton(tint, toolButton)
@@ -246,8 +249,8 @@ function View.create(playerGui, touch, player)
 		card.Position = pos(10, MobileActionLayout.statsTop(size.X))
 		sector.Position = UDim2.new(1, -10, 0, if size.X < 555 then 105 else 8)
 		restingScale = math.clamp(size.X / 335, 0.9, 1)
-		actionScale.Scale = restingScale
 		local clearance = if touch then 75 else 68
+		local stackX, maxWidth = size.X / 2, MobileActionLayout.cargoPillWidth
 		if touch then
 			local jumpLeft = if jump and jump:IsDescendantOf(playerGui) and jump.AbsoluteSize.X > 0
 				then jump.AbsolutePosition.X - viewport.AbsolutePosition.X else nil
@@ -255,20 +258,31 @@ function View.create(playerGui, touch, player)
 			sweep.Size, auto.Size = pos(sweepSize, sweepSize), pos(autoSize, autoSize)
 			sweep.Position = UDim2.new(0, right, 1, -bottom)
 			auto.Position = UDim2.new(0, autoRight, 1, -bottom)
-			local stackWidth = math.max(if fullPill.Visible then 206 else 0, if action.Visible then 184 * restingScale else 0)
+			local stackWidth = math.max(if fullPill.Visible then MobileActionLayout.cargoPillWidth else 0, if action.Visible then 184 * restingScale else 0)
 			if stackWidth > 0 then
 				clearance = MobileActionLayout.promptClearance(size.X, stackWidth, bottom,
 					right, if sweep.Visible then sweepSize else 0, autoRight,
 					if auto.Visible then autoSize else 0, hammerEquipped)
+				if drone.Visible then
+					stackX, maxWidth = MobileActionLayout.promptStack(size.X, size.Y, clearance,
+						action.Visible, fullPill.Visible, factor, stackWidth)
+					clearance = math.max(clearance, MobileActionLayout.promptClearance(size.X, maxWidth, bottom,
+						right, if sweep.Visible then sweepSize else 0, autoRight,
+						if auto.Visible then autoSize else 0, hammerEquipped, stackX))
+				end
 			end
 		end
-		action.Position = UDim2.new(0.5, 0, 1, -clearance)
-		fullPill.Position = UDim2.new(0.5, 0, 1, -clearance - (if action.Visible then 48 else 0))
+		restingScale = math.min(restingScale, maxWidth / 184)
+		actionScale.Scale = restingScale
+		action.Position = UDim2.new(0, stackX, 1, -clearance)
+		fullPill.Position = UDim2.new(0, stackX, 1, -clearance - (if action.Visible then MobileActionLayout.cargoPillOffset else 0))
+		fullPill.Size = pos(math.min(MobileActionLayout.cargoPillWidth, maxWidth), MobileActionLayout.cargoPillHeight)
 		toast.Position = UDim2.new(0.5, 0, 1, -clearance - (if fullPill.Visible and action.Visible then 81 else 41))
 		toastScale = math.min(1, (size.X - 18) / 304)
 		toastMotion.Scale = math.max(0.3, toastScale)
 	end
 	viewport:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	drone:GetPropertyChangedSignal("Visible"):Connect(fit)
 	if touch then
 		local function watchJump(item)
 			local touchGui = playerGui:FindFirstChild("TouchGui")

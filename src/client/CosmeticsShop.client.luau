@@ -61,7 +61,6 @@ local screen = make("ScreenGui", playerGui, {
 })
 local layout = make("Frame", screen, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
 local launcher = ActionDock.add(playerGui, 2, "outfits", T("OUTFITS"), violet)
-local shop = ActionDock.add(playerGui, 0, "shop", T("SHOP"), gold)
 
 local overlay = make("Frame", layout, {
 	Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(4, 8, 19),
@@ -242,9 +241,6 @@ MarketplaceService.PromptProductPurchaseFinished:Connect(function(userId, id, pu
 end)
 
 launcher.Activated:Connect(function()
-	setOpen(true)
-end)
-shop.Activated:Connect(function()
 	setOpen(true)
 end)
 ProximityPromptService.PromptTriggered:Connect(function(prompt, who)
