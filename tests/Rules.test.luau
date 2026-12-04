@@ -494,6 +494,10 @@ assert(not narrowSplit and narrowOffset >= 122 + 44 + 8)
 print("Moon Sweepers dispatch and mobile status layout: all assertions passed")
 
 local StationCard = require("../src/client/StationCard")
+local toolPrompt = {KeyboardKeyCode = "F", GamepadKeyCode = "ButtonY"}
+local dronePrompt = {KeyboardKeyCode = "R", GamepadKeyCode = "ButtonL1"}
+assert(StationCard.holdKey(toolPrompt, false) == "F" and StationCard.holdKey(toolPrompt, true) == "ButtonY")
+assert(StationCard.holdKey(dronePrompt, false) == "R" and StationCard.holdKey(dronePrompt, true) == "ButtonL1")
 local function stationTranslate(source, ...)
 	return string.format(source, ...)
 end

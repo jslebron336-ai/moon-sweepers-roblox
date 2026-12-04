@@ -13,6 +13,10 @@ function StationCard.supports(id)
 	return specs[id] ~= nil
 end
 
+function StationCard.holdKey(prompt, gamepad)
+	return if gamepad then prompt.GamepadKeyCode else prompt.KeyboardKeyCode
+end
+
 function StationCard.get(id, rules, dust, toolLevel, packLevel, translate, text)
 	local spec = specs[id]
 	if not spec then

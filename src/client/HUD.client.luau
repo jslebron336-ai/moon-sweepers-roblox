@@ -44,6 +44,7 @@ local prompts = {}
 local station
 local pressedInput
 local pressedStation
+local promptHolding = false
 local wasFull = false
 local cargoDistance
 local autoEnabled = MobileSweep.DefaultEnabled
@@ -112,6 +113,13 @@ local function release()
 	hud.stationHold(nil)
 end
 
+local function beginStationHold(prompt, input)
+	if focused and prompt == station and prompt.Enabled and not pressedInput and not promptHolding then
+		pressedInput, pressedStation = input, prompt
+		prompt:InputHoldBegin()
+	end
+end
+
 local function action()
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local nearest, distance
@@ -132,6 +140,7 @@ local function action()
 		else
 			hud.stationHold(nil)
 		end
+		promptHolding = false
 	end
 	station = nearest
 	if not station then
@@ -150,11 +159,10 @@ local function action()
 	end
 
 	local id = station:GetAttribute("MissionStation")
-	local input = prompts[station]
+	local gamepad = UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
+	local key = StationCard.holdKey(station, gamepad)
 	local control = if usingTouch() then stationText("Hold to confirm")
-		elseif UserInputService.PreferredInput == Enum.PreferredInput.Gamepad or input == Enum.ProximityPromptInputType.Gamepad
-			then stationText("Hold %s", station.GamepadKeyCode.Name:gsub("^Button", ""))
-		else stationText("Hold %s", station.KeyboardKeyCode.Name)
+		else stationText("Hold %s", key.Name:gsub("^Button", ""))
 	hud.showAction(nil)
 	hud.showStation(StationCard.get(id, Rules, dust.Value, toolLevel.Value, packLevel.Value, stationText, hudText), control)
 	hud.showAutoSweep(usingTouch(), autoEnabled)
@@ -237,6 +245,7 @@ local function watchCharacter(character)
 	release()
 	table.clear(prompts)
 	station = nil
+	promptHolding = false
 	equipped = nil
 	autoEquipPending = true
 	local previousHumanoid
@@ -284,10 +293,10 @@ local function watchCharacter(character)
 	render()
 end
 
-ProximityPromptService.PromptShown:Connect(function(prompt, input)
+ProximityPromptService.PromptShown:Connect(function(prompt)
 	local id = prompt:GetAttribute("MissionStation")
 	if StationCard.supports(id) then
-		prompts[prompt] = input
+		prompts[prompt] = true
 		action()
 	end
 end)
@@ -299,11 +308,13 @@ ProximityPromptService.PromptHidden:Connect(function(prompt)
 end)
 ProximityPromptService.PromptButtonHoldBegan:Connect(function(prompt, owner)
 	if prompt == station and owner == player then
+		promptHolding = true
 		hud.stationHold(prompt.HoldDuration)
 	end
 end)
 ProximityPromptService.PromptButtonHoldEnded:Connect(function(prompt, owner)
 	if prompt == station and owner == player then
+		promptHolding = false
 		hud.stationHold(nil)
 	end
 end)
@@ -326,11 +337,27 @@ hud.action.InputBegan:Connect(function(input)
 end)
 
 hud.stationButton.InputBegan:Connect(function(input)
-	if not station or pressedInput or (input.UserInputType ~= Enum.UserInputType.Touch and input.UserInputType ~= Enum.UserInputType.MouseButton1) then
+	if station and (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1) then
+		beginStationHold(station, input)
+	end
+end)
+
+UserInputService.InputBegan:Connect(function(input, processed)
+	local prompt = station
+	if processed or not prompt or UserInputService:GetFocusedTextBox() then
 		return
 	end
-	pressedInput, pressedStation = input, station
-	pressedStation:InputHoldBegin()
+	local kind = input.UserInputType
+	local gamepad = kind.Name:match("^Gamepad%d+$") ~= nil
+	if (kind == Enum.UserInputType.Keyboard or gamepad) and input.KeyCode == StationCard.holdKey(prompt, gamepad) then
+		-- Give the native prompt first chance to start the hold.
+		task.defer(function()
+			local state = input.UserInputState
+			if state ~= Enum.UserInputState.End and state ~= Enum.UserInputState.Cancel and not UserInputService:GetFocusedTextBox() then
+				beginStationHold(prompt, input)
+			end
+		end)
+	end
 end)
 
 UserInputService.InputEnded:Connect(function(input)
@@ -341,6 +368,7 @@ end)
 UserInputService.WindowFocusReleased:Connect(function()
 	focused = false
 	release()
+	promptHolding = false
 end)
 UserInputService.WindowFocused:Connect(function()
 	focused = true
@@ -375,6 +403,7 @@ player.CharacterRemoving:Connect(function()
 	release()
 	table.clear(prompts)
 	station = nil
+	promptHolding = false
 	hud.showStation(nil)
 end)
 player.CharacterAdded:Connect(watchCharacter)
