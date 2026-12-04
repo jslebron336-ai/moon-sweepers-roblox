@@ -3,13 +3,15 @@ local Landscape = require(script.Parent.Landscape)
 local World = {}
 local rng = Random.new(40721)
 
-local dark = Color3.fromRGB(43, 45, 48)
-local metal = Color3.fromRGB(97, 101, 105)
+local dark = Color3.fromRGB(67, 70, 73)
+local metal = Color3.fromRGB(147, 150, 151)
+local paintedMetal = Color3.fromRGB(178, 181, 180)
 local ice = Color3.fromRGB(92, 238, 227)
 local amber = Color3.fromRGB(255, 200, 102)
 local lilac = Color3.fromRGB(190, 162, 255)
 local lime = Color3.fromRGB(195, 249, 120)
-local bareRegolith = Color3.fromRGB(111, 107, 103)
+local bareRegolith = Color3.fromRGB(163, 158, 152)
+local fineRegolith = Color3.fromRGB(194, 188, 178)
 
 local function part(parent, name, size, position, color, material)
 	local p = Instance.new("Part")
@@ -54,15 +56,23 @@ end
 local function station(parent, x, title, action, accent, key, options)
 	local z = -19
 	part(parent, title .. " platform", Vector3.new(13, 0.55, 10), Vector3.new(x, 0.24, z), metal, Enum.Material.DiamondPlate)
-	local guide = part(parent, "Guide light", Vector3.new(12, 0.05, 0.12), Vector3.new(x, 0.54, z + 4.8), accent, Enum.Material.Neon)
+	local guide = part(parent, "Guide light", Vector3.new(12, 0.05, 0.12), Vector3.new(x, 0.54, z + 4.8),
+		accent:Lerp(paintedMetal, 0.35), Enum.Material.Neon)
 	guide.CanCollide = false
-	local console = part(parent, title, Vector3.new(5.5, 2.6, 3), Vector3.new(x, 1.8, z), dark, Enum.Material.Metal)
+	local console = part(parent, title, Vector3.new(5.5, 2.6, 3), Vector3.new(x, 1.8, z), paintedMetal, Enum.Material.Metal)
 	local fascia = part(parent, "Console fascia", Vector3.new(5.12, 1.27, 0.16),
 		Vector3.new(x, 2.34, z + 1.52), metal, Enum.Material.DiamondPlate)
 	fascia.CanCollide = false
-	local trim = part(parent, "Console light", Vector3.new(4.9, 0.055, 0.05),
-		Vector3.new(x, 2.86, z + 1.62), accent, Enum.Material.Neon)
+	local trim = part(parent, "Console light", Vector3.new(4.9, 0.08, 0.05),
+		Vector3.new(x, 2.86, z + 1.62), accent:Lerp(Color3.new(1, 1, 1), 0.38), Enum.Material.Neon)
 	trim.CanCollide = false
+	local light = Instance.new("SurfaceLight")
+	light.Face = Enum.NormalId.Back
+	light.Brightness = 0.75
+	light.Range = 9
+	light.Angle = 130
+	light.Color = trim.Color
+	light.Parent = trim
 	if options then
 		local panel = part(parent, "Rebirth console badge", Vector3.new(3.1, 0.32, 0.06),
 			Vector3.new(x, 1.9, z + 1.63), accent:Lerp(metal, 0.55), Enum.Material.Metal)
@@ -119,8 +129,7 @@ local function buildZone(moon, definition, tileSize)
 	field.Parent = moon
 	local starter = definition.requiredTool == 1
 	local accent = Color3.fromRGB(table.unpack(definition.accent))
-	local material = definition.material == "Ice" and Enum.Material.Ground or Enum.Material.Sand
-	local regolith = bareRegolith:Lerp(accent, starter and 0.38 or 0.32)
+	local regolith = starter and fineRegolith or fineRegolith:Lerp(accent, 0.22)
 	local centerX, firstRowZ = definition.centerX, definition.firstRowZ
 	local halfWidth = starter and 104 or definition.columns * tileSize / 2 + 8
 	local minZ = starter and -54 or firstRowZ - 20
@@ -150,12 +159,17 @@ local function buildZone(moon, definition, tileSize)
 		for column = 1, definition.columns do
 			local x = centerX + (column - (definition.columns + 1) / 2) * tileSize
 			local position = Vector3.new(x, 0.06, firstRowZ + row * tileSize)
-			local color = regolith:Lerp(dark, rng:NextNumber(0, 0.1))
+			local color = regolith:Lerp(bareRegolith, rng:NextNumber(0, 0.24))
 			local quantity = rng:NextInteger(2, 4)
-			local p = part(field, definition.dustName, Vector3.new(tileSize - 0.035, 0.20, tileSize - 0.035), position, color, material)
+			local p = part(field, definition.dustName, Vector3.new(tileSize - 0.035, 0.32, tileSize - 0.035),
+				position, color, Enum.Material.Ground)
 			p.CanCollide = false
 			p.CastShadow = false
-			local tile = { part = p, remaining = quantity, original = quantity, dustyColor = color }
+			local edgeDistance = math.min(row, definition.rows - 1 - row, column - 1, definition.columns - column)
+			local tile = {
+				part = p, remaining = quantity, original = quantity, dustyColor = color,
+				edgeFade = 0.26 * math.clamp(1 - edgeDistance / 2, 0, 1),
+			}
 			World.paint(tile)
 			table.insert(zone.tiles, tile)
 		end
@@ -170,7 +184,14 @@ function World.build(tileSize, zoneDefinitions, rebirthBonus)
 	moon.Name = "Lunar Outpost 07"
 	moon.Parent = workspace
 
-	part(moon, "Outpost deck", Vector3.new(90, 0.4, 31), Vector3.new(0, 0.1, -19), dark, Enum.Material.DiamondPlate)
+	part(moon, "Outpost deck", Vector3.new(90, 0.4, 31), Vector3.new(0, 0.1, -19), metal, Enum.Material.DiamondPlate)
+	for x = -36, 36, 18 do
+		for _, side in { -1, 1 } do
+			local inset = part(moon, "Deck inset", Vector3.new(2.8, 0.045, 0.19),
+				Vector3.new(x, 0.32, -19 + side * 14.7), paintedMetal, Enum.Material.Metal)
+			inset.CanCollide = false
+		end
+	end
 	local stripe = part(moon, "Runway stripe", Vector3.new(86, 0.06, 0.22), Vector3.new(0, 0.33, -4),
 		ice:Lerp(metal, 0.65), Enum.Material.Metal)
 	stripe.CanCollide = false
@@ -184,7 +205,7 @@ function World.build(tileSize, zoneDefinitions, rebirthBonus)
 	spawn.Neutral = true
 	spawn.Duration = 0
 	spawn.Material = Enum.Material.Metal
-	spawn.Color = Color3.fromRGB(68, 94, 110)
+	spawn.Color = paintedMetal:Lerp(ice, 0.16)
 	spawn.Parent = moon
 
 	local sell = station(moon, -34, "01  DEPOT", "Sell lunar dust", ice, Enum.KeyCode.E)
@@ -197,7 +218,6 @@ function World.build(tileSize, zoneDefinitions, rebirthBonus)
 	local drone = station(moon, 34, "05  DRONES", "Open drone bay", Color3.fromRGB(130, 227, 255), Enum.KeyCode.R)
 	drone.GamepadKeyCode = Enum.KeyCode.ButtonL1
 
-	Landscape.earth(moon)
 	for x = -76, 76, 8 do
 		local marker = part(moon, "Field marker", Vector3.new(1, 0.15, 0.65), Vector3.new(x, 0.18, 1),
 			amber:Lerp(metal, 0.5), Enum.Material.Metal)
@@ -225,7 +245,7 @@ end
 function World.paint(tile)
 	local removed = 1 - tile.remaining / tile.original
 	tile.part.Color = tile.dustyColor:Lerp(bareRegolith, removed * 0.55)
-	tile.part.Transparency = tile.remaining == 0 and 1 or 0.12 + removed * 0.48
+	tile.part.Transparency = tile.remaining == 0 and 1 or 0.16 + tile.edgeFade + removed * 0.40
 end
 
 return World
