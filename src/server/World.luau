@@ -196,6 +196,10 @@ function World.build(tileSize, zoneDefinitions, rebirthBonus)
 	})
 	local drone = station(moon, 34, "05  DRONES", "Open drone bay", Color3.fromRGB(130, 227, 255), Enum.KeyCode.R)
 	drone.GamepadKeyCode = Enum.KeyCode.ButtonL1
+	for id, prompt in { depot = sell, tools = tool, storage = pack, drone = drone } do
+		prompt.Style = Enum.ProximityPromptStyle.Custom
+		prompt:SetAttribute("MissionStation", id)
+	end
 
 	Landscape.earth(moon)
 	for x = -76, 76, 8 do
