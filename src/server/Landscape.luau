@@ -45,7 +45,7 @@ local function scenicBall(parent, name, size, frame, color, material)
 	p.Anchored = true
 	p.CanCollide = false
 	p.CanTouch = false
-	p.CanQuery = false
+	p:AddTag("MoonCameraObstruction")
 	p.Parent = parent
 	return p
 end

@@ -41,6 +41,26 @@ do
 	assert(Onboarding.step(1, 0, 44, 0, firstCost) == "Upgrade")
 	assert(Onboarding.step(2, 0, 4, 0, firstCost) == "Done")
 	assert(Onboarding.step(1, 1, 0, 0, firstCost) == "Done")
+	for _, case in {
+		{ "Sweep", false, false, 1, "Equip your sweeper" },
+		{ "Sweep", true, false, 1, "Hold to collect moon dust" },
+		{ "Sell", true, false, 2, "Fill your pack, then go to 01 Depot" },
+		{ "Sell", true, true, 2, "Walk to 01 Depot to sell" },
+		{ "Upgrade", true, false, 3, "Upgrade at 02 Tools" },
+	} do
+		local number, instruction = Onboarding.objective(case[1], case[2], case[3])
+		assert(number == case[4] and instruction == case[5] and zh(instruction) ~= instruction)
+	end
+	assert(Onboarding.objective("Done", true, false) == nil)
+	assert(Onboarding.objective(nil, false, false) == nil)
+	assert(zh("Cargo %d/%d", 11, 22) == "货舱 11/22")
+	assert(zh("%s · %d m", zh("Deposit"), 18) == "存入 · 18 米")
+	assert(en("%.1f / %.1f KG", 11 * Rules.DustKgPerUnit, 22 * Rules.DustKgPerUnit) == "1.1 / 2.2 KG")
+	assert(zh("Skip") == "跳过")
+	local profile = SaveData.encode(0, 1, 1, "skip", nil, nil, nil, true)
+	assert(SaveData.decode(profile, #Rules.Tools, #Rules.Packs, Rules.validSavedBuilds).onboardingSkipped)
+	profile.onboardingSkipped = nil
+	assert(not SaveData.decode(profile, #Rules.Tools, #Rules.Packs, Rules.validSavedBuilds).onboardingSkipped)
 	print("Moon Sweepers onboarding: all assertions passed")
 end
 

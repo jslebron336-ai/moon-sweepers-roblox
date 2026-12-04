@@ -106,7 +106,8 @@ local function stationModule(parent, x, z, title, accent, glyph, console)
 	module.Parent = parent
 	local function panel(name, sx, sy, sz, dx, y, dz, color, material)
 		local p = part(module, name, Vector3.new(sx, sy, sz), Vector3.new(x + dx, y, z + dz), color, material or Enum.Material.Metal)
-		p.CanCollide, p.CanTouch, p.CanQuery = false, false, false
+		p.CanCollide, p.CanTouch = false, false
+		p:AddTag("MoonCameraObstruction")
 		return p
 	end
 	local black = Color3.fromRGB(31, 35, 44)
