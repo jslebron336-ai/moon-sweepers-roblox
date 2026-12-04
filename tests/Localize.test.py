@@ -95,7 +95,7 @@ local localizationScript = object('ModuleScript', 'Localization')
 shared:Add(localizationScript)
 replicated:Add(shared)
 local locale = object('LocalizationService', 'LocalizationService')
-locale.RobloxLocaleId = 'zh-cn'
+locale.RobloxLocaleId = 'zh-cn\t\t\t'
 local services = { Players = { LocalPlayer = player }, ReplicatedStorage = replicated, LocalizationService = locale }
 local game = { GetService = function(_, name) return assert(services[name], name) end }
 local world = object('Workspace', 'Workspace')

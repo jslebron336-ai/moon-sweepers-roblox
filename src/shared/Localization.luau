@@ -3,7 +3,7 @@ local Catalog = if script then require(script.Parent.LocalizationCatalog) else r
 local Localization = {}
 
 function Localization.locale(localeId)
-	local id = string.lower(localeId or "en-us"):gsub("_", "-")
+	local id = string.lower(localeId or "en-us"):match("^%s*(.-)%s*$"):gsub("_", "-")
 	if id == "zh" or id == "zh-cn" or id == "zh-sg" or id:match("^zh%-hans") then
 		return "zh-cn"
 	elseif id == "zh-tw" or id == "zh-hk" or id == "zh-mo" or id:match("^zh%-hant") then

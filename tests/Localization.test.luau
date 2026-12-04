@@ -6,13 +6,13 @@ local function equal(actual, expected)
 	assert(actual == expected, ("Expected %q, got %q"):format(tostring(expected), tostring(actual)))
 end
 
-for _, locale in { "zh", "zh-cn", "zh_CN", "zh-sg", "zh-hans", "zh-Hans-CN" } do
+for _, locale in { "zh", "zh-cn", "zh_CN", "zh-sg", "zh-hans", "zh-Hans-CN", "zh-cn\t\t\t", " \nZH_CN\t " } do
 	equal(L.locale(locale), "zh-cn")
 end
-for _, locale in { "zh-tw", "zh_TW", "zh-hk", "zh-mo", "zh-Hant", "zh-Hant-TW" } do
+for _, locale in { "zh-tw", "zh_TW", "zh-hk", "zh-mo", "zh-Hant", "zh-Hant-TW", " \tzh-TW\r\n" } do
 	equal(L.locale(locale), "zh-tw")
 end
-for _, locale in { "en-us", "es-es", "fr-fr", "ja-jp", "", "zh-invalid" } do
+for _, locale in { "en-us", "es-es", "fr-fr", "ja-jp", "", "zh-invalid", " \t\n", " \tzh-invalid " } do
 	equal(L.locale(locale), "en")
 end
 equal(L.locale(nil), "en")
@@ -29,6 +29,7 @@ equal(L.t("not.a.key", nil, "zh-cn"), "not.a.key")
 equal(L.source("Unknown server message", "zh-cn"), "Unknown server message")
 equal(L.source("", "zh-tw"), "")
 equal(L.source("HOLD TO SWEEP", "zh-cn"), "长按清扫")
+equal(L.source("CREDITS", "zh-cn\t\t\t"), "金币")
 equal(L.source("HOLD TO SWEEP", "zh-tw"), "長按清掃")
 equal(L.source("AUTO SWEEP: ON", "zh-cn"), "移动清扫：开")
 equal(L.source("AUTO SWEEP: OFF", "zh-tw"), "移動清掃：關")
