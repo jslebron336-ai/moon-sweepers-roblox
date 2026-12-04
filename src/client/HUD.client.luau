@@ -3,6 +3,7 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+local CameraToggle = require(script.Parent.CameraToggle)
 local View = require(script.Parent.MissionView)
 local Feedback = require(script.Parent.MissionFeedback)
 local player = Players.LocalPlayer
@@ -30,6 +31,16 @@ local packLevel = inventory:WaitForChild("PackLevel")
 
 local touch = UserInputService.TouchEnabled
 local hud = View.create(player:WaitForChild("PlayerGui"), touch)
+local localization = shared:FindFirstChild("Localization")
+local translateCamera = if localization then require(localization).t else nil
+local function cameraText(key, fallback)
+	local label = if translateCamera then translateCamera(key) else key
+	return if label == key then fallback else label
+end
+CameraToggle.bind(player, hud.camera, UserInputService, Enum.CameraMode, Enum.KeyCode.V, {
+	firstPerson = cameraText("camera.firstPerson", "1st Person"),
+	thirdPerson = cameraText("camera.thirdPerson", "3rd Person"),
+})
 local fx = Feedback.create()
 local equipped
 local activeTool
