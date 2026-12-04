@@ -126,6 +126,10 @@ function Dock.add(playerGui, order, iconId, title, tint)
 	})
 	local ink = Color3.fromRGB(21, 31, 45)
 	local pearl = Color3.fromRGB(255, 249, 231)
+	local featured = iconId == "shop"
+	if featured then
+		tint = Color3.fromRGB(249, 170, 44)
+	end
 	local depth = make("Frame", button, {
 		Position = UDim2.fromOffset(1, Style.depth + 1), Size = UDim2.new(1, -2, 1, -Style.depth - 2),
 		BackgroundColor3 = ink:Lerp(tint, 0.28), BorderSizePixel = 0,
@@ -141,7 +145,10 @@ function Dock.add(playerGui, order, iconId, title, tint)
 		ColorSequenceKeypoint.new(0.32, pearl:Lerp(tint, 0.48)),
 		ColorSequenceKeypoint.new(1, tint),
 	}), Rotation = 90 })
-	make("UIStroke", face, { Color = ink:Lerp(tint, 0.38), Thickness = 1.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+	make("UIStroke", face, {
+		Color = if featured then Color3.fromRGB(165, 99, 23) else ink:Lerp(tint, 0.38),
+		Thickness = if featured then 2.4 else 1.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	})
 	local icon = make("Frame", face, { BackgroundColor3 = ink, BorderSizePixel = 0 })
 	rounded(icon, 8)
 	make("UIStroke", icon, { Color = Color3.fromRGB(151, 105, 55), Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
@@ -164,7 +171,7 @@ function Dock.add(playerGui, order, iconId, title, tint)
 		Font = Enum.Font.SourceSansBold, TextWrapped = true, BackgroundTransparency = 1,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	})
-	make("UITextSizeConstraint", caption, { MinTextSize = 8, MaxTextSize = if touch then 17 else 15 })
+	make("UITextSizeConstraint", caption, { MinTextSize = 8, MaxTextSize = if featured then 19 elseif touch then 17 else 15 })
 	local badge = make("Frame", button, {
 		Position = UDim2.new(1, -3, 0, 2), AnchorPoint = Vector2.new(1, 0), ZIndex = 2,
 		Size = UDim2.fromOffset(13, 13), BackgroundColor3 = Color3.fromRGB(241, 45, 65),
