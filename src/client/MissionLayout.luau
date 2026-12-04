@@ -4,6 +4,12 @@ Layout.Margin = 8
 Layout.DockWidth = 128
 Layout.DockRight = 10
 
+function Layout.overlaps(x, y, width, height, otherX, otherY, otherWidth, otherHeight)
+	return width > 0 and height > 0 and otherWidth > 0 and otherHeight > 0
+		and x < otherX + otherWidth and otherX < x + width
+		and y < otherY + otherHeight and otherY < y + height
+end
+
 function Layout.dockGrid(available, touch, count)
 	local gap, padding = 4, 10
 	local normalHeight = if touch then 56 else 44
