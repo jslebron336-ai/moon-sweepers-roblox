@@ -2,6 +2,7 @@ local CollectionService = game:GetService("CollectionService")
 local shared = game:GetService("ReplicatedStorage"):WaitForChild("MoonSweepers")
 local Strings = require(shared.Strings)
 local Rules = require(shared.Rules)
+local StationLayout = require(script.Parent.StationLayout)
 local translations = shared:WaitForChild("MoonTranslations")
 local Z = Strings.forLocale("zh-cn")
 local Landscape = require(script.Parent.Landscape)
@@ -100,144 +101,96 @@ local function localizePrompt(prompt, action, title, chineseAction)
 	CollectionService:AddTag(prompt, "MoonLocalized")
 end
 
-local function stationModule(parent, x, z, title, accent, glyph, console)
+local function station(parent, x, z, direction, title, action, accent, glyph, key, options)
 	local module = Instance.new("Model")
 	module.Name = title .. " module"
-	module.Parent = parent
-	local function panel(name, sx, sy, sz, dx, y, dz, color, material)
-		local p = part(module, name, Vector3.new(sx, sy, sz), Vector3.new(x + dx, y, z + dz), color, material or Enum.Material.Metal)
-		p.CanCollide, p.CanTouch = false, false
-		p:AddTag("MoonCameraObstruction")
+	local floor = Rules.PlayableGroundY + 0.22
+	local origin = CFrame.lookAt(Vector3.new(x, floor, z), Vector3.new(x, floor, z - direction))
+	local function panel(name, sx, sy, sz, dx, dy, dz, color, material, solid)
+		local p = part(module, name, Vector3.new(sx, sy, sz), Vector3.zero, color, material or Enum.Material.Metal)
+		p.CFrame = origin * CFrame.new(dx, dy, dz)
+		p.CanCollide, p.CanTouch = solid == true, false
+		p.CanQuery = solid == true
+		if solid and name ~= "Landing deck" then
+			p:AddTag("MoonCameraObstruction")
+		end
 		return p
 	end
+
 	local black = Color3.fromRGB(31, 35, 44)
-	panel("Landing deck", 14, 0.25, 9.6, 0, 2.06, -0.15, metal, Enum.Material.DiamondPlate)
-	panel("Pressurized rear wall", 12.6, 5.2, 0.48, 0, 4.55, -4.25, paintedMetal)
-	panel("Ceiling", 13.5, 0.42, 7.8, 0, 7.18, -0.7, paintedMetal)
-	panel("Roof warning band", 13.4, 0.23, 0.16, 0, 7.04, 3.24, safetyOrange)
+	local halfWidth, halfDepth = StationLayout.halfWidth, StationLayout.halfDepth
+	panel("Landing deck", 15.4, 0.3, 16, 0, -0.15, 0.35, metal, Enum.Material.DiamondPlate, true)
+	panel("Pressure bulkhead", 14.6, 8.6, 0.5, 0, 4.3, -halfDepth - 0.25, paintedMetal, nil, true)
+	panel("Roof", 15.2, 0.5, 15.2, 0, StationLayout.ceiling + 0.25, 0, paintedMetal, nil, true)
+	panel("Front lintel", 14.6, 1.7, 0.5, 0, 7.75, halfDepth + 0.25, safetyOrange, nil, true)
 	for _, side in { -1, 1 } do
-		panel("Pressure wall", 0.46, 5, 7.1, side * 6.1, 4.5, -0.7, paintedMetal)
-		panel("Facade wall", 3.7, 4.85, 0.48, side * 4.42, 4.59, 2.6, paintedMetal)
-		panel("Door jamb", 0.24, 4.1, 0.38, side * 2.42, 4.3, 2.86, safetyOrange)
-		panel("Doorway light", 0.07, 2.65, 0.1, side * 2.42, 4.27, 3.095, accent, Enum.Material.Neon)
-		panel("Window frame", 2.65, 1.55, 0.19, side * 4.48, 4.81, 2.9, black)
-		panel("Observation window", 2.37, 1.24, 0.08, side * 4.48, 4.81, 3.025, accent:Lerp(black, 0.62), Enum.Material.Glass)
-		panel("Window reflection", 2.22, 0.025, 0.022, side * 4.48, 5.11, 3.085, accent, Enum.Material.Neon)
-		panel("Landing beacon", 0.44, 0.13, 0.44, side * 6, 2.26, 4.28, accent, Enum.Material.Neon)
+		panel("Pressure wall", 0.5, 8.6, 15, side * (halfWidth + 0.25), 4.3, 0, paintedMetal, nil, true)
+		panel("Facade wall", 3.2, 6.9, 0.5, side * 5.7, 3.45, halfDepth + 0.25, paintedMetal, nil, true)
+		panel("Door jamb", 0.26, 6.9, 0.23, side * 4.03, 3.45, halfDepth + 0.59, safetyOrange)
+		panel("Doorway light", 0.1, 5.7, 0.1, side * 4.03, 3.45, halfDepth + 0.75, accent, Enum.Material.Neon)
+		panel("Observation window", 2.32, 1.5, 0.12, side * 5.7, 4.2, halfDepth + 0.56, accent:Lerp(black, 0.74), Enum.Material.Glass)
+		panel("Interior wall band", 0.08, 0.32, 13.9, side * (halfWidth - 0.05), 2.4, 0, safetyOrange)
+		panel("Ceiling light strip", 0.2, 0.1, 11.8, side * 4.6, 8.52, 0, accent, Enum.Material.Neon)
+		panel("Landing beacon", 0.45, 0.1, 0.45, side * 6.5, 0.05, 7.85, accent, Enum.Material.Neon)
 	end
-	panel("Threshold", 4.8, 0.12, 0.5, 0, 2.22, 3.49, safetyOrange)
-	for i = -5, 5 do
-		local stripe = panel("Threshold hazard stripe", 0.18, 0.03, 0.39, i * 0.39, 2.296, 3.49, black)
-		stripe.CFrame *= CFrame.Angles(0, math.rad(30), 0)
+	panel("Threshold", 8, 0.04, 0.75, 0, 0.025, halfDepth, safetyOrange)
+	for i = -6, 6 do
+		local stripe = panel("Hazard stripe", 0.24, 0.02, 0.6, i * 0.58, 0.06, halfDepth, black)
+		stripe.CFrame *= CFrame.Angles(0, math.rad(32), 0)
 	end
-	local header = panel("Integrated facade signage", 11.55, 0.97, 0.14, 0, 6.38, 2.98, black)
-	local display = Instance.new("SurfaceGui")
-	display.Face = Enum.NormalId.Back
-	display.CanvasSize = Vector2.new(750, 75)
-	display.LightInfluence = 0
-	display.Parent = header
-	signLabel(display, title, accent:Lerp(Color3.new(1, 1, 1), 0.28), 0.13, 0.74, Enum.Font.SourceSansSemibold)
-	panel("Console pedestal", 2.25, 1.57, 1.22, 0, 2.98, 0.2, paintedMetal)
-	panel("Console accent", 2.18, 0.19, 0.12, 0, 3.36, 0.88, safetyOrange)
-	local screen = panel("Kiosk screen", 1.65, 0.88, 0.14, 0, 3.97, 0.62, accent:Lerp(black, 0.8), Enum.Material.Neon)
-	local ui = Instance.new("SurfaceGui")
-	ui.Face = Enum.NormalId.Back
-	ui.LightInfluence = 0
-	ui.Parent = screen
-	local icon = Instance.new("TextLabel")
-	icon.BackgroundTransparency = 1
-	icon.Size = UDim2.fromScale(1, 1)
-	icon.Font = Enum.Font.SourceSansSemibold
-	icon.TextColor3 = accent
-	icon.TextScaled = true
-	icon.Text = glyph
-	icon.Parent = ui
-	panel("Comms mast", 0.14, 1.81, 0.14, 4.95, 8.27, -2, metal)
-	panel("Comms crossbar", 1.75, 0.11, 0.13, 4.95, 8.84, -2, metal)
-	panel("Mast beacon", 0.25, 0.23, 0.25, 4.95, 9.27, -2, accent, Enum.Material.Neon)
+
+	local function display(board, width, height)
+		local ui = Instance.new("SurfaceGui")
+		ui.Face = Enum.NormalId.Back
+		ui.CanvasSize = Vector2.new(width, height)
+		ui.LightInfluence = 0
+		ui.MaxDistance = 110
+		ui.Parent = board
+		return ui
+	end
+
+	local subtitle = options and options.subtitle
+	local header = panel("Facade display", 12.7, 1.46, 0.12, 0, 7.72, halfDepth + 0.56, black)
+	local facade = display(header, 840, 108)
+	signLabel(facade, title, accent, 0.07, subtitle and 0.52 or 0.86, Enum.Font.SourceSansBold)
+	if subtitle then
+		signLabel(facade, subtitle, paintedMetal, 0.62, 0.3, Enum.Font.SourceSansSemibold, options.chineseSubtitle)
+	end
+
+	local terminalZ = StationLayout.terminalZ
+	panel("Console plinth", 4.1, 2.4, 1.8, 0, 1.2, terminalZ - 1.05, paintedMetal, nil, true)
+	panel("Console trim", 4.15, 0.18, 0.09, 0, 2.05, terminalZ - 0.09, safetyOrange)
+	local screen = panel("Indoor terminal", 3.65, 1.55, 0.2, 0, StationLayout.terminalHeight, terminalZ, black, nil, true)
+	local terminal = display(screen, 360, 150)
+	signLabel(terminal, glyph, accent, 0.06, 0.43, Enum.Font.SourceSansBold)
+	signLabel(terminal, title, paintedMetal, 0.53, 0.38, Enum.Font.SourceSansSemibold)
+
 	local lamp = Instance.new("PointLight")
-	lamp.Color, lamp.Brightness, lamp.Range = accent, 0.9, 8
-	lamp.Parent = screen
+	lamp.Color, lamp.Brightness, lamp.Range = Color3.fromRGB(223, 238, 255), 1.5, 18
+	lamp.Parent = panel("Hall light", 2.4, 0.1, 0.45, 0, 8.53, 0, paintedMetal, Enum.Material.Neon)
+	panel("Comms mast", 0.17, 2, 0.17, 5.6, 10.1, -3, metal)
+	panel("Mast beacon", 0.36, 0.3, 0.36, 5.6, 11.25, -3, accent, Enum.Material.Neon)
 	if glyph == "↓" then
-		panel("Dust intake chamber", 2.75, 1.9, 2.15, -4.65, 8.34, -1.87, safetyOrange)
-		panel("Dust hopper opening", 2.84, 0.13, 2.23, -4.65, 9.31, -1.87, black)
-		for _, side in { -1, 1 } do
-			local lip = panel("Sloped intake hopper", 0.18, 1.42, 2.5, -4.65 + side * 1.48, 8.86, -1.87, safetyOrange)
-			lip.CFrame *= CFrame.Angles(0, 0, math.rad(-side * 26))
-		end
-		panel("Intake status light", 1.53, 0.11, 0.1, -4.65, 8.18, -0.75, accent, Enum.Material.Neon)
+		panel("Dust intake chamber", 3.25, 1.9, 2.65, -4.6, 10.05, -2.7, safetyOrange)
+		panel("Dust hopper opening", 3.55, 0.16, 2.9, -4.6, 11.06, -2.7, black)
 	end
-	console.Transparency = 1
-	console.CanQuery = false
-end
-
-local function station(parent, x, title, action, accent, key, options)
-	local z = -19
-	part(parent, title .. " platform", Vector3.new(13, 0.55, 10), Vector3.new(x, 0.24, z), metal, Enum.Material.DiamondPlate)
-	local guide = part(parent, "Guide light", Vector3.new(12, 0.05, 0.12), Vector3.new(x, 0.54, z + 4.8),
-		accent:Lerp(paintedMetal, 0.35), Enum.Material.Neon)
-	guide.CanCollide = false
-	local console = part(parent, title, Vector3.new(5.5, 2.6, 3), Vector3.new(x, 1.8, z), paintedMetal, Enum.Material.Metal)
-	local icons = { ["01  DEPOT"] = "↓", ["02  TOOLS"] = "⚒", ["03  BACKPACK"] = "▣" }
-	local glyph = icons[title]
-	if glyph then
-		stationModule(parent, x, z, title, accent, glyph, console)
-	else
-		local fascia = part(parent, "Console fascia", Vector3.new(5.12, 1.27, 0.16),
-			Vector3.new(x, 2.34, z + 1.52), metal, Enum.Material.DiamondPlate)
-		fascia.CanCollide = false
-		local trim = part(parent, "Console light", Vector3.new(4.9, 0.08, 0.05),
-			Vector3.new(x, 2.86, z + 1.62), accent:Lerp(Color3.new(1, 1, 1), 0.38), Enum.Material.Neon)
-		trim.CanCollide = false
-		local light = Instance.new("SurfaceLight")
-		light.Face = Enum.NormalId.Back
-		light.Brightness = 0.75
-		light.Range = 9
-		light.Angle = 130
-		light.Color = trim.Color
-		light.Parent = trim
-		if options then
-			local panel = part(parent, "Rebirth console badge", Vector3.new(3.1, 0.32, 0.06),
-				Vector3.new(x, 1.9, z + 1.63), accent:Lerp(metal, 0.55), Enum.Material.Metal)
-			panel.CanCollide = false
-		end
-		sign(parent, title, accent, Vector3.new(x, 5.4, z), Vector3.new(options and 15 or 11, options and 3 or 2.2, 0.3),
-			nil, options and options.subtitle, options and options.chinese)
-	end
-	local prompt = Instance.new("ProximityPrompt")
-	localizePrompt(prompt, action, title)
-	prompt.KeyboardKeyCode = key
-	prompt.GamepadKeyCode = key == Enum.KeyCode.E and Enum.KeyCode.ButtonX or Enum.KeyCode.ButtonY
-	prompt.RequiresLineOfSight = false
-	prompt.MaxActivationDistance = 9
-	prompt.HoldDuration = options and options.holdDuration or 0.3
-	prompt.Parent = console
-	return prompt
-end
-
-local function airlock(parent, x, z, title, action, accent, face, subtitle, chinese)
-	local threshold = part(parent, "Airlock threshold", Vector3.new(8, 0.12, 3.6), Vector3.new(x, 0.26, z), dark, Enum.Material.DiamondPlate)
-	threshold.CanCollide = false
-	for _, side in { -1, 1 } do
-		part(parent, "Airlock pillar", Vector3.new(0.8, 6, 1.2), Vector3.new(x + side * 3, 2.9, z), metal, Enum.Material.Metal)
-		local guide = part(parent, "Airlock guide light", Vector3.new(0.22, 0.1, 3.6),
-			Vector3.new(x + side * 3.72, 0.36, z), accent, Enum.Material.Neon)
-		guide.CanCollide = false
-	end
-	part(parent, "Airlock lintel", Vector3.new(6.8, 0.55, 1.2), Vector3.new(x, 5.9, z), metal, Enum.Material.Metal)
-	local barrier = part(parent, title, Vector3.new(5.2, 5.6, 0.35), Vector3.new(x, 2.7, z), accent, Enum.Material.Glass)
-	barrier.Transparency = 0.76
-	sign(parent, title, accent, Vector3.new(x, 7.55, z), Vector3.new(17, 2.7, 0.3), face, subtitle, chinese)
 
 	local prompt = Instance.new("ProximityPrompt")
-	localizePrompt(prompt, action, title, chinese and chinese.action)
+	localizePrompt(prompt, action, title, options and options.chineseAction)
 	prompt.RequiresLineOfSight = false
 	prompt.MaxActivationDistance = 8
-	prompt.HoldDuration = 0.3
-	prompt.KeyboardKeyCode = Enum.KeyCode.E
-	prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
-	prompt.Parent = barrier
+	prompt.HoldDuration = options and options.holdDuration or 0.3
+	prompt.KeyboardKeyCode = key
+	prompt.GamepadKeyCode = key == Enum.KeyCode.E and Enum.KeyCode.ButtonX or Enum.KeyCode.ButtonY
+	prompt.Parent = screen
+	module.Parent = parent
 	return prompt
+end
+
+function World.nearTerminal(prompt, position, radius)
+	local terminal = prompt.Parent
+	local offset = terminal.CFrame:PointToObjectSpace(position)
+	return offset.Magnitude <= radius and StationLayout.inside(offset.X, offset.Y, offset.Z)
 end
 
 local function landing(x, z, direction)
@@ -290,15 +243,16 @@ local function buildZone(moon, definition, tileSize)
 	Landscape.ground(field, zone, tileSize)
 	if not starter then
 		local entryDetails = string.format("TOOL LV %d  /  %d CR PER UNIT", definition.requiredTool, definition.dustValue)
-		zone.entry = airlock(moon, definition.gateX, -3, definition.name:upper(),
-			string.format("Enter (Tool Lv %d)", definition.requiredTool), accent, Enum.NormalId.Front, entryDetails, {
-				action = Z("Enter (Tool Lv %d)", definition.requiredTool),
-				subtitle = Z("TOOL LV %d  /  %d CR PER UNIT", definition.requiredTool, definition.dustValue),
+		zone.entry = station(moon, definition.gateX, -6.5, -1, definition.name:upper(),
+			string.format("Enter (Tool Lv %d)", definition.requiredTool), accent, "↗", Enum.KeyCode.E, {
+				chineseAction = Z("Enter (Tool Lv %d)", definition.requiredTool),
+				subtitle = entryDetails,
+				chineseSubtitle = Z("TOOL LV %d  /  %d CR PER UNIT", definition.requiredTool, definition.dustValue),
 			})
-		zone.exit = airlock(field, centerX, firstRowZ - 16, "OUTPOST 07", "Return to depot", accent,
-			Enum.NormalId.Back, "RETURN AIRLOCK  /  DEPOT & UPGRADES")
-		zone.arrival = landing(centerX, firstRowZ - 10, 1)
-		zone.returnPoint = landing(definition.gateX, -9, -1)
+		zone.exit = station(field, centerX, firstRowZ - 17, 1, "OUTPOST 07", "Return to depot", accent, "↵",
+			Enum.KeyCode.E, { subtitle = "RETURN AIRLOCK  /  DEPOT & UPGRADES" })
+		zone.arrival = landing(centerX, firstRowZ - 6, 1)
+		zone.returnPoint = landing(definition.gateX, -17.5, -1)
 		sign(field, string.format("%s  /  %d CR PER UNIT", definition.dustName:upper(), definition.dustValue),
 			accent, Vector3.new(centerX, 4.3, firstRowZ - 1), Vector3.new(21, 1.6, 0.3), Enum.NormalId.Front,
 			nil, { title = Z("%s  /  %d CR PER UNIT", Z(definition.dustName:upper()), definition.dustValue) })
@@ -375,16 +329,18 @@ function World.build(tileSize, zoneDefinitions, rebirthBonus)
 	spawn.Color = paintedMetal:Lerp(ice, 0.16)
 	spawn.Parent = moon
 
-	local sell = station(moon, -34, "01  DEPOT", "Sell lunar dust", ice, Enum.KeyCode.E)
-	local tool = station(moon, -17, "02  TOOLS", "Upgrade sweeper", amber, Enum.KeyCode.F)
-	local pack = station(moon, 0, "03  BACKPACK", "Upgrade backpack", lilac, Enum.KeyCode.E)
-	local rebirth = station(moon, 17, "04  REBIRTH", "Reset credits, gear & cargo", lime, Enum.KeyCode.E, {
+	local sell = station(moon, -34, -22, 1, "01  DEPOT", "Sell lunar dust", ice, "↓", Enum.KeyCode.E)
+	local tool = station(moon, -17, -22, 1, "02  TOOLS", "Upgrade sweeper", amber, "⚒", Enum.KeyCode.F)
+	local pack = station(moon, 0, -22, 1, "03  BACKPACK", "Upgrade backpack", lilac, "▣", Enum.KeyCode.E)
+	local rebirth = station(moon, 17, -22, 1, "04  REBIRTH", "Reset credits, gear & cargo", lime, "↻", Enum.KeyCode.E, {
 		subtitle = string.format("MAX TOOL REQUIRED  /  +%d%% BASE SALES", rebirthBonus * 100),
-		chinese = { subtitle = Z("MAX TOOL REQUIRED  /  +%d%% BASE SALES", rebirthBonus * 100) },
+		chineseSubtitle = Z("MAX TOOL REQUIRED  /  +%d%% BASE SALES", rebirthBonus * 100),
 		holdDuration = 1.5,
 	})
-	local drone = station(moon, 34, "05  DRONES", "Open drone bay", Color3.fromRGB(130, 227, 255), Enum.KeyCode.R)
+	local drone = station(moon, 34, -22, 1, "05  DRONES", "Open drone bay", Color3.fromRGB(130, 227, 255), "✦", Enum.KeyCode.R)
 	drone.GamepadKeyCode = Enum.KeyCode.ButtonL1
+	local outfits = station(moon, 51, -22, 1, "06  OUTFITS", "Open outfit shop", Color3.fromRGB(255, 165, 208), "◇", Enum.KeyCode.E)
+	outfits:SetAttribute("MoonOutfitTerminal", true)
 	for id, prompt in { depot = sell, tools = tool, storage = pack, drone = drone } do
 		prompt.Style = Enum.ProximityPromptStyle.Custom
 		prompt:SetAttribute("MissionStation", id)

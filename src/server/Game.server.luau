@@ -34,10 +34,10 @@ local skipOnboarding = create("RemoteEvent", "SkipOnboarding", shared)
 local missions = MissionCalendar.start(shared)
 local zones, depot, toolShop, packShop, rebirthStation, spawn, droneShop = World.build(Rules.TileSize, Rules.Zones, Rules.RebirthBonus)
 shared:SetAttribute("GuideSweep", zones[1].tiles[math.ceil(Rules.Zones[1].columns / 2)].position + Vector3.new(0, 0.8, 0))
-shared:SetAttribute("GuideSell", depot.Parent.Position + Vector3.new(0, 0, 2.4))
-shared:SetAttribute("GuideUpgrade", toolShop.Parent.Position + Vector3.new(0, 0, 2.4))
-shared:SetAttribute("GuideBackpack", packShop.Parent.Position + Vector3.new(0, 0, 2.4))
-shared:SetAttribute("GuideDrone", droneShop.Parent.Position + Vector3.new(0, 0, 2.4))
+shared:SetAttribute("GuideSell", depot.Parent.Position)
+shared:SetAttribute("GuideUpgrade", toolShop.Parent.Position)
+shared:SetAttribute("GuideBackpack", packShop.Parent.Position)
+shared:SetAttribute("GuideDrone", droneShop.Parent.Position)
 local cleanedTiles = create("IntValue", "CleanedTiles", shared, 0)
 local zoneProgress = create("Folder", "ZoneProgress", shared)
 local totalTiles = 0
@@ -614,15 +614,12 @@ local recallDrone = DroneService.start(shared, droneShop, getPilot, function(sta
 	end
 end)
 
-local function nearPrompt(root, prompt)
-	return (root.Position - prompt.Parent.Position).Magnitude <= prompt.MaxActivationDistance + 1
-end
-
 local function onStation(prompt, action)
 	prompt.Triggered:Connect(function(player)
 		local state = players[player]
 		local root = livingRoot(player)
-		if not serverClosing and state and not state.closing and not state.traveling and root and nearPrompt(root, prompt) then
+		if not serverClosing and state and not state.closing and not state.traveling and root
+			and World.nearTerminal(prompt, root.Position, prompt.MaxActivationDistance + 1) then
 			action(player, state, root)
 		end
 	end)
@@ -667,7 +664,7 @@ local function trySell(player, state, radius, automatic)
 	return DepotSale.try(state, function()
 		local root, current = getPilot(player)
 		return current == state and root ~= nil and state.dust.Value > 0 and (not automatic or not state.autoSold)
-			and (root.Position - depot.Parent.Position).Magnitude <= radius
+			and World.nearTerminal(depot, root.Position, radius)
 	end, function()
 		return FriendBonus.count(player)
 	end, function(friendCount)
@@ -697,7 +694,7 @@ task.spawn(function()
 				if player:GetAttribute("MoonZoneIndex") ~= index then
 					player:SetAttribute("MoonZoneIndex", index)
 				end
-				if (root.Position - depot.Parent.Position).Magnitude > Rules.DepotAutoSellRadius then
+				if not World.nearTerminal(depot, root.Position, Rules.DepotAutoSellRadius) then
 					state.autoSold = false
 				elseif state.dust.Value > 0 and not state.checkingSale and not state.autoSold then
 					task.spawn(trySell, player, state, Rules.DepotAutoSellRadius, true)
