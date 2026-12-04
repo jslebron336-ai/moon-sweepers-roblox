@@ -44,4 +44,8 @@ function Onboarding.objective(step: unknown, equipped: boolean, full: boolean): 
 	return nil, nil
 end
 
+function Onboarding.waypointStep(step: string?, full: boolean?): string?
+	return if full then "Sell" else step
+end
+
 return Onboarding

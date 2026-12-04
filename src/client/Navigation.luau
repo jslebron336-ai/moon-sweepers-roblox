@@ -10,8 +10,7 @@ Navigation.labels = {
 }
 Navigation.icons = { Sweep = "✦", Sell = "↓", Upgrade = "↑", Backpack = "▣", Build = "+", Drone = "✦", Glacier = "↑" }
 
-function Navigation.target(player)
-	local step = if player:GetAttribute("MoonCargoFull") then "Sell" else player:GetAttribute("MoonOnboarding")
+function Navigation.target(player, step)
 	if step == "Glacier" then
 		local inventory = player:FindFirstChild("MoonInventory")
 		local toolLevel = inventory and inventory:FindFirstChild("ToolLevel")

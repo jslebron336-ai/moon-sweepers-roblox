@@ -112,6 +112,11 @@ do
 	end
 	assert(Onboarding.objective("Done", true, false) == nil)
 	assert(Onboarding.objective(nil, false, false) == nil)
+	for _, step in { "Sweep", "Sell", "Upgrade", "Backpack", "Build", "Drone", "Glacier", "Done" } do
+		assert(Onboarding.waypointStep(step, false) == step)
+		assert(Onboarding.waypointStep(step, true) == "Sell")
+	end
+	assert(Onboarding.waypointStep(nil, false) == nil)
 	assert(zh("Cargo %d/%d", 11, 22) == "货舱 11/22")
 	assert(zh("%s · %d m", zh("Deposit"), 18) == "存入 · 18 米")
 	assert(en("%.1f / %.1f KG", 11 * Rules.DustKgPerUnit, 22 * Rules.DustKgPerUnit) == "1.1 / 2.2 KG")
@@ -225,6 +230,14 @@ do
 	assert(x and z and math.abs(x - 6) < 1e-9 and math.abs(z - 8) < 1e-9)
 	assert(CameraConfig.clampAim(0 / 0, 0, 10) == nil)
 	assert(CameraConfig.clampAim(math.huge, 0, 10) == nil)
+	for _, width in { 320, 375, 600, 768 } do
+		for _, swing in { -1, 0, 1 } do
+			local projected = CameraConfig.toolInset(width, 960, 70, 1.35, true, swing)
+				/ (1.35 * math.tan(math.rad(35)) * width / 960)
+			assert(projected > 0.6 and projected < 0.8)
+		end
+	end
+	assert(CameraConfig.toolInset(1920, 1080, 70, 1.35, false, 0) == 0.77)
 	local preference = SaveData.encode(0, 1, 1, "camera", 0, {}, "ThirdPerson")
 	assert(assert(decode(preference)).cameraMode == "ThirdPerson")
 	preference.cameraMode = "invalid"

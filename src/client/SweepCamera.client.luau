@@ -197,8 +197,9 @@ RunService:BindToRenderStep("MoonSweepCamera", Enum.RenderPriority.Camera.Value 
 		local now = os.clock()
 		local swing = if player:GetAttribute("MoonLocalSweeping") then math.sin(now * 13) else 0
 		local bob = math.sin(now * 3.8) * 0.026
-		local inset = if UserInputService.TouchEnabled then 0.91 else 0.77
-		viewmodel:PivotTo(camera.CFrame * CFrame.new(inset + swing * 0.07, -0.56 + bob, -1.35)
+		local viewport, depth = camera.ViewportSize, 1.35
+		local inset = config.toolInset(viewport.X, viewport.Y, camera.FieldOfView, depth, UserInputService.TouchEnabled, swing)
+		viewmodel:PivotTo(camera.CFrame * CFrame.new(inset, -0.56 + bob, -depth)
 			* CFrame.Angles(math.rad(-27 + swing * 7), math.rad(-38 + swing * 10), math.rad(-12)))
 	end
 	if sweeping then
