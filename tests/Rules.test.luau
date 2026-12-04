@@ -552,6 +552,19 @@ assert(galaxyWidth == 206 and galaxyX - galaxyWidth / 2 >= 245 and galaxyX + gal
 assert(galaxyBottom < 280 - 66 and galaxyBottom - 27 >= 105)
 print("Moon Sweepers safe dock, jump and cargo layout: all assertions passed")
 
+local pillX, pillBottom, pillWidth = MissionLayout.cargoPlacement(677, 280, 75, false, 230, 130, 429)
+local pillLeft, pillTop = pillX - pillWidth / 2, pillBottom - 27
+local waypointWidth, waypointHeight = 166, 72
+local labelLeft = pillX - waypointWidth / 2
+for _, y in {pillTop - waypointHeight + 1, pillTop, pillBottom - 1} do
+	local lift = MissionLayout.waypointLift(labelLeft, y, waypointWidth, waypointHeight, pillLeft, pillTop, pillWidth, 27)
+	assert(lift > 0 and y - lift + waypointHeight == pillTop - MissionLayout.Margin)
+end
+assert(MissionLayout.waypointLift(labelLeft, pillTop - waypointHeight, waypointWidth, waypointHeight, pillLeft, pillTop, pillWidth, 27) == 0)
+assert(MissionLayout.waypointLift(pillLeft - waypointWidth, pillTop, waypointWidth, waypointHeight, pillLeft, pillTop, pillWidth, 27) == 0)
+assert(MissionLayout.waypointLift(labelLeft, pillTop, waypointWidth, waypointHeight, pillLeft, pillTop, 0, 27) == 0)
+print("Moon Sweepers waypoint and full cargo avoidance: all assertions passed")
+
 local ActionDockStyle = require("../src/client/ActionDockStyle")
 local dockIcons = {}
 for _, id in {"shop", "missions", "outfits", "camera", "moons"} do

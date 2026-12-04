@@ -5,7 +5,14 @@ local StationApproach = require(script.Parent.StationApproach)
 local Navigation = {}
 
 Navigation.labels = { Sweep = "Dust field", Sell = "Deposit", Upgrade = "Tools", Backpack = "Backpack", Drone = "Kestrel Mk I" }
-Navigation.icons = { Sweep = "✦", Sell = "↓", Upgrade = "↑", Backpack = "▣", Drone = "◇" }
+local arrow = "rbxasset://textures/ui/MenuBar/arrow_up.png"
+Navigation.icons = {
+	Sweep = "rbxasset://textures/ui/PlayerList/StarIcon@2x.png",
+	Sell = arrow,
+	Upgrade = arrow,
+	Backpack = "rbxasset://textures/ui/Backpack/Backpack@2x.png",
+	Drone = "rbxasset://textures/ui/Settings/MenuBarIcons/GameSettingsTab@2x.png",
+}
 
 function Navigation.position(step, rootPosition)
 	local key = if Navigation.labels[step] then "Guide" .. step else nil

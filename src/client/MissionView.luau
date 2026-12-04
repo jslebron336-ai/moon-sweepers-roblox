@@ -215,11 +215,13 @@ function View.create(playerGui, touch)
 	for i = 0, 16 do
 		panel(compass, 15 + i * 16, 15, 2, 4, muted, 1)
 	end
-	local targetIcon = icon(compass, 0, 8, "", View.amber)
-	targetIcon.Parent.Size = pos(18, 18)
-	targetIcon.Parent.AnchorPoint = Vector2.new(0.5, 0)
-	targetIcon.Size = pos(18, 18)
-	targetIcon.TextSize = 13
+	local targetBadge = panel(compass, 0, 8, 18, 18, tile, 7)
+	targetBadge.AnchorPoint = Vector2.new(0.5, 0)
+	outline(targetBadge)
+	local targetIcon = new("ImageLabel", targetBadge, {
+		Position = pos(2, 2), Size = pos(14, 14), BackgroundTransparency = 1,
+		ImageColor3 = View.amber, ScaleType = Enum.ScaleType.Fit,
+	})
 	local targetMark = text(compass, 0, 24, targetWidth, 15, "", 12, View.ice, Enum.Font.SourceSansBold)
 	targetMark.AnchorPoint = Vector2.new(0.5, 0)
 	targetMark.TextXAlignment = Enum.TextXAlignment.Center
@@ -253,11 +255,14 @@ function View.create(playerGui, touch)
 	skip:SetAttribute("Localized", true)
 
 	local fullPill = panel(viewport, 0, 0, 206, 27, navy, 14)
+	fullPill.Name = Layout.FullCargoName
 	fullPill.AnchorPoint = Vector2.new(0.5, 1)
 	fullPill.Visible = false
 	outline(fullPill, warning).Thickness = 2
-	local fullArrow = text(fullPill, 6, 0, 18, 27, "↑", 19, warning, Enum.Font.GothamBold)
-	fullArrow.TextXAlignment = Enum.TextXAlignment.Center
+	new("ImageLabel", fullPill, {
+		Position = pos(5, 3), Size = pos(21, 21), BackgroundTransparency = 1,
+		Image = "rbxasset://textures/ui/MenuBar/arrow_up.png", ImageColor3 = warning,
+	})
 	local fullCaption = text(fullPill, 28, 0, 104, 27, "", 14, white, Enum.Font.SourceSansBold)
 	fitText(fullCaption, 14)
 	local fullDistance = text(fullPill, 0, 0, 62, 27, "", 14, warning, Enum.Font.SourceSansBold)
@@ -298,10 +303,11 @@ function View.create(playerGui, touch)
 	local sweep, sweepCaption, glowSweep = mobileButton(View.ice)
 	local auto, autoCaption, glowAuto = mobileButton(View.lilac)
 	local showTool = ToolPortrait.mount(sweep, UDim2.fromScale(0.13, 0.02), UDim2.fromScale(0.74, 0.56))
-	local autoIcon = text(auto, 0, 0, 0, 0, "↻", 18, View.lilac, Enum.Font.SourceSansBold)
-	autoIcon.Size = UDim2.fromScale(1, 0.48)
-	autoIcon.TextXAlignment = Enum.TextXAlignment.Center
-	fitText(autoIcon, 20)
+	new("ImageLabel", auto, {
+		Position = UDim2.fromScale(0.34, 0.10), Size = UDim2.fromScale(0.32, 0.32),
+		BackgroundTransparency = 1, Image = "rbxasset://textures/ui/Settings/MenuBarIcons/GameSettingsTab@2x.png",
+		ImageColor3 = View.lilac, ScaleType = Enum.ScaleType.Fit,
+	})
 	sweepCaption.Position, sweepCaption.Size = UDim2.fromScale(0.10, 0.58), UDim2.fromScale(0.80, 0.29)
 	autoCaption.Position, autoCaption.Size = UDim2.fromScale(0.09, 0.44), UDim2.fromScale(0.82, 0.42)
 
@@ -405,7 +411,7 @@ function View.create(playerGui, touch)
 			sweep.Interactable, auto.Interactable = enabled, enabled or toggled
 		end,
 		showSweepActive = glowSweep,
-		showCompass = function(captions, angle, glyph, distance)
+		showCompass = function(captions, angle, image, distance, pointsDown)
 			local visible = captions ~= nil
 			if compass.Visible ~= visible then
 				compass.Visible = visible
@@ -416,8 +422,9 @@ function View.create(playerGui, touch)
 					tick.Text = captions[i]
 				end
 				local center = Layout.compassCenter(compassWidth, targetWidth, angle)
-				targetIcon.Parent.Position = pos(center, 8)
-				targetIcon.Text = glyph
+				targetBadge.Position = pos(center, 8)
+				targetIcon.Image = image
+				targetIcon.Rotation = if pointsDown then 180 else 0
 				targetMark.Position = pos(center, 24)
 				targetMark.Text = distance
 			end
