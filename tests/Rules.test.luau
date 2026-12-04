@@ -520,6 +520,28 @@ assert(galaxyWidth == 206 and galaxyX - galaxyWidth / 2 >= 245 and galaxyX + gal
 assert(galaxyBottom < 280 - 66 and galaxyBottom - 27 >= 105)
 print("Moon Sweepers safe dock, jump and cargo layout: all assertions passed")
 
+local HudTextFit = require("../src/client/HudTextFit")
+local function measureHudText(text, size)
+	local width, lines = 0, 0
+	for line in text:gmatch("[^\n]+") do
+		width = math.max(width, utf8.len(line) * size * 0.6)
+		lines += 1
+	end
+	return width, lines * size
+end
+local hammer, hammerSize = HudTextFit.fit("Build Hammer", 56, 48, 15, measureHudText)
+assert(hammer == "Build\nHammer" and hammerSize == 15)
+local brush, brushSize = HudTextFit.fit("Toothbrush", 56, 48, 15, measureHudText)
+assert(brush == "Toothbrush" and brushSize < 15 and brushSize >= 9)
+local sweep, sweepSize = HudTextFit.fit("HOLD TO SWEEP", 51, 42, 18, measureHudText)
+local sweepWidth, sweepHeight = measureHudText(sweep, sweepSize)
+assert(sweep:gsub("\n", " ") == "HOLD TO SWEEP" and sweepWidth <= 51 and sweepHeight <= 42)
+for _, text in {"建造锤", "建造錘", "长按清扫", "長按清掃"} do
+	local fitted = HudTextFit.fit(text, 51, 42, 18, measureHudText)
+	assert(fitted == text)
+end
+print("Moon Sweepers mobile HUD captions: all assertions passed")
+
 local StationApproach = require("../src/client/StationApproach")
 assert(not StationApproach.inside(0, 10.85, 0, -4.6, 10, 4))
 assert(not StationApproach.inside(0, 10.85, 0, -4.6, 0, 10.85))
