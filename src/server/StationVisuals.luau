@@ -10,6 +10,12 @@ StationVisuals.locations = {
 	dispatch = { 8.5, -44 },
 }
 
+StationVisuals.guideDoorAttributes = {
+	depot = "GuideSellDoor",
+	tools = "GuideUpgradeDoor",
+	storage = "GuideBackpackDoor",
+}
+
 local function rect(parent, color, x, y, w, h)
 	local frame = Instance.new("Frame")
 	frame.BackgroundColor3 = color
@@ -117,26 +123,27 @@ function StationVisuals.build(parent, origin, id, spec, detail, localize)
 		return p
 	end
 
-	part("Low-profile deck", vec(13.4, .28, 19.8), vec(0, -.02, .05), grip, plate, true)
-	part("Rear bulkhead", vec(13.15, 16, .42), vec(0, 8.12, -9.23), shell, metal, true)
-	part("Bulkhead insert", vec(9.4, 3.2, .09), vec(0, 5.36, -8.97), chassis)
+	local deck = part("Low-profile deck", vec(13.4, .28, 19.8), vec(0, -.02, .05), grip, plate, true)
+	local door = Instance.new("Attachment")
+	door.Name = "GuideDoor"
+	door.Position = vec(0, deck.Size.Y / 2 + 3, deck.Size.Z / 2 + .85)
+	door.Parent = deck
+
+	part("Rear bulkhead", vec(13.15, 2, .42), vec(0, 1.12, -9.23), shell, metal, true)
+	part("Bulkhead insert", vec(9.4, 1.45, .09), vec(0, 3.68, -8.97), chassis)
 	equipment(id, function(name, size, offset, color, material)
 		return part(name, size, offset + vec(0, 1.35, -6.3), color, material)
 	end, accent, shell, grip, metal, neon)
-	part("Rear roof cap", vec(13.4, .42, 3.4), vec(0, 16.27, -7.8), shell, metal)
-	part("Entry canopy", vec(13.4, .42, 2.8), vec(0, 16.27, 8.15), shell, metal)
+	part("Entry canopy", vec(13.4, .42, 1.05), vec(0, 16.27, 9.12), shell, metal)
 	part("Canopy trim", vec(13.4, .24, .13), vec(0, 16.0, 9.58), orange)
-	part("Door header", vec(11.2, .8, .5), vec(0, 13.35, 9.34), shell, metal, true)
-	part("Door header trim", vec(11.2, .22, .11), vec(0, 13.09, 9.65), orange)
+	part("Door header", vec(12.8, .8, .5), vec(0, 13.35, 9.34), shell, metal)
+	part("Door header trim", vec(12.8, .22, .11), vec(0, 13.09, 9.65), orange)
 	for _, side in { -1, 1 } do
-		part("Pressure wall", vec(.42, 16, 18.2), vec(side * 6.37, 8.12, .08), shell, metal, true)
-		part("Side baseboard", vec(.12, .8, 18.2), vec(side * 6.59, .52, .08), chassis)
-		part("Roof rail", vec(1.65, .36, 18.95), vec(side * 5.9, 16.28, .06), shell, metal)
-		part("Facade pier", vec(1.4, 16, .42), vec(side * 5.91, 8.12, 9.3), shell, metal, true)
-		part("Facade baseboard", vec(1.4, .8, .11), vec(side * 5.91, .52, 9.53), chassis)
-		part("Door jamb", vec(.28, 12.83, .5), vec(side * 5.36, 6.535, 9.38), orange, metal, true)
-		part("Window casing", vec(.64, 3.9, .16), vec(side * 6.03, 7.25, 9.54), chassis)
-		part("Window strip", vec(.42, 3.62, .07), vec(side * 6.03, 7.25, 9.65), glass)
+		part("Pressure wall", vec(.42, 1.55, 18.2), vec(side * 6.37, .895, .08), shell, metal, true)
+		part("Side baseboard", vec(.12, .65, 18.2), vec(side * 6.59, .445, .08), chassis)
+		part("Side light strip", vec(.08, .12, 17.5), vec(side * 6.14, 1.57, .08), glass, neon)
+		part("Facade pier", vec(.36, 2, .42), vec(side * 6.37, 1.12, 9.3), shell, metal, true)
+		part("Door jamb", vec(.28, 15.93, .5), vec(side * 6.16, 8.085, 9.38), orange, metal)
 		part("Approach light", vec(.16, .026, 5), vec(side * 4.35, .145, 6.9), accent, neon)
 	end
 	local deckMark = part("Interaction zone", vec(5.2, .025, 3.6), vec(0, .145, 3.21), chassis)
@@ -172,7 +179,7 @@ function StationVisuals.build(parent, origin, id, spec, detail, localize)
 	localize(title, spec.title)
 	label(sign, "▼", orange, .88, .17, .08, .66).AutoLocalize = false
 	booth.Parent = parent
-	return console
+	return console, door
 end
 
 return StationVisuals

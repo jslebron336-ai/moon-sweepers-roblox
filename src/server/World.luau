@@ -105,7 +105,7 @@ local function station(parent, id, key, rebirthBonus)
 	local x, z = table.unpack(StationVisuals.locations[id])
 	local bonusText = "MAX TOOL REQUIRED  /  +%d%% BASE SALES"
 	local detail = if rebirthBonus then string.format(bonusText, rebirthBonus * 100) else spec.detail
-	local console = StationVisuals.build(parent, Vector3.new(x, deckTop, z), id, spec, detail, function(label, source)
+	local console, door = StationVisuals.build(parent, Vector3.new(x, deckTop, z), id, spec, detail, function(label, source)
 		label.RootLocalizationTable = translations
 		label:SetAttribute("MoonFormattedText", true)
 		label:SetAttribute("MoonChineseText",
@@ -113,6 +113,10 @@ local function station(parent, id, key, rebirthBonus)
 		CollectionService:AddTag(label, "MoonLocalized")
 	end)
 	console.Parent = parent
+	local doorAttribute = StationVisuals.guideDoorAttributes[id]
+	if doorAttribute then
+		shared:SetAttribute(doorAttribute, door.WorldPosition)
+	end
 
 	local prompt = Instance.new("ProximityPrompt")
 	localizePrompt(prompt, spec.action, spec.title, Z(spec.action))
