@@ -6,6 +6,7 @@ local World = require(script.Parent.World)
 local ProgressStore = require(script.Parent.ProgressStore)
 local FriendBonus = require(script.Parent.FriendBonus)
 local DroneService = require(script.Parent.DroneService)
+local FunnelAnalytics = require(script.Parent.FunnelAnalytics)
 
 local AUTOSAVE_INTERVAL = 60
 
@@ -178,6 +179,9 @@ local function giveSweeper(player, state, character)
 	if wasEquipped and humanoid then
 		humanoid:EquipTool(sweeper)
 	end
+	if character then
+		state.markFunnel("session_ready")
+	end
 end
 
 local function addPlayer(player)
@@ -187,6 +191,7 @@ local function addPlayer(player)
 
 	player.RespawnLocation = spawn
 	loading[player] = true
+	local startedAt = os.clock()
 	local session = ProgressStore.load(player.UserId)
 	local stillJoining = loading[player]
 	loading[player] = nil
@@ -206,6 +211,7 @@ local function addPlayer(player)
 		packLevel = create("IntValue", "PackLevel", inventory, profile and profile.packLevel or 1),
 		lastSweep = -math.huge,
 		session = session,
+		markFunnel = FunnelAnalytics.start(player, startedAt),
 	}
 	players[player] = state
 	player.CharacterAdded:Connect(function(character)
@@ -405,6 +411,7 @@ sweep.OnServerEvent:Connect(function(player)
 	local target = flat + Vector3.new(facing.X, 0, facing.Z) * 4
 	local hit = collectNearby(state, zone, flat, target, Rules.Tools[level])
 	if hit then
+		state.markFunnel("first_clean")
 		sweep:FireClient(player, hit)
 	end
 end)
@@ -465,6 +472,7 @@ onStation(depot, function(player, state)
 	state.cargoValue = 0
 	state.dust.Value = 0
 	state.credits.Value += income
+	state.markFunnel("first_sell")
 	local message = string.format("SHIPMENT SENT  /  +%d CR", income)
 	if friendBonus > 0 then
 		message ..= string.format("  /  FRIEND BONUS +%d%%", friendBonus)
@@ -485,7 +493,13 @@ local function upgrade(player, state, level, upgrades, label)
 end
 
 onStation(toolShop, function(player, state)
+	local zone2 = zones[2]
+	local hadZone2 = zone2 and Rules.canEnterZone(state.toolLevel.Value, zone2.definition)
 	if upgrade(player, state, state.toolLevel, Rules.Tools, "SWEEPER") then
+		state.markFunnel("first_upgrade")
+		if zone2 and not hadZone2 and Rules.canEnterZone(state.toolLevel.Value, zone2.definition) then
+			state.markFunnel("zone_2_unlocked")
+		end
 		giveSweeper(player, state, player.Character)
 	end
 end)

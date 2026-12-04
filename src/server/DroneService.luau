@@ -16,10 +16,11 @@ function DroneService.start(shared, prompt, getPilot, collect)
 	local deployed = {}
 	local trialStarts = {}
 
-	local function deploy(player)
+	local function deploy(player, state)
 		deployed[player] = {nextSweep = 0, hitUntil = 0}
 		trialStarts[player] = false
 		player:SetAttribute("DroneDeployed", true)
+		state.markFunnel("first_robot")
 		shop:FireClient(player, "DEPLOYED")
 	end
 
@@ -46,7 +47,7 @@ function DroneService.start(shared, prompt, getPilot, collect)
 			return
 		end
 		state.credits.Value = balance
-		deploy(player)
+		deploy(player, state)
 	end)
 
 	local function hide(drone)
@@ -93,7 +94,7 @@ function DroneService.start(shared, prompt, getPilot, collect)
 					if started == nil then
 						trialStarts[player] = now
 					elseif DroneConfig.canDeployFree(now - started, state.toolLevel.Value) then
-						deploy(player)
+						deploy(player, state)
 					end
 				end
 			end

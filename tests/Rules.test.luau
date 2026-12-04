@@ -239,3 +239,27 @@ assert(not DroneConfig.canDeployFree(trialSeconds - 1, trialLevel))
 assert(not DroneConfig.canDeployFree(trialSeconds, trialLevel - 1))
 assert(DroneConfig.canDeployFree(trialSeconds, trialLevel))
 print("Moon Sweepers free drone trial: all assertions passed")
+
+local Funnel = require("../src/server/Funnel")
+local now = 105
+local events = {}
+local function clock()
+	return now
+end
+local function emit(name, elapsed)
+	table.insert(events, {name, elapsed})
+end
+local mark = Funnel.new(100, clock, emit)
+mark("session_ready")
+now = 112
+mark("first_clean")
+mark("first_clean")
+mark("first_robot")
+local rejoin = Funnel.new(110, clock, emit)
+rejoin("session_ready")
+assert(#events == 4)
+assert(events[1][1] == "session_ready" and events[1][2] == 5)
+assert(events[2][1] == "first_clean" and events[2][2] == 12)
+assert(events[3][1] == "first_robot" and events[3][2] == 12)
+assert(events[4][1] == "session_ready" and events[4][2] == 2)
+print("Moon Sweepers session funnel deduplication: all assertions passed")
