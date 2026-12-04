@@ -3,6 +3,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
+local ActionDock = require(script.Parent.ActionDock)
 
 local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
@@ -53,13 +54,12 @@ local function button(parent, x, y, width, height, title)
 	return object
 end
 
-local screen = make("ScreenGui", player:WaitForChild("PlayerGui"), {
+local playerGui = player:WaitForChild("PlayerGui")
+local screen = make("ScreenGui", playerGui, {
 	Name = T("Lunar Outfitters"), ResetOnSpawn = false, DisplayOrder = 9, ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
 })
 local layout = make("Frame", screen, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
-local launcher = button(layout, 0, 0, 110, 48, T("OUTFITS"))
-launcher.AnchorPoint = Vector2.new(1, 0)
-make("UIStroke", launcher, { Color = cyan, Transparency = 0.45 })
+local launcher = ActionDock.add(playerGui, 2, "◇", T("OUTFITS"), violet)
 
 local overlay = make("Frame", layout, {
 	Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(4, 8, 19),
@@ -75,7 +75,6 @@ local scale = make("UIScale", card, { Scale = 1 })
 local function fit()
 	local view = layout.AbsoluteSize
 	scale.Scale = math.clamp(math.min((view.X - 20) / 378, (view.Y - 12) / 294), 0.55, 1)
-	launcher.Position = UDim2.new(1, -14, 0.5, -24)
 end
 layout:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 fit()
@@ -156,7 +155,6 @@ local function setOpen(open)
 		return
 	end
 	overlay.Visible = open
-	launcher.Visible = not open
 	if open then
 		backpackEnabled = StarterGui:GetCoreGuiEnabled(Enum.CoreGuiType.Backpack)
 		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)

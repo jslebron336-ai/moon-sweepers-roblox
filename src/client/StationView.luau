@@ -36,13 +36,13 @@ function View.create(parent)
 	round(card, 12)
 	make("UIStroke", card, {Color = Color3.fromRGB(217, 206, 187)})
 	local center = Enum.TextXAlignment.Center
-	local icon = label(card, UDim2.fromOffset(9, 7), UDim2.fromOffset(24, 24), ink, 17, center)
+	local icon = label(card, UDim2.fromOffset(9, 3), UDim2.fromOffset(20, 20), ink, 15, center)
 	icon.BackgroundColor3, icon.BackgroundTransparency = orange, 0
 	round(icon, 6)
-	local title = label(card, UDim2.fromOffset(40, 7), UDim2.new(1, -50, 0, 24), ink, 14)
-	local detail = label(card, UDim2.fromOffset(10, 32), UDim2.new(1, -20, 0, 20),
+	local title = label(card, UDim2.fromOffset(37, 3), UDim2.new(1, -47, 0, 20), ink, 14)
+	local detail = label(card, UDim2.fromOffset(10, 23), UDim2.new(1, -20, 0, 16),
 		Color3.fromRGB(91, 78, 67), 12)
-	local price = label(card, UDim2.new(1, -90, 0, 32), UDim2.fromOffset(80, 20), ink, 12, center)
+	local price = label(card, UDim2.new(1, -74, 0, 23), UDim2.fromOffset(64, 16), ink, 12, center)
 	detail.TextWrapped, detail.TextScaled, price.TextScaled = true, true, true
 	for _, item in {detail, price} do
 		make("UITextSizeConstraint", item, {MinTextSize = 9, MaxTextSize = 12})
@@ -51,7 +51,7 @@ function View.create(parent)
 	round(price, 5)
 
 	local button = make("TextButton", card, {
-		Position = UDim2.fromOffset(8, 55), Size = UDim2.new(1, -16, 0, 50),
+		Position = UDim2.fromOffset(8, 40), Size = UDim2.new(1, -16, 0, 50),
 		BackgroundColor3 = orange, BorderSizePixel = 0, Text = "", Selectable = false,
 	})
 	round(button, 8)
@@ -70,7 +70,7 @@ function View.create(parent)
 				icon.Text, title.Text, action.Text = content.icon, content.title, content.action
 				detail.Text, price.Text = content.detail, content.cost or ""
 				price.Visible = content.cost ~= nil
-				detail.Size = UDim2.new(1, if content.cost then -105 else -20, 0, 20)
+				detail.Size = UDim2.new(1, if content.cost then -88 else -20, 0, 16)
 				control.Text = hint
 			end
 			card.Visible = content ~= nil

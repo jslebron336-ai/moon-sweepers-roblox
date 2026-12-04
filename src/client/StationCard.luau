@@ -7,7 +7,7 @@ local specs = {
 	drone = {"◇", "05  DRONES", "OPEN DRONE BAY"},
 }
 
-StationCard.Height = 112
+StationCard.Height = 96
 
 function StationCard.supports(id)
 	return specs[id] ~= nil
@@ -41,28 +41,24 @@ function StationCard.get(id, rules, dust, toolLevel, packLevel, translate, text)
 	return {icon = spec[1], title = translate(spec[2]), action = translate(spec[3]), detail = detail, cost = cost}
 end
 
-function StationCard.fit(width, height, touch, hudRight, hudBottom)
-	local bottom = height - (if touch then 62 else 68)
+function StationCard.clearance(touch)
+	return if touch then 74 else 108
+end
+
+function StationCard.bannerScale(height, clearance)
+	return math.clamp((height - clearance - StationCard.Height - 20) / 93, 0.1, 1)
+end
+
+function StationCard.fit(width, height, touch, hudRight, hudBottom, rightLimit, jump)
+	local bottom = height - StationCard.clearance(touch)
 	local top = bottom - StationCard.Height
-	local cardWidth = math.max(0, math.min(316, width - 24))
-	local x = (width - cardWidth) / 2
-	if top < hudBottom + 8 and x < hudRight + 8 then
-		x = hudRight + 8
-		cardWidth = math.max(0, math.min(cardWidth, width - x - (if touch then 132 else 12)))
+	local left = if top < hudBottom + 8 then hudRight + 8 else 12
+	local right = rightLimit
+	if jump and top < jump.bottom + 8 and bottom > jump.top - 8 then
+		right = math.min(right, jump.left - 8)
 	end
-	local autoX, autoBottom = x + cardWidth / 2, top - 8
-	local autoTop = autoBottom - 44
-	if touch and (autoTop < 84 or (autoTop < hudBottom + 8 and autoX - 56 < hudRight + 8)) then
-		autoX, autoBottom = width - 68, bottom
-		if autoX - 56 < x + cardWidth + 8 then
-			autoX, autoBottom = 68, bottom
-		end
-	end
-	local autoFits = autoBottom - 44 >= 84 and autoX - 56 >= 8 and autoX + 56 <= width - 8
-		and (autoBottom <= top or autoX + 56 <= x - 8 or autoX - 56 >= x + cardWidth + 8)
-		and (autoBottom - 44 >= hudBottom + 8 or autoX - 56 >= hudRight + 8)
-		and (autoX + 56 <= width - 132 or autoBottom - 44 >= math.max(132, height / 2 + 24))
-	return x, bottom, cardWidth, autoX, autoBottom, autoFits
+	local cardWidth = math.max(0, math.min(316, right - left))
+	return math.clamp((width - cardWidth) / 2, left, math.max(left, right - cardWidth)), bottom, cardWidth
 end
 
 return StationCard

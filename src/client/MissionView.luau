@@ -1,9 +1,12 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local T = require(ReplicatedStorage:WaitForChild("MoonSweepers"):WaitForChild("PlayerLocale"))(Players.LocalPlayer)
+local Rules = require(ReplicatedStorage.MoonSweepers.Rules)
 local TweenService = game:GetService("TweenService")
 
-local DispatchLayout = require(script.Parent.DispatchLayout)
+local L = require(script.Parent.OnboardingText)
+local Layout = require(script.Parent.MissionLayout)
+local TouchJump = require(script.Parent.TouchJump)
 local StationCard = require(script.Parent.StationCard)
 local StationView = require(script.Parent.StationView)
 local View = {}
@@ -93,96 +96,158 @@ local function counter(label, format)
 	end
 end
 
+function View.stationPicker(playerGui, selectStation)
+	local gui = new("ScreenGui", playerGui, {
+		Name = "Upgrade Stations", ResetOnSpawn = false, DisplayOrder = 8,
+		ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets, Enabled = false,
+	})
+	local cover = new("TextButton", gui, {
+		Size = UDim2.fromScale(1, 1), BackgroundColor3 = navy, BackgroundTransparency = 0.45,
+		Text = "", BorderSizePixel = 0, AutoButtonColor = false,
+	})
+	local card = panel(cover, 0, 0, 276, 153, navy, 13)
+	card.Position, card.AnchorPoint = UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5)
+	outline(card, View.amber)
+	text(card, 13, 9, 200, 26, T("Upgrade stations"), 19, white, Enum.Font.SourceSansBold)
+	local function option(x, y, width, height, title, tint, select)
+		local item = new("TextButton", card, {
+			Position = pos(x, y), Size = pos(width, height), Text = title, TextSize = 16,
+			Font = Enum.Font.SourceSansBold, TextColor3 = white, BackgroundColor3 = tile, BorderSizePixel = 0,
+		})
+		round(item, 8)
+		outline(item, tint)
+		item.Activated:Connect(function()
+			gui.Enabled = false
+			if select then
+				selectStation(select)
+			end
+		end)
+	end
+	option(227, 7, 40, 32, "×", muted)
+	option(13, 45, 250, 43, T("02 Tools"), View.amber, "Upgrade")
+	option(13, 98, 250, 43, T("03 Backpack"), View.lilac, "Backpack")
+	cover.Activated:Connect(function()
+		gui.Enabled = false
+	end)
+	return function()
+		gui.Enabled = not gui.Enabled
+	end
+end
+
 function View.create(playerGui, touch)
 	local gui = new("ScreenGui", playerGui, {
 		Name = "Lunar Mission HUD", ResetOnSpawn = false, DisplayOrder = 2,
 		ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
 	})
 	local viewport = new("Frame", gui, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
-	local stationView = StationView.create(viewport)
-	local card = panel(viewport, 14, 12, 316, 195, navy, 15)
+	local card = panel(viewport, 14, 12, 316, 175, navy, 15)
 	outline(card)
 	new("UIGradient", card, { Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 183, 224)), Rotation = 65 })
 	local hudScale = new("UIScale", card, { Scale = 1 })
-	if touch then
-		card.Size = pos(316, 150)
-	else
-		local pulse = panel(card, 13, 13, 3, 34, View.ice, 2)
-		pulse.Name = "Mission light"
-		text(card, 24, 9, 273, 15, T("OUTPOST 07   /   SURFACE OPERATIONS"), 10, View.ice, Enum.Font.GothamBold)
-		text(card, 24, 25, 277, 24, T("MOON SWEEPERS"), 21, white, Enum.Font.GothamBold)
-	end
+	local pulse = panel(card, 13, 13, 3, 34, View.ice, 2)
+	pulse.Name = "Mission light"
+	text(card, 24, 9, 273, 15, T("OUTPOST 07   /   SURFACE OPERATIONS"), 10, View.ice, Enum.Font.GothamBold)
+	text(card, 24, 25, 277, 24, T("MOON SWEEPERS"), 21, white, Enum.Font.GothamBold)
 
 	local creditTile = panel(card, 13, 55, 136, 52, tile, 9)
 	local cargoTile = panel(card, 157, 55, 146, 52, tile, 9)
-	icon(creditTile, 8, 11, "¤", View.ice)
-	icon(cargoTile, 8, 11, "▣", View.amber)
-	text(creditTile, 41, 5, 88, 16, T("CREDITS"), 10, muted, Enum.Font.GothamBold)
-	local creditLabel = text(creditTile, 41, 22, 89, 24, "", 17, white, Enum.Font.GothamBold)
+	if not touch then
+		icon(creditTile, 8, 11, "¤", View.ice)
+	end
+	local tank = panel(cargoTile, 9, 6, 22, 37, navy, 6)
+	outline(tank, View.amber)
+	local tankFill = panel(tank, 0, 0, 0, 0, View.amber, 4)
+	tankFill.AnchorPoint = Vector2.new(0, 1)
+	tankFill.Position = UDim2.new(0, 2, 1, -2)
+	tankFill.Size = UDim2.new(1, -4, 0, 0)
+	text(creditTile, if touch then 10 else 41, 5, 88, 16, T("CREDITS"), 10, muted, Enum.Font.GothamBold)
+	local creditLabel = text(creditTile, if touch then 10 else 41, 22, if touch then 116 else 89, 24, "", 17, white, Enum.Font.GothamBold)
 	local cargoHeading = text(cargoTile, 41, 5, 98, 16, T("DUST CARGO"), 10, muted, Enum.Font.GothamBold)
-	local cargoLabel = text(cargoTile, 41, 22, 100, 24, "", 16, white, Enum.Font.GothamBold)
+	local cargoLabel = text(cargoTile, 39, 22, 105, 24, "", 13, white, Enum.Font.SourceSansBold)
+	if touch then
+		for label, maximum in { [creditLabel] = 26, [cargoLabel] = 23 } do
+			label.TextScaled = true
+			new("UITextSizeConstraint", label, { MaxTextSize = maximum })
+		end
+	end
 	local cargoBar = meter(cargoTile, 8, 47, 130, View.amber)
 	local setCredits = counter(creditLabel, function(value)
 		return T("%d CR", value)
 	end)
 	local setCargo = counter(cargoLabel, function(value, capacity)
-		return T("%d / %d", value, capacity)
+		return T("%.1f / %.1f KG", value * Rules.DustKgPerUnit, capacity * Rules.DustKgPerUnit)
 	end)
 	local zoneHeading = text(card, 13, 116, 140, 15, T("SECTOR CLEAN"), 10, View.ice, Enum.Font.GothamBold)
 	local progress = text(card, 155, 113, 147, 19, "", 13, white, Enum.Font.GothamBold)
 	progress.TextXAlignment = Enum.TextXAlignment.Right
 	local sectorBar = meter(card, 13, 137, 290, View.ice)
 	local tool = text(card, 13, 151, 290, 16, "", 12, white, Enum.Font.GothamBold)
-	local hint = text(card, 13, 169, 290, 20, "", 15, View.ice, Enum.Font.GothamBold)
-	if touch then
-		for _, item in {creditTile, cargoTile, zoneHeading, progress, sectorBar, tool, hint} do
-			item.Position = pos(item.Position.X.Offset, item.Position.Y.Offset - 45)
-		end
+	local compass = panel(viewport, 0, 0, 288, 31, navy, 7)
+	compass.AnchorPoint = Vector2.new(0.5, 0)
+	compass.Position = UDim2.new(0.5, 0, 0, 5)
+	compass.Visible = false
+	outline(compass)
+	local compassScale = new("UIScale", compass, { Scale = 1 })
+	local ticks = {}
+	for i = 1, 3 do
+		ticks[i] = text(compass, 12 + (i - 1) * 120, 1, 24, 13, "", 10, muted, Enum.Font.SourceSansBold)
+		ticks[i].TextXAlignment = Enum.TextXAlignment.Center
 	end
-	hint:SetAttribute("Localized", true)
-	hint.AutoLocalize = false
-	local objective = ""
-	local hintFade
+	meter(compass, 15, 14, 258, View.ice)
+	local targetMark = text(compass, 0, 16, 57, 15, "", 12, View.ice, Enum.Font.SourceSansBold)
+	targetMark.AnchorPoint = Vector2.new(0.5, 0)
+	targetMark.TextXAlignment = Enum.TextXAlignment.Center
 
-	local action = new("TextButton", viewport, {
-		Size = pos(216, 54), AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -67), BackgroundColor3 = View.ice,
-		Text = "", BorderSizePixel = 0, Visible = false, AutoButtonColor = false,
+	local objective = panel(viewport, 0, 0, 328, 62, navy, 11)
+	objective.AnchorPoint = Vector2.new(0.5, 0)
+	objective.Position = UDim2.new(0.5, 0, 0, 42)
+	objective.Visible = false
+	outline(objective, View.ice)
+	local objectiveScale = new("UIScale", objective, { Scale = 1 })
+	icon(objective, 10, 9, "➜", View.ice)
+	local stepLabel = text(objective, 10, 36, 25, 17, "", 12, View.ice, Enum.Font.GothamBold)
+	stepLabel.TextXAlignment = Enum.TextXAlignment.Center
+	local objectiveTitle = text(objective, 45, 2, 213, 20, "", 17, white, Enum.Font.SourceSansBold)
+	local objectiveDetail = text(objective, 45, 21, 213, 20, "", 12, muted, Enum.Font.SourceSansSemibold)
+	objectiveDetail.TextWrapped = true
+	local objectiveCargo = text(objective, 45, 41, 94, 14, "", 12, muted, Enum.Font.SourceSansSemibold)
+	local objectiveDistance = text(objective, 143, 41, 113, 14, "", 12, View.ice, Enum.Font.SourceSansSemibold)
+	local skip = new("TextButton", objective, {
+		Position = pos(266, 9), Size = pos(53, 44), Text = L.t("onboarding.skip"), TextSize = 15,
+		Font = Enum.Font.SourceSansBold, TextColor3 = white, BackgroundColor3 = tile, BorderSizePixel = 0,
 	})
-	local actionCorner = new("UICorner", action, { CornerRadius = UDim.new(0, 12) })
-	outline(action, Color3.fromRGB(220, 250, 247))
-	local primary = text(action, 8, 6, 200, 22, "", 15, navy, Enum.Font.GothamBold)
-	local secondary = text(action, 8, 29, 200, 17, "", 11, navy, Enum.Font.GothamMedium)
-	primary.TextXAlignment, secondary.TextXAlignment = Enum.TextXAlignment.Center, Enum.TextXAlignment.Center
-	local holdBar = panel(action, 9, 49, 0, 3, navy, 2)
-	holdBar.BackgroundTransparency = 0.48
-	local actionScale = new("UIScale", action, { Scale = 1 })
-	local holdTween
-	local restingScale = 1
-	local holdWidth = 198
-	local autoSweep = new("TextButton", viewport, {
-		Size = pos(168, 44), AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -122), BackgroundColor3 = navy,
-		TextColor3 = white, TextSize = 13, Font = Enum.Font.GothamBold,
-		BorderSizePixel = 0, Visible = false,
-	})
-	round(autoSweep, 12)
-	outline(autoSweep)
-	local cargoStatus = text(viewport, 0, 0, 166, 28, "", 13, View.amber, Enum.Font.GothamBold)
-	cargoStatus.AnchorPoint = Vector2.new(0.5, 1)
-	cargoStatus.BackgroundColor3 = navy
-	cargoStatus.BackgroundTransparency = 0
-	cargoStatus.TextXAlignment = Enum.TextXAlignment.Center
-	cargoStatus.Visible = false
-	cargoStatus.AutoLocalize = false
-	cargoStatus:SetAttribute("Localized", true)
-	round(cargoStatus, 14)
-	outline(cargoStatus, View.amber)
+	round(skip, 8)
+	outline(skip)
+	for _, localized in {objectiveTitle, objectiveDetail, skip} do
+		localized.AutoLocalize = false
+		localized:SetAttribute("Localized", true)
+	end
 
-	local toast = new("CanvasGroup", viewport, {
-		Size = pos(304, 50), BackgroundColor3 = navy, BorderSizePixel = 0,
-	})
-	round(toast, 12)
+	local fullPill = panel(viewport, 0, 0, 206, 27, navy, 12)
+	fullPill.AnchorPoint = Vector2.new(0.5, 1)
+	fullPill.Visible = false
+	outline(fullPill, View.amber)
+	local fullCaption = text(fullPill, 6, 0, 194, 27, "", 14, View.amber, Enum.Font.SourceSansBold)
+	fullCaption.TextXAlignment = Enum.TextXAlignment.Center
+
+	local function mobileButton(diameter, tint)
+		local button = new("TextButton", viewport, {
+			Size = pos(diameter, diameter), AnchorPoint = Vector2.new(1, 1), Text = "",
+			Font = Enum.Font.SourceSansBold, TextSize = 18, TextWrapped = true, TextColor3 = navy,
+			BorderSizePixel = 0, BackgroundColor3 = tint, Visible = false,
+		})
+		round(button, diameter / 2)
+		outline(button, white)
+		return button, new("UIScale", button, { Scale = 1 })
+	end
+	local sweep, sweepScale = mobileButton(92, View.ice)
+	local auto, autoScale = mobileButton(66, View.lilac)
+
+	local stationView = StationView.create(viewport)
+	local stationVisible = false
+	local fullRequested = false
+
+	local toast = panel(viewport, 0, 0, 304, 50, navy, 12)
 	toast.AnchorPoint = Vector2.new(0.5, 1)
 	toast.Visible = false
 	local toastLine = outline(toast)
@@ -191,179 +256,157 @@ function View.create(playerGui, touch)
 	local toastTitle = text(toast, 46, 5, 249, 19, "", 13, white, Enum.Font.GothamBold)
 	local toastDetail = text(toast, 46, 25, 249, 17, "", 11, muted)
 	local toastScale = 1
-	local toastFits = not touch
-	local toastFade
 	local sequence = 0
-	local roundAction = false
-	local statusText
-	local stationContent
-	local autoRequested = false
-	local function fitControls()
-		local size = viewport.AbsoluteSize
-		local split, statusOffset, statusFits = DispatchLayout.mobileStatus(size.X, size.Y, hudScale.Scale, action.Visible, touch and roundAction)
-		local sweepCenter = if split then DispatchLayout.sweepCenter(size.X) else size.X * 0.5
-		action.ClipsDescendants = split
-		action.Size = if split then pos(76, 76) else pos(216, 54)
-		actionCorner.CornerRadius = if split then UDim.new(0.5, 0) else UDim.new(0, 12)
-		action.Position = UDim2.new(0, sweepCenter, 1, if touch then -62 else -68)
-		primary.Size = if split then pos(66, 42) else pos(200, 22)
-		primary.Position = if split then pos(5, 15) else pos(8, if secondary.Visible then 6 else 15)
-		primary.TextWrapped = split
-		primary.TextSize = if split then 12 else 15
-		holdWidth = if split then 46 else 198
-		holdBar.Position = if split then pos(15, 58) else pos(9, 49)
-		autoSweep.Size = if split then pos(120, 44) else pos(168, 44)
-		autoSweep.Position = UDim2.new(0, if split then sweepCenter - 111 else sweepCenter, 1,
-			if split then -78 elseif action.Visible then -122 else -62)
-		local cargoCenter = if touch and not statusFits then DispatchLayout.compactCargoCenter(size.X, size.Y, hudScale.Scale, statusOffset) else nil
-		cargoStatus.Position = UDim2.new(0, cargoCenter or size.X / 2, 1, -statusOffset)
-		cargoStatus.Visible = statusText ~= nil and (statusFits or cargoCenter ~= nil)
-		autoSweep.Visible = autoRequested
-		playerGui:SetAttribute("CompactStationCard", stationContent ~= nil and touch and size.X < 660)
-		if not touch then
-			toast.Position = UDim2.new(0.5, 0, 1, if stationContent then -(68 + StationCard.Height + 8) else -132)
-		end
-		if stationContent then
-			local hudRight = if touch then 9 + 316 * hudScale.Scale else 330
-			local hudBottom = if touch then DispatchLayout.mobileHudBottom(hudScale.Scale) else 207
-			local x, bottom, width, autoX, autoBottom, autoFits = StationCard.fit(size.X, size.Y, touch, hudRight, hudBottom)
-			stationView.position(x, bottom, width)
-			autoSweep.Size = pos(112, 44)
-			autoSweep.Position = pos(autoX, autoBottom)
-			autoSweep.Visible = autoRequested and autoFits
-			local cargoBottom = bottom - StationCard.Height - 8
-			if autoSweep.Visible and math.abs(autoX - size.X / 2) < 147 then
-				cargoBottom = math.min(cargoBottom, autoBottom - 52)
-			end
-			cargoStatus.Position = pos(size.X / 2, cargoBottom)
-			cargoStatus.Visible = statusText ~= nil and cargoBottom >= 112
-				and (size.X / 2 - 83 >= hudRight + 8 or cargoBottom >= hudBottom + 36)
-			if touch then
-				toast.Visible = false
-			end
-		end
-	end
+	local getJump
+	local mobileReady, mobileEquipped, mobileEnabled, mobileAuto = false, false, false, false
 	local function fit()
 		local size = viewport.AbsoluteSize
-		local factor = if touch then math.clamp(math.min(size.X / 520, size.Y / 470), 0.71, 1) else 1
+		local factor = if touch then math.clamp(math.min(size.X / 480, size.Y / 420), 0.72, 1) else 1
+		local dockLeft = size.X - Layout.DockWidth - Layout.DockRight - Layout.Margin
+		local clearance = if stationVisible then StationCard.clearance(touch) else (if touch then 75 else 68)
+		local maxBannerScale = if stationVisible then StationCard.bannerScale(size.Y, clearance) else 1
+		local bannerScale = math.clamp((dockLeft - 12) / 328, 0.1, maxBannerScale)
+		local bannerCenter = math.min(size.X / 2, dockLeft - 164 * bannerScale)
+		objectiveScale.Scale = bannerScale
+		compassScale.Scale = bannerScale
+		compass.Position = pos(bannerCenter, 5)
+		objective.Position = pos(bannerCenter, 12 + 31 * bannerScale)
 		hudScale.Scale = factor
-		card.Position = if touch then pos(9, 60) else pos(14, 12)
-		restingScale = math.clamp(size.X / 335, 0.9, 1)
-		actionScale.Scale = restingScale
-		fitControls()
-		if touch then
-			local y = DispatchLayout.mobileHudBottom(factor) + 8
-			toast.AnchorPoint = Vector2.new(0, 0)
-			toast.Position = pos(9, y)
-			toastScale = math.min(factor, math.max(1, size.X - 18) / 304)
-			toastFits = y + 50 * toastScale <= size.Y * 0.62
-			if not toastFits then
-				toast.Visible = false
-			end
-			toastMotion.Scale = toastScale
+		local left = if touch then 9 else 14
+		local navigationWidth = if objective.Visible then 328 else 288
+		local stack = (objective.Visible or compass.Visible) and bannerCenter - navigationWidth / 2 * bannerScale < left + 316 * factor + 8
+		local cardTop = if not stack then 8 elseif objective.Visible then 20 + 93 * bannerScale else 13 + 31 * bannerScale
+		card.Position = pos(left, cardTop)
+		local jump = getJump and getJump(viewport.AbsolutePosition)
+		if stationVisible then
+			local x, bottom, width = StationCard.fit(size.X, size.Y, touch,
+				left + 316 * factor, cardTop + 175 * factor, dockLeft, jump)
+			stationView.position(x, bottom, width)
 		end
+		playerGui:SetAttribute("CompactStationCard", stationVisible and touch and size.X < 660)
+		local mobileScale = math.clamp(size.Y / 360, 0.86, 1)
+		sweepScale.Scale, autoScale.Scale = mobileScale, mobileScale
+		local right, bottom, autoRight = Layout.touchControls(size.X, size.Y, mobileScale,
+			jump)
+		local showControls = touch and mobileReady and not stationVisible
+		sweep.Visible = showControls and mobileEnabled
+		auto.Visible = showControls and mobileEquipped and (mobileEnabled or mobileAuto)
+		sweep.Position = pos(right, bottom)
+		local toggleRight = if sweep.Visible then autoRight else right
+		auto.Position = pos(toggleRight, bottom)
+		local cargoX, cargoBottom, cargoWidth = Layout.cargoPlacement(size.X, size.Y, clearance, false,
+			left + 316 * factor, cardTop + 175 * factor, if auto.Visible then toggleRight - 66 * mobileScale else nil)
+		if stationVisible then
+			cargoBottom -= StationCard.Height + Layout.Margin
+		end
+		fullPill.Visible = fullRequested and cargoWidth > 0
+			and (not stationVisible or cargoBottom - 27 >= 20 + 93 * bannerScale)
+		fullPill.Position, fullPill.Size = pos(cargoX, cargoBottom), pos(cargoWidth, 27)
+		fullCaption.Size = UDim2.new(1, -12, 1, 0)
+		toast.Position = pos(size.X / 2, if fullPill.Visible then cargoBottom - 35 else size.Y - clearance - 50)
+		toastScale = math.min(1, (size.X - 18) / 304)
+		toastMotion.Scale = math.max(0.3, toastScale)
+	end
+	if touch then
+		getJump = TouchJump.observe(playerGui, fit)
+		viewport:GetPropertyChangedSignal("AbsolutePosition"):Connect(fit)
 	end
 	viewport:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
-	gui:GetAttributeChangedSignal("OnboardingOwnsObjective"):Connect(function()
-		if touch and gui:GetAttribute("OnboardingOwnsObjective") then
-			toast.Visible = false
-		end
-	end)
 	fit()
 
 	return {
-		gui = gui,
-		action = action,
-		autoSweep = autoSweep,
+		viewport = viewport,
 		stationButton = stationView.button,
 		stationHold = stationView.hold,
+		skip = skip,
+		sweep = sweep,
+		auto = auto,
+		showMobile = function(visible, equipped, enabled, toggled)
+			if mobileReady ~= visible or mobileEquipped ~= equipped or mobileEnabled ~= enabled or mobileAuto ~= toggled then
+				mobileReady, mobileEquipped, mobileEnabled, mobileAuto = visible, equipped, enabled, toggled
+				fit()
+			end
+			sweep.Interactable, auto.Interactable = enabled, enabled or toggled
+			sweep.Text = if equipped then T("HOLD TO SWEEP") else T("EQUIP")
+			auto.Text = if toggled then T("AUTO ON") else T("AUTO OFF")
+			auto.BackgroundColor3 = if toggled then View.ice else View.lilac
+		end,
+		showCompass = function(captions, angle, target)
+			local visible = captions ~= nil
+			if compass.Visible ~= visible then
+				compass.Visible = visible
+				fit()
+			end
+			if visible then
+				for i, tick in ticks do
+					tick.Text = captions[i]
+				end
+				targetMark.Position = pos(144 + math.clamp(angle / 85, -1, 1) * 110, 16)
+				targetMark.Text = target
+			end
+		end,
+		showFull = function(caption)
+			local visible = caption ~= nil
+			if fullRequested ~= visible then
+				fullRequested = visible
+				fit()
+			end
+			if visible then
+				fullCaption.Text = caption
+			end
+		end,
+		showObjective = function(step, title, detail, cargo, distance)
+			local visible = step ~= nil
+			if objective.Visible ~= visible then
+				objective.Visible = visible
+				fit()
+			end
+			if visible then
+				stepLabel.Text = string.format("%d/5", step)
+				objectiveDetail.Text = detail
+				objectiveTitle.Text, objectiveCargo.Text, objectiveDistance.Text = title, cargo, distance
+			end
+		end,
 		showStation = function(content, hint)
-			stationContent = content
 			stationView.set(content, hint)
-			fitControls()
-		end,
-		cargoStatus = function(content)
-			statusText = content
-			cargoStatus.Text = content or ""
-			fitControls()
-		end,
-		showAutoSweep = function(visible, enabled)
-			autoRequested = visible
-			autoSweep.Text = if enabled then "AUTO SWEEP: ON" else "AUTO SWEEP: OFF"
-			autoSweep.BackgroundColor3 = if enabled then Color3.fromRGB(39, 77, 71) else navy
-			fitControls()
-		end,
-		showAction = function(title, subtitle, tint, isSweep)
-			action.Visible = title ~= nil
-			roundAction = isSweep == true
-			if title then
-				primary.Text, secondary.Text = title, subtitle or ""
-				secondary.Visible = subtitle ~= nil
-				action.BackgroundColor3 = tint
-			end
-			fitControls()
-		end,
-		hold = function(seconds)
-			if holdTween then
-				holdTween:Cancel()
-			end
-			holdBar.Size = pos(0, 3)
-			animate(actionScale, { Scale = if seconds then restingScale * 0.96 else restingScale }, 0.11)
-			if seconds and seconds > 0 then
-				holdTween = TweenService:Create(holdBar, TweenInfo.new(seconds, Enum.EasingStyle.Linear), {
-					Size = pos(holdWidth, 3),
-				})
-				holdTween:Play()
+			if stationVisible ~= (content ~= nil) then
+				stationVisible = content ~= nil
+				if stationVisible then
+					toast.Visible = false
+				end
+				fit()
 			end
 		end,
-		update = function(credits, dust, capacity, cleaned, total, name, instruction, zoneName)
+		update = function(credits, dust, capacity, cleaned, total, name, zoneName)
 			setCredits(credits)
 			setCargo(dust, capacity)
 			cargoHeading.Text = if dust >= capacity then T("CARGO FULL") else T("DUST CARGO")
 			cargoHeading.TextColor3 = if dust >= capacity then View.amber else muted
-			animate(cargoBar, { Size = UDim2.fromScale(math.clamp(dust / capacity, 0, 1), 1) })
+			local cargoRatio = math.clamp(dust / capacity, 0, 1)
+			animate(cargoBar, { Size = UDim2.fromScale(cargoRatio, 1) })
+			animate(tankFill, { Size = UDim2.new(1, -4, 0, math.round(cargoRatio * 33)) })
 			local ratio = math.clamp(cleaned / math.max(1, total), 0, 1)
 			zoneHeading.Text = zoneName
 			progress.Text = T("%d%%  ·  %d / %d", math.floor(ratio * 100), cleaned, total)
 			animate(sectorBar, { Size = UDim2.fromScale(ratio, 1.05) })
 			tool.Text = name
-			if objective ~= instruction then
-				objective = instruction
-				hint.Text = instruction
-				if hintFade then
-					hintFade:Cancel()
-				end
-				hint.TextTransparency = 0
-				if instruction ~= "" then
-					hintFade = TweenService:Create(hint, TweenInfo.new(0.35, Enum.EasingStyle.Quad,
-						Enum.EasingDirection.Out, 0, false, 7), { TextTransparency = 1 })
-					hintFade:Play()
-				end
-			end
 		end,
 		toast = function(title, detail, tint, glyph)
-			if not toastFits or (touch and (stationContent or gui:GetAttribute("OnboardingOwnsObjective"))) then
+			if stationVisible then
 				return
 			end
 			sequence += 1
 			local id = sequence
-			if toastFade then
-				toastFade:Cancel()
-			end
 			toastTitle.Text, toastDetail.Text = title, detail
 			toastLine.Color, toastGlyph.TextColor3, toastGlyph.Text = tint, tint, glyph
-			toast.GroupTransparency = 0
 			toast.Visible = true
 			toastMotion.Scale = toastScale * 0.91
 			animate(toastMotion, { Scale = toastScale }, 0.19)
-			toastFade = TweenService:Create(toast, TweenInfo.new(0.25, Enum.EasingStyle.Quad,
-				Enum.EasingDirection.Out, 0, false, 2.55), { GroupTransparency = 1 })
-			toastFade.Completed:Connect(function(state)
-				if id == sequence and state == Enum.PlaybackState.Completed then
+			task.delay(2.8, function()
+				if id == sequence then
 					toast.Visible = false
 				end
 			end)
-			toastFade:Play()
 		end,
 	}
 end

@@ -11,6 +11,7 @@ local FriendCache = require("../src/server/FriendCache")
 local RegolithTrail = require("../src/server/RegolithTrail")
 local Strings = require("../src/shared/Strings")
 local Onboarding = require("../src/shared/Onboarding")
+local MoonSlots = require("../src/shared/MoonSlots")
 
 do
 	local en, zh = Strings.forLocale("en-us"), Strings.forLocale("ZH-CN")
@@ -41,6 +42,26 @@ do
 	assert(Onboarding.step(1, 0, 44, 0, firstCost) == "Upgrade")
 	assert(Onboarding.step(2, 0, 4, 0, firstCost) == "Done")
 	assert(Onboarding.step(1, 1, 0, 0, firstCost) == "Done")
+	for _, case in {
+		{ "Sweep", false, false, 1, "Equip your sweeper" },
+		{ "Sweep", true, false, 1, "Hold to collect moon dust" },
+		{ "Sell", true, false, 2, "Fill your pack, then go to 01 Depot" },
+		{ "Sell", true, true, 2, "Walk to 01 Depot to sell" },
+		{ "Upgrade", true, false, 3, "Upgrade at 02 Tools" },
+	} do
+		local number, instruction = Onboarding.objective(case[1], case[2], case[3])
+		assert(number == case[4] and instruction == case[5] and zh(instruction) ~= instruction)
+	end
+	assert(Onboarding.objective("Done", true, false) == nil)
+	assert(Onboarding.objective(nil, false, false) == nil)
+	assert(zh("Cargo %d/%d", 11, 22) == "货舱 11/22")
+	assert(zh("%s · %d m", zh("Deposit"), 18) == "存入 · 18 米")
+	assert(en("%.1f / %.1f KG", 11 * Rules.DustKgPerUnit, 22 * Rules.DustKgPerUnit) == "1.1 / 2.2 KG")
+	assert(zh("Skip") == "跳过")
+	local profile = SaveData.encode(0, 1, 1, "skip", nil, nil, nil, true)
+	assert(SaveData.decode(profile, #Rules.Tools, #Rules.Packs, Rules.validSavedBuilds).onboardingSkipped)
+	profile.onboardingSkipped = nil
+	assert(not SaveData.decode(profile, #Rules.Tools, #Rules.Packs, Rules.validSavedBuilds).onboardingSkipped)
 	print("Moon Sweepers onboarding: all assertions passed")
 end
 
@@ -440,58 +461,27 @@ progress = OnboardingSteps.mark(progress, "first_robot")
 assert(OnboardingSteps.current(progress) == nil)
 print("Moon Sweepers onboarding milestone order: all assertions passed")
 
-local OnboardingLayout = require("../src/client/OnboardingLayout")
-local DispatchLayout = require("../src/client/DispatchLayout")
-for _, size in {{780, 320}, {850, 355}, {390, 740}, {570, 260}, {660, 260}} do
-	local top = DispatchLayout.buttonTop(true)
-	local scale = math.clamp(math.min(size[1] / 520, size[2] / 470), 0.71, 1)
-	local x, y, width, height, compact, bottom = OnboardingLayout.fit(size[1], size[2], true, DispatchLayout.mobileHudBottom(scale))
-	assert(compact and width >= 258 and x >= 8 and x + width <= size[1] - 8)
-	assert(bottom and y + height <= bottom and bottom < size[2] - 166)
-	assert(y + height <= top or y >= top + DispatchLayout.ButtonHeight or x >= DispatchLayout.Margin + DispatchLayout.ButtonWidth)
-	local cameraTop = DispatchLayout.cameraTop(size[1])
-	assert(y + height <= cameraTop or y >= cameraTop + 44 or x + width <= size[1] - 122)
-	if size[1] >= 780 then
-		assert(y == 8 and x > 9 + 316 * math.clamp(size[2] / 470, 0.71, 1))
-	end
-	local modalHeight, modalScale = DispatchLayout.panel(size[1], size[2], DispatchLayout.compact(true, size[1], size[2]))
-	assert(modalHeight == 260 and modalHeight * modalScale <= size[2] - 24 and 372 * modalScale <= size[1] - 28)
-end
-assert(DispatchLayout.ButtonHeight >= 44 and DispatchLayout.ButtonWidth >= 44)
-local desktopX, desktopY, desktopWidth, desktopHeight, desktopCompact = OnboardingLayout.fit(1280, 720, false, 207)
-assert(desktopX == 478 and desktopY == 12 and desktopWidth == 324 and desktopHeight == 76 and not desktopCompact)
-assert(desktopY + desktopHeight <= DispatchLayout.buttonTop(false))
-local compactDesktopX, compactDesktopY, _, compactDesktopHeight, _, compactDesktopBottom = OnboardingLayout.fit(570, 300, false, 207)
-assert(compactDesktopX >= DispatchLayout.Margin + DispatchLayout.ButtonWidth
-	or compactDesktopY + compactDesktopHeight <= DispatchLayout.buttonTop(false)
-	or compactDesktopY >= DispatchLayout.buttonTop(false) + DispatchLayout.ButtonHeight
-	or compactDesktopY + compactDesktopHeight > compactDesktopBottom)
-print("Moon Sweepers onboarding layout clears mobile controls: all assertions passed")
-
-local split, statusOffset, statusFits = DispatchLayout.mobileStatus(850, 370, 370 / 470, true, true)
-assert(split and statusFits and statusOffset >= 62 + 76 + 8)
-for _, width in {370, 570, 780, 850} do
-	local center = DispatchLayout.sweepCenter(width)
-	assert(center - 111 - 60 >= 0 and width - center - 38 >= 112)
-end
-local compactSplit, _, compactStatus = DispatchLayout.mobileStatus(570, 260, 0.71, true, true)
-assert(compactSplit and not compactStatus)
-for _, size in {{570, 260}, {677, 280}, {780, 320}} do
+local MissionLayout = require("../src/client/MissionLayout")
+assert(MissionLayout.dockTop(52, 52) == 8)
+assert(MissionLayout.dockTop(52, 36) + 36 == 60)
+assert(MissionLayout.dockTop(52, 60) == 8)
+for _, size in {{570, 260}, {677, 280}, {780, 320}, {850, 355}, {390, 740}} do
 	local width, height = size[1], size[2]
-	local scale = math.clamp(math.min(width / 520, height / 470), 0.71, 1)
-	local hudBottom = DispatchLayout.mobileHudBottom(scale)
-	local _, offset, fitsCenteredBelowHud = DispatchLayout.mobileStatus(width, height, scale, true, true)
-	assert(not fitsCenteredBelowHud)
-	local center = assert(DispatchLayout.compactCargoCenter(width, height, scale, offset))
-	local bottom = height - offset
-	local _, bannerY, _, bannerHeight = OnboardingLayout.fit(width, height, true, hudBottom)
-	assert(center - 83 >= 9 + 316 * scale + 8 and center + 83 <= width - 8)
-	assert(bottom - 28 >= bannerY + bannerHeight + 8)
-	assert(bottom + 8 <= height - 62 - 76 and bottom + 8 <= height - 78 - 44)
+	local scale = math.clamp(height / 360, 0.86, 1)
+	for _, jumpSize in {70, 120} do
+		local jump = {left = width - 190 - jumpSize / 2, right = width - 190 + jumpSize / 2,
+			top = height - jumpSize - 24, bottom = height - 24}
+		local right, bottom, autoRight, top = MissionLayout.touchControls(width, height, scale, jump)
+		assert(right <= width - MissionLayout.DockWidth - MissionLayout.DockRight - MissionLayout.Margin)
+		assert(autoRight - 66 * scale >= MissionLayout.Margin and right - 92 * scale - autoRight == 9)
+		assert(bottom <= height - 76)
+		assert(bottom <= jump.top - 8 or top >= jump.bottom + 8 or right <= jump.left - 8 or autoRight - 66 * scale >= jump.right + 8)
+	end
 end
-local narrowSplit, narrowOffset = DispatchLayout.mobileStatus(340, 720, 0.71, true, true)
-assert(not narrowSplit and narrowOffset >= 122 + 44 + 8)
-print("Moon Sweepers dispatch and mobile status layout: all assertions passed")
+local galaxyX, galaxyBottom, galaxyWidth = MissionLayout.cargoPlacement(677, 280, 75, false, 237, 239, 474)
+assert(galaxyWidth == 206 and galaxyX - galaxyWidth / 2 >= 245 and galaxyX + galaxyWidth / 2 <= 466)
+assert(galaxyBottom < 280 - 66 and galaxyBottom - 27 >= 105)
+print("Moon Sweepers safe dock, jump and cargo layout: all assertions passed")
 
 local StationCard = require("../src/client/StationCard")
 local toolPrompt = {KeyboardKeyCode = "F", GamepadKeyCode = "ButtonY"}
@@ -525,23 +515,22 @@ assert(station("drone", 0, 1, 1).detail == "Kestrel Mk I" and not station("drone
 for _, id in {"rebirth", "outfits", "dispatch"} do
 	assert(not StationCard.supports(id) and not station(id, 0, 1, 1))
 end
-for _, size in {{570, 260}, {780, 320}, {850, 355}, {390, 740}, {1280, 720}} do
+for _, size in {{570, 260}, {677, 280}, {780, 320}, {850, 355}, {390, 740}, {1280, 720}} do
 	local width, height = size[1], size[2]
-	local touch = width < 1000
-	local scale = math.clamp(math.min(width / 520, height / 470), 0.71, 1)
-	local hudRight = if touch then 9 + 316 * scale else 330
-	local hudBottom = if touch then DispatchLayout.mobileHudBottom(scale) else 207
-	local x, bottom, cardWidth, autoX, autoBottom, autoFits = StationCard.fit(width, height, touch, hudRight, hudBottom)
+	local touch = width ~= 1280
+	local scale = if touch then math.clamp(math.min(width / 480, height / 420), 0.72, 1) else 1
+	local clearance = StationCard.clearance(touch)
+	local dockLeft = width - MissionLayout.DockWidth - MissionLayout.DockRight - MissionLayout.Margin
+	local bannerBottom = 12 + 93 * StationCard.bannerScale(height, clearance)
+	local hudRight = (if touch then 9 else 14) + 316 * scale
+	local hudBottom = bannerBottom + 8 + 175 * scale
+	local jump = if touch then {left = width - 130, right = width - 60, top = height - 120, bottom = height - 50} else nil
+	local x, bottom, cardWidth = StationCard.fit(width, height, touch, hudRight, hudBottom, dockLeft, jump)
 	local top = bottom - StationCard.Height
-	local bannerX, bannerY, bannerWidth, bannerHeight = OnboardingLayout.fit(width, height, touch, hudBottom)
-	assert(cardWidth >= 190 and cardWidth <= 316 and x >= 12 and x + cardWidth <= width - 12)
-	assert(bottom <= height - 62 and (top >= hudBottom + 8 or x >= hudRight + 8))
-	assert(top >= bannerY + bannerHeight or x + cardWidth <= bannerX or x >= bannerX + bannerWidth)
-	assert(not touch or top >= DispatchLayout.buttonTop(true) + DispatchLayout.ButtonHeight)
-	if touch then
-		assert(autoFits)
-		assert(autoBottom <= top - 8 or autoX + 56 <= x - 8 or autoX - 56 >= x + cardWidth + 8)
-	end
+	assert(cardWidth >= 176 and cardWidth <= 316 and x >= 12 and x + cardWidth <= dockLeft)
+	assert(top >= bannerBottom + 8 - 0.001 and (top >= hudBottom + 8 or x >= hudRight + 8))
+	assert(not jump or x + cardWidth <= jump.left - 8 or top >= jump.bottom + 8 or bottom <= jump.top - 8)
+	assert(if touch then bottom <= height - 66 - 8 else bottom <= height - 100)
 end
 print("Moon Sweepers station card prices and safe layout: all assertions passed")
 
@@ -555,6 +544,8 @@ assert(width > tileSize and depth > tileSize, "Neighboring cleared cells can for
 local u, v = RegolithTrail.topOffset(8, -16, 6)
 assert(RegolithTrail.dustTransparency(4, 4) < RegolithTrail.dustTransparency(2, 4))
 assert(RegolithTrail.dustTransparency(2, 4) < RegolithTrail.dustTransparency(0, 4))
+assert(RegolithTrail.dustTransparency(4, 4) < 0.6 and RegolithTrail.dustTransparency(0, 4) == 1,
+	"Dust has strong coverage and an exhausted tile exposes the ground completely")
 assert(RegolithTrail.dustTransparency(0, 4) == 1)
 assert(Rules.zoneCompletionReward(Rules.Zones[1]) == 20)
 assert(Rules.zoneCompletionReward(Rules.Zones[2]) == 30)
@@ -562,3 +553,27 @@ assert(Rules.zoneCompletionReward(Rules.Zones[3]) == 50)
 print("Moon Sweepers dust reveal and zone rewards: all assertions passed")
 assert(u == 96 and v == 48, "A Roblox top face maps image axes to negative Z and positive X")
 print("Moon Sweepers regolith trail: all assertions passed")
+
+do
+	assert(MoonSlots.key(42, 1) == "player_42", "Slot one reads the existing profile without copying it")
+	assert(MoonSlots.key(42, 2) == "player_42_moon_2" and MoonSlots.key(42, 3) == "player_42_moon_3")
+	assert(not MoonSlots.valid(0) and not MoonSlots.valid(4) and not MoonSlots.valid(1.5))
+	assert(not MoonSlots.valid("2") and not MoonSlots.valid(0 / 0))
+	assert(MoonSlots.roomCode(" ab23cdef ") == "AB23CDEF" and MoonSlots.roomCode("BAD!") == nil)
+	local initial = { host = 42, serverId = "private-id", accessCode = "test-access-code", members = {} }
+	local room = assert(MoonSlots.admit(initial, 42, 2, "host-ticket", false))
+	assert(next(initial.members) == nil, "An admission does not mutate the prior record")
+	assert(not MoonSlots.admit(room, 47, 2, "ticket", false), "Non-friends cannot join")
+	for friend = 43, 45 do
+		room = assert(MoonSlots.admit(room, friend, 3, "friend-" .. friend, true))
+	end
+	assert(not MoonSlots.admit(room, 46, 1, "ticket", true), "A fifth account cannot join")
+	assert(MoonSlots.arrivalSlot(room, 42, "private-id", "host-ticket") == 2)
+	assert(MoonSlots.arrivalSlot(room, 43, "private-id", "friend-43") == 3)
+	assert(not MoonSlots.arrivalSlot(room, 44, "private-id", "friend-43"), "Tickets cannot be shared")
+	assert(not MoonSlots.arrivalSlot(room, 42, "other-server", "host-ticket"), "Tickets are bound to a server")
+	local rejoin = assert(MoonSlots.admit(room, 43, 1, "new-ticket", true))
+	assert(not MoonSlots.arrivalSlot(rejoin, 43, "private-id", "friend-43"))
+	assert(MoonSlots.arrivalSlot(rejoin, 43, "private-id", "new-ticket") == 1)
+	print("Moon Sweepers moon slots and private party admissions: all assertions passed")
+end

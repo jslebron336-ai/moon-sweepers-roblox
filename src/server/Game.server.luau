@@ -4,7 +4,6 @@ local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local Rules = require(shared.Rules)
 local CameraConfig = require(shared.CameraConfig)
 local SweepPattern = require(shared.SweepPattern)
-local Onboarding = require(shared.Onboarding)
 local playerLocale = require(shared.PlayerLocale)
 local World = require(script.Parent.World)
 local ProgressStore = require(script.Parent.ProgressStore)
@@ -14,6 +13,7 @@ local FunnelAnalytics = require(script.Parent.FunnelAnalytics)
 local MissionCalendar = require(script.Parent.MissionCalendar)
 local DepotSale = require(script.Parent.DepotSale)
 local BuildService = require(script.Parent.BuildService)
+local MoonParty = require(script.Parent.MoonParty)
 
 local AUTOSAVE_INTERVAL = 60
 
@@ -30,13 +30,14 @@ end
 local sweep = create("RemoteEvent", "Sweep", shared)
 local notify = create("RemoteEvent", "Notify", shared)
 local cameraPreference = create("RemoteEvent", "CameraPreference", shared)
+local skipOnboarding = create("RemoteEvent", "SkipOnboarding", shared)
 local missions = MissionCalendar.start(shared)
 local zones, depot, toolShop, packShop, rebirthStation, spawn, droneShop = World.build(Rules.TileSize, Rules.Zones, Rules.RebirthBonus)
-local firstZone = Rules.Zones[1]
-shared:SetAttribute("OnboardingDust", Vector3.new(firstZone.centerX, 1.2, firstZone.firstRowZ))
-shared:SetAttribute("OnboardingDepot", depot.Parent.Position)
-shared:SetAttribute("OnboardingTools", toolShop.Parent.Position)
-shared:SetAttribute("OnboardingDrones", droneShop.Parent.Position)
+shared:SetAttribute("GuideSweep", zones[1].tiles[math.ceil(Rules.Zones[1].columns / 2)].position + Vector3.new(0, 0.8, 0))
+shared:SetAttribute("GuideSell", depot.Parent.Position + Vector3.new(0, 0, 2.4))
+shared:SetAttribute("GuideUpgrade", toolShop.Parent.Position + Vector3.new(0, 0, 2.4))
+shared:SetAttribute("GuideBackpack", packShop.Parent.Position + Vector3.new(0, 0, 2.4))
+shared:SetAttribute("GuideDrone", droneShop.Parent.Position + Vector3.new(0, 0, 2.4))
 local cleanedTiles = create("IntValue", "CleanedTiles", shared, 0)
 local zoneProgress = create("Folder", "ZoneProgress", shared)
 local totalTiles = 0
@@ -234,7 +235,13 @@ local function addPlayer(player)
 	player.RespawnLocation = spawn
 	loading[player] = true
 	local startedAt = os.clock()
-	local session = ProgressStore.load(player.UserId)
+	local slot = MoonParty.arrive(player)
+	if not slot then
+		loading[player] = nil
+		player:Kick(playerLocale(player)("This party is unavailable. Rejoin from the game page."))
+		return
+	end
+	local session = ProgressStore.load(player.UserId, slot)
 	local stillJoining = loading[player]
 	loading[player] = nil
 	if not stillJoining or serverClosing or player.Parent ~= Players then
@@ -258,6 +265,7 @@ local function addPlayer(player)
 		cargoValue = 0,
 		builds = builds,
 		cameraMode = profile and profile.cameraMode,
+		onboardingSkipped = profile and profile.onboardingSkipped == true,
 		toolLevel = create("IntValue", "ToolLevel", inventory, profile and profile.toolLevel or 1),
 		packLevel = create("IntValue", "PackLevel", inventory, profile and profile.packLevel or 1),
 		lastSweep = -math.huge,
@@ -265,16 +273,10 @@ local function addPlayer(player)
 		markFunnel = FunnelAnalytics.start(player, startedAt, not profile or profile.revision == ""),
 	}
 	players[player] = state
+	player:SetAttribute("MoonSlot", slot)
 	player:SetAttribute("MoonCameraPreference", state.cameraMode or CameraConfig.DefaultMode)
 	buildService.attach(state)
-	local function updateOnboarding()
-		player:SetAttribute("MoonOnboarding", Onboarding.step(state.toolLevel.Value, state.rebirths.Value,
-			state.credits.Value, state.dust.Value, Rules.Tools[2].cost))
-	end
-	for _, value in { state.toolLevel, state.rebirths, state.credits, state.dust } do
-		value.Changed:Connect(updateOnboarding)
-	end
-	updateOnboarding()
+	player:SetAttribute("MoonOnboardingSkipped", state.onboardingSkipped)
 	local function onCharacter(character)
 		giveSweeper(player, state, character)
 		BuildService.giveHammer(state, character)
@@ -289,7 +291,7 @@ local function saveProgress(state)
 	state.saving = true
 	local function saveSnapshot()
 		return ProgressStore.save(state.session, state.credits.Value, state.toolLevel.Value, state.packLevel.Value,
-			state.rebirths.Value, state.builds, state.cameraMode)
+			state.rebirths.Value, state.builds, state.cameraMode, state.onboardingSkipped == true)
 	end
 	local result = saveSnapshot()
 	if result == "behind" then
@@ -299,7 +301,34 @@ local function saveProgress(state)
 		state.session = nil
 	end
 	state.saving = false
+	return result
 end
+
+MoonParty.start(function(player)
+	local state = players[player]
+	if not state or state.closing or not state.session then
+		return nil
+	end
+	if state.dust.Value > 0 then
+		return nil, "Sell your cargo at the depot before traveling."
+	end
+	state.traveling = true
+	while state.saving and not state.closing do
+		task.wait()
+	end
+	local function resume()
+		state.traveling = nil
+	end
+	if not state.closing and state.session then
+		local ok, result = pcall(saveProgress, state)
+		if ok and result == "saved" and not state.closing then
+			return resume
+		end
+		state.saving = false
+	end
+	resume()
+	return nil
+end)
 
 local function closePlayer(player)
 	loading[player] = nil
@@ -335,7 +364,7 @@ task.spawn(function()
 			break
 		end
 		for _, state in players do
-			if state.session and not state.closing and not state.saving then
+			if state.session and not state.closing and not state.traveling and not state.saving then
 				task.spawn(saveProgress, state)
 			end
 		end
@@ -395,7 +424,7 @@ local function updateFieldProgress(zone, cleaned)
 			broadcast("%s CLEAN  /  NEW DUST IN 12 SECONDS", zone)
 			local reward = Rules.zoneCompletionReward(zone.definition)
 			for player, state in players do
-				if not state.closing and zone.contributors[player.UserId] then
+				if not state.closing and not state.traveling and zone.contributors[player.UserId] then
 					state.credits.Value += reward
 					local T = playerLocale(player)
 					notify:FireClient(player, T("%s cleaned  /  +%d CR", T(zone.definition.name:upper()), reward), "zone")
@@ -460,7 +489,7 @@ end
 
 local function getPilot(player)
 	local state = players[player]
-	if not serverClosing and state and not state.closing then
+	if not serverClosing and state and not state.closing and not state.traveling then
 		return livingRoot(player), state
 	end
 	return nil, nil
@@ -504,9 +533,17 @@ end)
 
 cameraPreference.OnServerEvent:Connect(function(player, mode)
 	local state = players[player]
-	if state and not state.closing and CameraConfig.validMode(mode) and state.cameraMode ~= mode then
+	if state and not state.closing and not state.traveling and CameraConfig.validMode(mode) and state.cameraMode ~= mode then
 		state.cameraMode = mode
 		player:SetAttribute("MoonCameraPreference", mode)
+	end
+end)
+
+skipOnboarding.OnServerEvent:Connect(function(player)
+	local state = players[player]
+	if state and not state.closing and not state.traveling and not state.onboardingSkipped then
+		state.onboardingSkipped = true
+		player:SetAttribute("MoonOnboardingSkipped", true)
 	end
 end)
 
@@ -585,7 +622,7 @@ local function onStation(prompt, action)
 	prompt.Triggered:Connect(function(player)
 		local state = players[player]
 		local root = livingRoot(player)
-		if not serverClosing and state and not state.closing and root and nearPrompt(root, prompt) then
+		if not serverClosing and state and not state.closing and not state.traveling and root and nearPrompt(root, prompt) then
 			action(player, state, root)
 		end
 	end)
