@@ -1,8 +1,11 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local Navigation = require(script.Parent.Navigation)
 
 local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
+local T = require(shared:WaitForChild("PlayerLocale"))(player)
 local marker = Instance.new("Part")
 marker.Name = "Onboarding waypoint"
 marker.Size = Vector3.new(0.6, 0.6, 0.6)
@@ -17,12 +20,23 @@ marker.CastShadow = false
 local destination = Instance.new("Attachment")
 destination.Parent = marker
 local waypoint = Instance.new("BillboardGui")
-waypoint.Size = UDim2.fromOffset(34, 34)
-waypoint.StudsOffsetWorldSpace = Vector3.new(0, 2.8, 0)
+waypoint.Size = UDim2.fromOffset(124, 65)
+waypoint.StudsOffsetWorldSpace = Vector3.new(0, 3.2, 0)
 waypoint.AlwaysOnTop = true
 waypoint.Parent = marker
+local caption = Instance.new("TextLabel")
+caption.Size = UDim2.fromOffset(124, 27)
+caption.BackgroundColor3 = Color3.fromRGB(19, 34, 53)
+caption.TextColor3 = Color3.fromRGB(233, 251, 255)
+caption.Font = Enum.Font.SourceSansBold
+caption.TextSize = 15
+caption.Parent = waypoint
+local round = Instance.new("UICorner")
+round.CornerRadius = UDim.new(0, 7)
+round.Parent = caption
 local arrow = Instance.new("TextLabel")
-arrow.Size = UDim2.fromScale(1, 1)
+arrow.Size = UDim2.new(1, 0, 0, 25)
+arrow.Position = UDim2.fromOffset(0, 28)
 arrow.BackgroundTransparency = 1
 arrow.Text = "▼"
 arrow.Font = Enum.Font.GothamBold
@@ -30,13 +44,22 @@ arrow.TextColor3 = marker.Color
 arrow.TextStrokeTransparency = 0.35
 arrow.TextScaled = true
 arrow.Parent = waypoint
+TweenService:Create(arrow, TweenInfo.new(0.55, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
+	Position = UDim2.fromOffset(0, 37),
+}):Play()
 
-local origin
+local origin, attachedRoot, attachedTarget
 local function update()
-	local step = player:GetAttribute("MoonOnboarding")
-	local target = step and shared:GetAttribute("Guide" .. step)
+	local step, target = Navigation.target(player)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if target and root then
+		caption.Text = T("%s · %d m", T(Navigation.labels[step]), Navigation.distance(root.Position, target))
+	end
+	if root == attachedRoot and target == attachedTarget then
+		return
+	end
+	attachedRoot, attachedTarget = root, target
 	if origin then
 		origin:Destroy()
 		origin = nil
@@ -62,21 +85,7 @@ local function update()
 	beam.Parent = origin
 end
 
-local function onCharacter(character)
-	character:WaitForChild("HumanoidRootPart", 10)
-	if player.Character == character then
-		update()
-	end
-end
-
-player:GetAttributeChangedSignal("MoonOnboarding"):Connect(update)
-for _, step in { "Sweep", "Sell", "Upgrade" } do
-	shared:GetAttributeChangedSignal("Guide" .. step):Connect(update)
-end
-player.CharacterAdded:Connect(onCharacter)
-player.CharacterRemoving:Connect(function()
-	marker.Parent = nil
-end)
-if player.Character then
-	task.spawn(onCharacter, player.Character)
+update()
+while task.wait(0.2) do
+	update()
 end

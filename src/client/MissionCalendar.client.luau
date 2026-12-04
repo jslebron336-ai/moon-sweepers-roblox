@@ -2,6 +2,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
+local ActionDock = require(script.Parent.ActionDock)
 
 local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
@@ -42,20 +43,22 @@ local function button(parent, x, y, w, h, text)
 	return object
 end
 
-local screen = make("ScreenGui", player:WaitForChild("PlayerGui"), {
-	Name = "Lunar Dispatch", ResetOnSpawn = false, DisplayOrder = 8, ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
+local playerGui = player:WaitForChild("PlayerGui")
+local launcher, _, badge = ActionDock.add(playerGui, 1, "≡", T("DISPATCH"), cyan)
+local backdrop = make("ScreenGui", playerGui, {
+	Name = "Dispatch Backdrop", ResetOnSpawn = false, DisplayOrder = 10,
+	IgnoreGuiInset = true, ScreenInsets = Enum.ScreenInsets.None, ClipToDeviceSafeArea = false, Enabled = false,
+})
+make("Frame", backdrop, {
+	Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(4, 8, 19), BackgroundTransparency = 0.24,
+	BorderSizePixel = 0, Active = true,
+})
+local screen = make("ScreenGui", playerGui, {
+	Name = "Lunar Dispatch", ResetOnSpawn = false, DisplayOrder = 11,
+	ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets, Enabled = false,
 })
 local layout = make("Frame", screen, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
-local badge = button(layout, 0, 0, 110, 48, T("DISPATCH"))
-badge.AnchorPoint = Vector2.new(0.5, 0)
-badge.Position = UDim2.new(0.5, 0, 0, 8)
-make("UIStroke", badge, { Color = cyan, Transparency = 0.5 })
-
-local overlay = make("Frame", layout, {
-	Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(4, 8, 19), BackgroundTransparency = 0.24,
-	BorderSizePixel = 0, Active = true, Visible = false,
-})
-local card = make("Frame", overlay, {
+local card = make("Frame", layout, {
 	Size = UDim2.fromOffset(372, 302), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5),
 	BackgroundColor3 = navy, BorderSizePixel = 0,
 })
@@ -65,7 +68,7 @@ make("UIGradient", card, { Color = ColorSequence.new(pale, rgb(164, 195, 228)), 
 local scale = make("UIScale", card, { Scale = 1 })
 local function fit()
 	local view = layout.AbsoluteSize
-	scale.Scale = math.clamp(math.min((view.X - 20) / 372, (view.Y - 12) / 302), 0.5, 1)
+	scale.Scale = math.clamp(math.min((view.X - 20) / 372, (view.Y - 20) / 302), 0.25, 1)
 end
 layout:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 fit()
@@ -110,7 +113,7 @@ end
 
 local function render()
 	local available = reward and not reward.claimed
-	badge.TextColor3 = if available then cyan else pale
+	badge.Visible = available == true
 	claim.Active = available == true and not waiting
 	claim.Interactable = claim.Active
 	claim.BackgroundColor3 = if claim.Active then cyan else blue
@@ -163,13 +166,13 @@ remote.OnClientEvent:Connect(function(nextReward, ranks, dust, isPreview)
 	render()
 end)
 
-badge.Activated:Connect(function()
-	if overlay.Visible then
+launcher.Activated:Connect(function()
+	if screen.Enabled then
 		return
 	end
 	backpackWasEnabled = StarterGui:GetCoreGuiEnabled(Enum.CoreGuiType.Backpack)
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
-	overlay.Visible = true
+	backdrop.Enabled, screen.Enabled = true, true
 	card.Position = UDim2.new(0.5, 0, 0.5, 7)
 	TweenService:Create(card, TweenInfo.new(0.17, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 		Position = UDim2.fromScale(0.5, 0.5),
@@ -177,7 +180,7 @@ badge.Activated:Connect(function()
 	send("open")
 end)
 close.Activated:Connect(function()
-	overlay.Visible = false
+	backdrop.Enabled, screen.Enabled = false, false
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, backpackWasEnabled)
 end)
 dailyTab.Activated:Connect(function()

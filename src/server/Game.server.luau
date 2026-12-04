@@ -29,11 +29,13 @@ end
 local sweep = create("RemoteEvent", "Sweep", shared)
 local notify = create("RemoteEvent", "Notify", shared)
 local cameraPreference = create("RemoteEvent", "CameraPreference", shared)
+local skipOnboarding = create("RemoteEvent", "SkipOnboarding", shared)
 local missions = MissionCalendar.start(shared)
 local zones, depot, toolShop, packShop, rebirthStation, spawn, droneShop = World.build(Rules.TileSize, Rules.Zones, Rules.RebirthBonus)
 shared:SetAttribute("GuideSweep", zones[1].tiles[math.ceil(Rules.Zones[1].columns / 2)].position + Vector3.new(0, 0.8, 0))
 shared:SetAttribute("GuideSell", depot.Parent.Position + Vector3.new(0, 0, 2.4))
 shared:SetAttribute("GuideUpgrade", toolShop.Parent.Position + Vector3.new(0, 0, 2.4))
+shared:SetAttribute("GuideBackpack", packShop.Parent.Position + Vector3.new(0, 0, 2.4))
 local cleanedTiles = create("IntValue", "CleanedTiles", shared, 0)
 local zoneProgress = create("Folder", "ZoneProgress", shared)
 local totalTiles = 0
@@ -251,6 +253,7 @@ local function addPlayer(player)
 		cargoValue = 0,
 		builds = builds,
 		cameraMode = profile and profile.cameraMode,
+		onboardingSkipped = profile and profile.onboardingSkipped == true,
 		toolLevel = create("IntValue", "ToolLevel", inventory, profile and profile.toolLevel or 1),
 		packLevel = create("IntValue", "PackLevel", inventory, profile and profile.packLevel or 1),
 		lastSweep = -math.huge,
@@ -260,9 +263,10 @@ local function addPlayer(player)
 	player:SetAttribute("MoonCameraPreference", state.cameraMode or CameraConfig.DefaultMode)
 	buildService.attach(state)
 	local function updateOnboarding()
-		player:SetAttribute("MoonOnboarding", Onboarding.step(state.toolLevel.Value, state.rebirths.Value,
-			state.credits.Value, state.dust.Value, Rules.Tools[2].cost))
+		player:SetAttribute("MoonOnboarding", if state.onboardingSkipped then "Done" else
+			Onboarding.step(state.toolLevel.Value, state.rebirths.Value, state.credits.Value, state.dust.Value, Rules.Tools[2].cost))
 	end
+	state.updateOnboarding = updateOnboarding
 	for _, value in { state.toolLevel, state.rebirths, state.credits, state.dust } do
 		value.Changed:Connect(updateOnboarding)
 	end
@@ -281,7 +285,7 @@ local function saveProgress(state)
 	state.saving = true
 	local function saveSnapshot()
 		return ProgressStore.save(state.session, state.credits.Value, state.toolLevel.Value, state.packLevel.Value,
-			state.rebirths.Value, state.builds, state.cameraMode)
+			state.rebirths.Value, state.builds, state.cameraMode, state.onboardingSkipped == true)
 	end
 	local result = saveSnapshot()
 	if result == "behind" then
@@ -499,6 +503,14 @@ cameraPreference.OnServerEvent:Connect(function(player, mode)
 	if state and not state.closing and CameraConfig.validMode(mode) and state.cameraMode ~= mode then
 		state.cameraMode = mode
 		player:SetAttribute("MoonCameraPreference", mode)
+	end
+end)
+
+skipOnboarding.OnServerEvent:Connect(function(player)
+	local state = players[player]
+	if state and not state.closing and not state.onboardingSkipped then
+		state.onboardingSkipped = true
+		state.updateOnboarding()
 	end
 end)
 
