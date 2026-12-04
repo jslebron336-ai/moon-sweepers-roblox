@@ -3,9 +3,20 @@ local Layout = require(script.Parent.MissionLayout)
 local TouchJump = require(script.Parent.TouchJump)
 local Dock = {}
 local column
+local boundsChanged = Instance.new("BindableEvent")
 local fitDock
 local items = {}
 local width, height = if touch then 128 else 118, if touch then 56 else 44
+
+function Dock.observeBounds(callback)
+	local function notify()
+		if column then
+			callback(column.AbsolutePosition, column.AbsoluteSize)
+		end
+	end
+	boundsChanged.Event:Connect(notify)
+	notify()
+end
 
 local function make(class, parent, properties)
 	local item = Instance.new(class)
@@ -27,6 +38,11 @@ function Dock.add(playerGui, order, glyph, title, tint)
 			Size = UDim2.fromOffset(width, 0), CanvasSize = UDim2.fromOffset(0, 0),
 			BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0, ScrollingDirection = Enum.ScrollingDirection.Y,
 		})
+		for _, property in {"AbsolutePosition", "AbsoluteSize"} do
+			column:GetPropertyChangedSignal(property):Connect(function()
+				boundsChanged:Fire()
+			end)
+		end
 		local getJump
 		local grid = make("UIGridLayout", column, { CellPadding = UDim2.fromOffset(4, 4), SortOrder = Enum.SortOrder.LayoutOrder })
 		make("UIPadding", column, { PaddingTop = UDim.new(0, 7), PaddingBottom = UDim.new(0, 3) })

@@ -3,6 +3,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local ActionDock = require(script.Parent.ActionDock)
+local MissionLayout = require(script.Parent.MissionLayout)
 
 local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
@@ -192,10 +195,22 @@ local function setOpen(open)
 	end
 end
 
+local dockPosition, dockSize
+local function updateStatusVisibility()
+	local overlapsDock = false
+	if dockPosition and dockSize then
+		local position, size = status.AbsolutePosition, status.AbsoluteSize
+		overlapsDock = MissionLayout.overlaps(position.X, position.Y, size.X, size.Y,
+			dockPosition.X, dockPosition.Y, dockSize.X, dockSize.Y)
+	end
+	status.Visible = player:GetAttribute("DroneDeployed") == true and not overlapsDock
+		and not playerGui:GetAttribute("CompactStationCard")
+end
+
 local function update()
 	local owned = player:GetAttribute("DroneDeployed") == true
 	local hasFunds = credits.Value >= DroneConfig.Price
-	status.Visible = owned and not playerGui:GetAttribute("CompactStationCard")
+	updateStatusVisibility()
 	local full = dust.Value >= Rules.Packs[pack.Value].capacity
 	state.Text = if full then T("CARGO FULL • SELL AT DEPOT") else T("AUTO SWEEP ONLINE")
 	state.TextColor3 = if full then amber else ice
@@ -218,11 +233,19 @@ local function fit()
 end
 
 layout:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+if UserInputService.TouchEnabled then
+	ActionDock.observeBounds(function(position, size)
+		dockPosition, dockSize = position, size
+		updateStatusVisibility()
+	end)
+	status:GetPropertyChangedSignal("AbsolutePosition"):Connect(updateStatusVisibility)
+	status:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateStatusVisibility)
+end
 for _, value in {credits, dust, pack} do
 	value.Changed:Connect(update)
 end
 player:GetAttributeChangedSignal("DroneDeployed"):Connect(update)
-playerGui:GetAttributeChangedSignal("CompactStationCard"):Connect(update)
+playerGui:GetAttributeChangedSignal("CompactStationCard"):Connect(updateStatusVisibility)
 player.CharacterAdded:Connect(function()
 	setOpen(false)
 end)
