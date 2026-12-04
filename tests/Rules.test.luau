@@ -1,4 +1,5 @@
 local Rules = require("../src/shared/Rules")
+local SaveData = require("../src/server/SaveData")
 
 local dust = 0
 local credits = 0
@@ -38,3 +39,32 @@ assert(Rules.Packs[pack].capacity == 40)
 level, balance, reason = Rules.purchase(#Rules.Tools, 1_000, Rules.Tools)
 assert(level == #Rules.Tools and balance == 1_000 and reason == "MAX LEVEL")
 print("Moon Sweepers economy: all assertions passed")
+
+local function decode(raw)
+	return SaveData.decode(raw, #Rules.Tools, #Rules.Packs)
+end
+
+local defaults = assert(decode(nil), "A missing save should start a new profile")
+assert(defaults.version == 1 and defaults.credits == 0 and defaults.toolLevel == 1 and defaults.packLevel == 1)
+
+local snapshot = SaveData.encode(credits, tool, pack, "first-write")
+local loaded = assert(decode(snapshot), "A valid progress record should load")
+assert(loaded.credits == 8 and loaded.toolLevel == 2 and loaded.packLevel == 2)
+assert(loaded.revision == snapshot.revision)
+
+assert(decode(SaveData.encode(-1, 1, 1, "negative")) == nil)
+assert(decode(SaveData.encode(0 / 0, 1, 1, "nan")) == nil)
+assert(decode(SaveData.encode(10, 1.5, 1, "fractional")) == nil)
+assert(decode(SaveData.encode(10, 1, #Rules.Packs + 1, "invalid-pack")) == nil)
+assert(decode(SaveData.encode(10, 1, 1, "")) == nil)
+assert(decode({ version = 1 }) == nil)
+local future = table.clone(snapshot)
+future.version = 2
+assert(decode(future) == nil, "A newer version must not load or overwrite")
+
+assert(SaveData.acceptsWrite(defaults, defaults, snapshot))
+assert(SaveData.acceptsWrite(loaded, defaults, snapshot), "Retry after a prior commit is idempotent")
+local newer = assert(decode(SaveData.encode(50, 2, 3, "other-write")))
+assert(not SaveData.acceptsWrite(newer, defaults, snapshot), "A stale session must not overwrite progress")
+assert(not SaveData.acceptsWrite(decode(future), loaded, snapshot), "An unreadable profile must not be overwritten")
+print("Moon Sweepers save data: all assertions passed")
