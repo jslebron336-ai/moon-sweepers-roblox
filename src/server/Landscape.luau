@@ -15,28 +15,11 @@ function Landscape.light()
 	Lighting.Brightness = 2.6
 	Lighting.GlobalShadows = true
 	Lighting.ShadowSoftness = 0.24
-	Lighting.Ambient = rgb(83, 81, 86)
-	Lighting.OutdoorAmbient = rgb(101, 103, 115)
-	Lighting.EnvironmentDiffuseScale = 0.35
-	Lighting.EnvironmentSpecularScale = 0.55
-
-	local sky = Instance.new("Sky")
-	for _, face in { "Bk", "Dn", "Ft", "Lf", "Rt", "Up" } do
-		sky["Skybox" .. face] = ""
-	end
-	sky.StarCount = 3000
-	sky.SunAngularSize = 2
-	sky.MoonAngularSize = 0
-	sky.Parent = Lighting
-
-	local atmosphere = Instance.new("Atmosphere")
-	atmosphere.Density = 0.11
-	atmosphere.Offset = 0.15
-	atmosphere.Color = rgb(111, 116, 132)
-	atmosphere.Decay = rgb(60, 64, 79)
-	atmosphere.Glare = 0.06
-	atmosphere.Haze = 0.08
-	atmosphere.Parent = Lighting
+	Lighting.Ambient = rgb(100, 98, 97)
+	Lighting.OutdoorAmbient = rgb(128, 125, 122)
+	Lighting.EnvironmentDiffuseScale = 0.22
+	Lighting.EnvironmentSpecularScale = 0.30
+	Lighting.FogEnd = 100000
 
 	local bloom = Instance.new("BloomEffect")
 	bloom.Intensity = 0.13
@@ -45,15 +28,10 @@ function Landscape.light()
 	bloom.Parent = Lighting
 
 	local grade = Instance.new("ColorCorrectionEffect")
-	grade.Contrast = 0.08
+	grade.Contrast = 0.03
 	grade.Saturation = -0.13
 	grade.TintColor = rgb(247, 248, 255)
 	grade.Parent = Lighting
-
-	local rays = Instance.new("SunRaysEffect")
-	rays.Intensity = 0.035
-	rays.Spread = 0.65
-	rays.Parent = Lighting
 end
 
 local function scenicBall(parent, name, size, frame, color, material)
@@ -72,43 +50,10 @@ local function scenicBall(parent, name, size, frame, color, material)
 	return p
 end
 
-function Landscape.earth(parent)
-	local center, radius = vec(26, 145, 665), 61
-	local model = Instance.new("Model")
-	model.Name = "Earth"
-	model.Parent = parent
-	scenicBall(model, "Ocean", vec(1, 1, 1) * (2 * radius), CFrame.new(center),
-		rgb(59, 112, 171), Enum.Material.SmoothPlastic)
-
-	local rng = Random.new(792)
-	local function patch(name, longitude, latitude, width, height, color)
-		local lon, lat = math.rad(longitude), math.rad(latitude)
-		local outward = vec(math.sin(lon) * math.cos(lat), math.sin(lat), -math.cos(lon) * math.cos(lat))
-		local position = center + outward * (radius - 1.8)
-		local frame = CFrame.lookAt(position, position - outward) * CFrame.Angles(0, 0, rng:NextNumber(-0.45, 0.45))
-		scenicBall(model, name, vec(width, height, 4.5), frame, color, Enum.Material.SmoothPlastic)
-	end
-
-	for _, land in {
-		{ -45, 36, 48, 36 }, { -55, 22, 33, 22 }, { -30, 10, 17, 12 },
-		{ -18, -12, 27, 36 }, { -10, -28, 15, 28 }, { -12, 64, 19, 21 },
-		{ 36, 38, 34, 21 }, { 50, 1, 33, 38 }, { 63, -15, 19, 29 },
-		{ 70, 37, 52, 31 }, { 103, 23, 28, 22 }, { 118, -26, 27, 18 },
-	} do
-		patch("Land", land[1], land[2], land[3], land[4], rgb(99, 124, 87):Lerp(rgb(163, 146, 107), rng:NextNumber()))
-	end
-	for _, band in { { -62, -31 }, { 5, 18 }, { 65, -43 }, { 40, 51 }, { -32, 64 } } do
-		for i = 0, 4 do
-			patch("Cloud", band[1] + i * 6, band[2] + math.sin(i) * 4,
-				rng:NextNumber(13, 24), rng:NextNumber(4, 9), rgb(206, 218, 228))
-		end
-	end
-end
-
 function Landscape.ground(parent, zone, tileSize)
-	terrain:SetMaterialColor(rockMaterial, rgb(79, 77, 78))
-	terrain:SetMaterialColor(slateMaterial, rgb(106, 104, 104))
-	terrain:SetMaterialColor(soilMaterial, rgb(134, 129, 124))
+	terrain:SetMaterialColor(rockMaterial, rgb(113, 110, 106))
+	terrain:SetMaterialColor(slateMaterial, rgb(143, 139, 134))
+	terrain:SetMaterialColor(soilMaterial, rgb(163, 158, 152))
 
 	local definition = zone.definition
 	local centerX = definition.centerX
@@ -158,7 +103,9 @@ function Landscape.ground(parent, zone, tileSize)
 			local x, z = origin.X + (i - 0.5) * resolution, origin.Z + (k - 0.5) * resolution
 			local height = surface(x, z)
 			local shade = math.noise(x / 19, z / 19, 2.21)
-			local material = shade < -0.26 and rockMaterial or (shade > 0.21 and slateMaterial or soilMaterial)
+			local playableFloor = math.abs(x - centerX) <= flatX and z >= flatMinZ and z <= flatMaxZ
+			local material = playableFloor and soilMaterial
+				or (shade < -0.26 and rockMaterial or (shade > 0.21 and slateMaterial or soilMaterial))
 			for j = 1, count.Y do
 				local fill = math.clamp((height - origin.Y) / resolution - (j - 1), 0, 1)
 				materials[i][j][k] = fill > 0 and material or Enum.Material.Air

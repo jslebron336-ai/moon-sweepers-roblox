@@ -410,7 +410,10 @@ sweep.OnServerEvent:Connect(function(player)
 	local flat = Vector3.new(position.X, 0, position.Z)
 	local facing = root.CFrame.LookVector
 	local target = flat + Vector3.new(facing.X, 0, facing.Z) * 4
-	collectNearby(state, zone, flat, target, Rules.Tools[level])
+	local hit = collectNearby(state, zone, flat, target, Rules.Tools[level])
+	if hit then
+		sweep:FireClient(player, hit)
+	end
 end)
 
 local recallDrone = DroneService.start(shared, droneShop, getPilot, function(state, flat, target, sweeper, root)
@@ -478,7 +481,7 @@ onStation(depot, function(player, state)
 	if dailyBonus > 0 then
 		message ..= string.format("  /  DAILY BONUS +%d%%", dailyBonus)
 	end
-	notify:FireClient(player, message)
+	notify:FireClient(player, message, "sale", income, depot.Parent.Position, friendBonus, dailyBonus)
 end)
 
 local function upgrade(player, state, level, upgrades, label)
@@ -489,7 +492,7 @@ local function upgrade(player, state, level, upgrades, label)
 	end
 	level.Value = newLevel
 	state.credits.Value = credits
-	notify:FireClient(player, string.format("%s  /  LEVEL %d INSTALLED", label, newLevel))
+	notify:FireClient(player, string.format("%s  /  LEVEL %d INSTALLED", label, newLevel), "upgrade")
 	return true
 end
 

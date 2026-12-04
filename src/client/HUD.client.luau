@@ -1,7 +1,10 @@
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+local View = require(script.Parent.MissionView)
+local Feedback = require(script.Parent.MissionFeedback)
 local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local Rules = require(shared:WaitForChild("Rules"))
@@ -9,168 +12,45 @@ local sweep = shared:WaitForChild("Sweep")
 local notify = shared:WaitForChild("Notify")
 local totalTiles = shared:WaitForChild("TotalTiles")
 local cleanedTiles = shared:WaitForChild("CleanedTiles")
-local stats = player:WaitForChild("leaderstats")
+local stats = player:WaitForChild("leaderstats", 30)
+if not stats then
+	warn("Moon Sweepers: HUD could not find leaderstats.")
+	return
+end
 local inventory = player:WaitForChild("MoonInventory")
-local dust = stats:WaitForChild("Dust")
-local credits = stats:WaitForChild("Credits")
+local dust = stats:WaitForChild("Dust", 30)
+local credits = stats:WaitForChild("Credits", 30)
+if not dust or not credits then
+	warn("Moon Sweepers: HUD could not find Dust or Credits.")
+	return
+end
 local toolLevel = inventory:WaitForChild("ToolLevel")
 local packLevel = inventory:WaitForChild("PackLevel")
 
-local ice = Color3.fromRGB(110, 243, 222)
-local white = Color3.fromRGB(232, 242, 249)
-local muted = Color3.fromRGB(171, 191, 214)
-local amber = Color3.fromRGB(255, 200, 102)
-local panel = Color3.fromRGB(18, 26, 43)
-local well = Color3.fromRGB(43, 59, 80)
 local touch = UserInputService.TouchEnabled
-
-local function create(className, parent, properties)
-	local instance = Instance.new(className)
-	for key, value in properties do
-		instance[key] = value
-	end
-	instance.Parent = parent
-	return instance
-end
-
-local function rounded(frame, radius)
-	create("UICorner", frame, { CornerRadius = UDim.new(0, radius) })
-end
-
-local function textLabel(parent, x, y, height, text, size, color, font)
-	return create("TextLabel", parent, {
-		Position = UDim2.fromOffset(x, y),
-		Size = UDim2.new(1, -2 * x, 0, height),
-		BackgroundTransparency = 1,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		Font = font or Enum.Font.GothamMedium,
-		TextSize = size,
-		Text = text,
-		TextColor3 = color,
-	})
-end
-
-local function meter(parent, y, color)
-	local track = create("Frame", parent, {
-		Position = UDim2.fromOffset(14, y),
-		Size = UDim2.new(1, -28, 0, 5),
-		BackgroundColor3 = well,
-		BorderSizePixel = 0,
-	})
-	rounded(track, 4)
-	local fill = create("Frame", track, {
-		Size = UDim2.fromScale(0, 1),
-		BackgroundColor3 = color,
-		BorderSizePixel = 0,
-	})
-	rounded(fill, 4)
-	return fill
-end
-
-local gui = create("ScreenGui", player:WaitForChild("PlayerGui"), {
-	Name = "Lunar Mission HUD",
-	ResetOnSpawn = false,
-})
-local mission = create("Frame", gui, {
-	Position = UDim2.fromOffset(16, 14),
-	Size = UDim2.new(1, -32, 0, 176),
-	BackgroundColor3 = panel,
-	BackgroundTransparency = 0.08,
-})
-rounded(mission, 10)
-create("UISizeConstraint", mission, { MaxSize = Vector2.new(290, 176) })
-create("UIStroke", mission, { Color = well, Thickness = 1 })
-
-textLabel(mission, 14, 8, 18, "LUNAR SURFACE DEPARTMENT  /  07", 11, ice)
-textLabel(mission, 14, 25, 29, "MOON SWEEPERS", 21, white, Enum.Font.GothamBold)
-local balance = textLabel(mission, 14, 55, 20, "", 13, white)
-local bag = textLabel(mission, 14, 79, 16, "", 12, muted)
-local bagFill = meter(mission, 100, amber)
-local progress = textLabel(mission, 14, 111, 18, "", 12, muted)
-local progressFill = meter(mission, 133, ice)
-local shop = textLabel(mission, 14, 147, 19, "", 11, muted)
-
-local instructions = create("TextLabel", gui, {
-	AnchorPoint = Vector2.new(0.5, 0),
-	Position = touch and UDim2.new(0.5, 0, 0, 199) or UDim2.new(0.5, 0, 1, -105),
-	Size = UDim2.new(1, -32, 0, 40),
-	BackgroundColor3 = panel,
-	BackgroundTransparency = 0.12,
-	TextColor3 = white,
-	TextSize = 13,
-	TextWrapped = true,
-	Font = Enum.Font.GothamMedium,
-})
-rounded(instructions, 8)
-create("UISizeConstraint", instructions, { MaxSize = Vector2.new(500, 40) })
-create("UIPadding", instructions, {
-	PaddingLeft = UDim.new(0, 12),
-	PaddingRight = UDim.new(0, 12),
-})
-
-local action = create("TextButton", gui, {
-	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.new(0.5, 0, 0, 246),
-	Size = UDim2.fromOffset(146, 38),
-	BackgroundColor3 = ice,
-	TextColor3 = panel,
-	Font = Enum.Font.GothamBold,
-	TextSize = 13,
-	Visible = touch,
-})
-rounded(action, 8)
-
-local function render()
-	local capacity = Rules.Packs[packLevel.Value].capacity
-	local sweeper = Rules.Tools[toolLevel.Value]
-	local toolNext = Rules.Tools[toolLevel.Value + 1]
-	local packNext = Rules.Packs[packLevel.Value + 1]
-	balance.Text = string.format("%s   /   %d CR", sweeper.name:upper(), credits.Value)
-	bag.Text = string.format("DUST CARGO  %d / %d%s", dust.Value, capacity, dust.Value == capacity and "   •   FULL" or "")
-	bagFill.Size = UDim2.fromScale(math.clamp(dust.Value / capacity, 0, 1), 1)
-	local ratio = cleanedTiles.Value / math.max(1, totalTiles.Value)
-	progress.Text = string.format("SECTOR CLEAN  %d%%   ·   %d / %d", math.floor(ratio * 100), cleanedTiles.Value, totalTiles.Value)
-	progressFill.Size = UDim2.fromScale(ratio, 1)
-	shop.Text = string.format("NEXT  /  TOOL %s   ·   PACK %s",
-		toolNext and toolNext.cost .. " CR" or "MAX",
-		packNext and packNext.cost .. " CR" or "MAX")
-end
-
-for _, value in { dust, credits, packLevel, toolLevel, cleanedTiles, totalTiles } do
-	value.Changed:Connect(render)
-end
-render()
-
+local hud = View.create(player:WaitForChild("PlayerGui"), touch)
+local fx = Feedback.create()
 local equipped
 local activeTool
 local sequence = 0
-local noticeId = 0
 local bindings = {}
 local characterConnections = {}
-
-local function showHint()
-	if noticeId == 0 then
-		if dust.Value >= Rules.Packs[packLevel.Value].capacity then
-			instructions.Text = "Cargo full. Return to the teal DEPOT and sell your dust."
-		elseif touch then
-			instructions.Text = "Walk onto the dust field, equip your tool, then hold SWEEP."
-		else
-			instructions.Text = "Walk onto the dust field, equip your tool, then hold left click or the gamepad trigger."
-		end
-		instructions.TextColor3 = white
-	end
-	action.Text = equipped and "HOLD TO SWEEP" or "EQUIP SWEEPER"
-end
+local prompts = {}
+local station
+local pressedInput
+local pressedStation
+local wasFull = false
 
 local function stop(tool)
-	if activeTool == tool then
+	if activeTool and activeTool == tool then
 		activeTool = nil
 		sequence += 1
+		hud.hold(nil)
 	end
 end
 
 local function start(tool)
-	if tool ~= equipped or tool == activeTool then
+	if not tool or tool ~= equipped or tool == activeTool then
 		return
 	end
 	activeTool = tool
@@ -182,6 +62,84 @@ local function start(tool)
 			task.wait(Rules.SweepInterval + 0.03)
 		end
 	end)
+end
+
+local function release()
+	if pressedStation then
+		pressedStation:InputHoldEnd()
+	else
+		stop(activeTool)
+	end
+	pressedStation, pressedInput = nil, nil
+	hud.hold(nil)
+end
+
+local function action()
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local nearest, distance
+	if root then
+		for prompt in prompts do
+			local parent = prompt.Parent
+			if parent and parent:IsA("BasePart") then
+				local gap = (parent.Position - root.Position).Magnitude
+				if not distance or gap < distance then
+					nearest, distance = prompt, gap
+				end
+			end
+		end
+	end
+	if station ~= nearest and pressedInput then
+		release()
+	end
+	station = nearest
+	if not station then
+		if touch then
+			hud.showAction(
+				if equipped then "HOLD TO SWEEP" else "EQUIP SWEEPER",
+				if equipped then "Collect dust as you move" else "Tap to get your tool ready",
+				View.ice)
+		else
+			hud.showAction(nil)
+		end
+		return
+	end
+
+	local id = station:GetAttribute("MissionStation")
+	local input = prompts[station]
+	local control = if touch then "Hold to confirm"
+		elseif input == Enum.ProximityPromptInputType.Gamepad then "Hold " .. station.GamepadKeyCode.Name:gsub("^Button", "")
+		else "Hold " .. station.KeyboardKeyCode.Name
+	local title, info, tint
+	if id == "depot" then
+		title, info, tint = "SELL DUST", if dust.Value > 0 then "Convert cargo to credits" else "Cargo empty", View.ice
+	elseif id == "drone" then
+		title, info, tint = "OPEN DRONE BAY", "Kestrel Mk I", View.ice
+	else
+		local nextTier = if id == "tools" then Rules.Tools[toolLevel.Value + 1] else Rules.Packs[packLevel.Value + 1]
+		title = if id == "tools" then "UPGRADE SWEEPER" else "UPGRADE CARGO"
+		info, tint = if nextTier then ("%d CR"):format(nextTier.cost) else "MAX LEVEL",
+			if id == "tools" then View.amber else View.lilac
+	end
+	hud.showAction(title, control .. "  ·  " .. info, tint)
+end
+
+local function render()
+	local capacity = Rules.Packs[packLevel.Value].capacity
+	local full = dust.Value >= capacity
+	local instruction = if full then "02  /  Cargo full — return to the depot"
+		elseif credits.Value >= Rules.Tools[2].cost and toolLevel.Value == 1 then "03  /  Spend credits at the tools station"
+		elseif dust.Value > 0 then "01  /  Keep sweeping to fill your cargo"
+		elseif touch and not equipped then "01  /  Equip your sweeper and find dust"
+		elseif not equipped then "01  /  Equip your sweeper from the hotbar"
+		else "01  /  Hold your sweep action over dust"
+	hud.update(credits.Value, dust.Value, capacity, cleanedTiles.Value, totalTiles.Value,
+		Rules.Tools[toolLevel.Value].name .. ("  ·  PACK %02d"):format(packLevel.Value), instruction)
+	if full and not wasFull then
+		fx.sound("full")
+		hud.toast("Cargo full", "Return to 01 Depot to turn dust into credits.", View.amber, "!")
+	end
+	wasFull = full
+	action()
 end
 
 local function bind(tool)
@@ -210,13 +168,13 @@ local function watchCharacter(character)
 		connection:Disconnect()
 	end
 	table.clear(characterConnections)
-	stop(activeTool)
+	release()
 	equipped = nil
 	local function added(child)
 		bind(child)
 		if bindings[child] then
 			equipped = child
-			showHint()
+			render()
 		end
 	end
 	table.insert(characterConnections, character.ChildAdded:Connect(added))
@@ -224,27 +182,48 @@ local function watchCharacter(character)
 		if child == equipped then
 			stop(equipped)
 			equipped = nil
-			showHint()
+			render()
 		end
 	end))
 	for _, child in character:GetChildren() do
 		added(child)
 	end
-	showHint()
+	render()
 end
 
-player.CharacterAdded:Connect(watchCharacter)
-if player.Character then
-	watchCharacter(player.Character)
-end
+ProximityPromptService.PromptShown:Connect(function(prompt, input)
+	if prompt:GetAttribute("MissionStation") then
+		prompts[prompt] = input
+		action()
+	end
+end)
+ProximityPromptService.PromptHidden:Connect(function(prompt)
+	if prompts[prompt] then
+		prompts[prompt] = nil
+		action()
+	end
+end)
+ProximityPromptService.PromptButtonHoldBegan:Connect(function(prompt, owner)
+	if prompt == station and owner == player then
+		hud.hold(prompt.HoldDuration)
+	end
+end)
+ProximityPromptService.PromptButtonHoldEnded:Connect(function(prompt, owner)
+	if prompt == station and owner == player then
+		hud.hold(nil)
+	end
+end)
 
-local actionInput
-action.InputBegan:Connect(function(input)
-	if input.UserInputType ~= Enum.UserInputType.Touch and input.UserInputType ~= Enum.UserInputType.MouseButton1 then
+hud.action.InputBegan:Connect(function(input)
+	if pressedInput or (input.UserInputType ~= Enum.UserInputType.Touch and input.UserInputType ~= Enum.UserInputType.MouseButton1) then
 		return
 	end
-	if equipped then
-		actionInput = input
+	pressedInput = input
+	if station then
+		pressedStation = station
+		station:InputHoldBegin()
+	elseif equipped then
+		hud.hold(0)
 		start(equipped)
 	else
 		local character = player.Character
@@ -260,28 +239,41 @@ action.InputBegan:Connect(function(input)
 		end
 	end
 end)
+
 UserInputService.InputEnded:Connect(function(input)
-	if input == actionInput then
-		actionInput = nil
-		stop(activeTool)
+	if input == pressedInput then
+		release()
 	end
 end)
+UserInputService.WindowFocusReleased:Connect(release)
+for _, value in { dust, credits, packLevel, toolLevel, cleanedTiles, totalTiles } do
+	value.Changed:Connect(render)
+end
+player.CharacterAdded:Connect(watchCharacter)
+if player.Character then
+	watchCharacter(player.Character)
+end
 
-local nextNotice = 0
-notify.OnClientEvent:Connect(function(message)
-	nextNotice += 1
-	local current = nextNotice
-	noticeId = current
-	instructions.Text = message
-	instructions.TextColor3 = ice
-	task.delay(3, function()
-		if noticeId == current then
-			noticeId = 0
-			showHint()
-		end
-	end)
+sweep.OnClientEvent:Connect(function(position)
+	fx.sweep(position)
 end)
-
-dust.Changed:Connect(showHint)
-packLevel.Changed:Connect(showHint)
-showHint()
+notify.OnClientEvent:Connect(function(message, kind, amount, position, friendBonus, dailyBonus)
+	if kind == "sale" then
+		fx.sale(position)
+		local bonuses = {}
+		if friendBonus > 0 then
+			table.insert(bonuses, ("Friend bonus   +%d%%"):format(friendBonus))
+		end
+		if dailyBonus and dailyBonus > 0 then
+			table.insert(bonuses, ("Daily bonus   +%d%%"):format(dailyBonus))
+		end
+		local detail = if #bonuses > 0 then table.concat(bonuses, "  /  ") else "Lunar dust transferred to depot."
+		hud.toast(("Shipment sent   +%d CR"):format(amount), detail, View.ice, "¤")
+	elseif kind == "upgrade" then
+		fx.sound("upgrade")
+		hud.toast("Upgrade installed", message, View.lilac, "↑")
+	else
+		hud.toast("Outpost relay", message, View.ice, "•")
+	end
+end)
+render()
