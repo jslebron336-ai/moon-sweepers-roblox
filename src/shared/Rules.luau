@@ -9,12 +9,20 @@ Rules.Tools = {
 	{ name = "Toothbrush", cost = 0, tiles = 1, reach = 9 },
 	{ name = "Dust Broom", cost = 40, tiles = 3, reach = 13 },
 	{ name = "Lunar Vacuum", cost = 180, tiles = 7, reach = 19 },
+	{ name = "Magnet Rake", cost = 650, tiles = 10, reach = 23 },
+	{ name = "Plasma Broom", cost = 1250, tiles = 13, reach = 27 },
+	{ name = "Quake Roller", cost = 2100, tiles = 17, reach = 31 },
+	{ name = "Ion Sweeper", cost = 3200, tiles = 22, reach = 36 },
 }
 
 Rules.Packs = {
 	{ capacity = 18, cost = 0 },
 	{ capacity = 40, cost = 60 },
 	{ capacity = 90, cost = 180 },
+	{ capacity = 145, cost = 520 },
+	{ capacity = 220, cost = 980 },
+	{ capacity = 310, cost = 1650 },
+	{ capacity = 420, cost = 2650 },
 }
 
 function Rules.collect(dust: number, capacity: number, tileDust: number): number
