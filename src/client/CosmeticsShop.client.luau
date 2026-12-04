@@ -84,6 +84,7 @@ label(card, 16, 12, 265, 20, T("LUNAR OUTPOST / COSMETICS"), 11, cyan, true)
 label(card, 16, 32, 265, 32, T("Lunar Outfitters"), 25, white, true)
 local close = button(card, 310, 14, 52, 48, "×")
 close.TextSize = 25
+close.Modal = true
 
 local productList = make("Frame", card, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
 local function item(y, icon, tint, name, detail)
@@ -239,8 +240,8 @@ end)
 launcher.Activated:Connect(function()
 	setOpen(true)
 end)
-ProximityPromptService.PromptTriggered:Connect(function(prompt, owner)
-	if owner == player and prompt:GetAttribute("StationMenu") == "outfits" then
+ProximityPromptService.PromptTriggered:Connect(function(prompt, who)
+	if who == player and prompt:GetAttribute("MoonOutfitTerminal") then
 		setOpen(true)
 	end
 end)
