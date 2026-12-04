@@ -1,8 +1,8 @@
 # Moon Sweepers · 月面清扫队
 
-A Roblox MVP inspired by the [Steam game Moon Sweepers](https://store.steampowered.com/app/5335510/Moon_Sweepers/), built with original, script-generated geometry. Progress is shared within a live server; credits and equipment are kept for that session only.
+A Roblox MVP inspired by the [Steam game Moon Sweepers](https://store.steampowered.com/app/5335510/Moon_Sweepers/), built with original, script-generated geometry. Field progress is shared within a live server. Credits, sweeper upgrades, and backpack upgrades persist between sessions when Roblox DataStores are available; unsold dust does not.
 
-这是受 Steam《Moon Sweepers》启发的 Roblox 首个可玩版本，场景与道具均由脚本生成。同一服务器的玩家共享清扫进度；金币与装备只保留到本次会话结束。
+这是受 Steam《Moon Sweepers》启发的 Roblox 首个可玩版本，场景与道具均由脚本生成。同一服务器的玩家共享清扫进度；Roblox DataStore 可用时，金币、清扫工具和背包升级会跨会话保存，未出售的月尘不会保存。
 
 ## Play · 开始玩
 
@@ -23,6 +23,12 @@ rojo build --output moon-sweepers.rbxl
 
 有 Rojo 7 时可用上述命令重新生成 Roblox Studio 文件。打开成品无需安装 Rojo 或加载外部素材。
 
-Run the economy tests with the [Luau CLI](https://luau.org/): `luau tests/Rules.test.luau`. For a co-op smoke test, launch two players through Studio's **Server & Clients** test mode and check that field tiles and progress are shared while cargo and upgrades stay individual.
+Run the economy and save-format tests with the [Luau CLI](https://luau.org/): `luau tests/Rules.test.luau`. For a co-op smoke test, launch two players through Studio's **Server & Clients** test mode and check that field tiles and progress are shared while cargo and upgrades stay individual.
 
-经济规则测试：`luau tests/Rules.test.luau`。多人冒烟测试：在 Studio 用 **Server & Clients** 启动两个玩家，确认清扫进度共享，背包和升级各自独立。
+经济与存档格式测试：`luau tests/Rules.test.luau`。多人冒烟测试：在 Studio 用 **Server & Clients** 启动两个玩家，确认清扫进度共享，背包和升级各自独立。
+
+### Persistence smoke test · 存档验证
+
+Publish a separate test experience, then enable **Game Settings → Security → Enable Studio Access to API Services** there. Earn credits and buy a sweeper and a backpack upgrade, stop the playtest, then rejoin as the same player. Confirm that the credit balance and both upgrades are restored and dust starts at zero. With API access disabled, the game remains playable but progress lasts only for that session. Avoid enabling Studio API access on the live experience: Studio can write to the same DataStores as live players.
+
+请发布一个独立的测试体验，在 **Game Settings → Security** 中开启 **Enable Studio Access to API Services**。出售月尘赚取金币并升级清扫工具和背包，然后结束试玩，用同一玩家重新加入。确认金币和两项升级已恢复、月尘归零。关闭 API 访问后仍可试玩，但不会保存进度。不要在正式体验中开启该设置，否则 Studio 可能会写入正式玩家的存档。

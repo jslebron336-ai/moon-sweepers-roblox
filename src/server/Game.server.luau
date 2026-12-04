@@ -3,6 +3,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local Rules = require(shared.Rules)
 local World = require(script.Parent.World)
+local ProgressStore = require(script.Parent.ProgressStore)
+
+local AUTOSAVE_INTERVAL = 60
 
 local function create(className, name, parent, value)
 	local instance = Instance.new(className)
@@ -20,6 +23,8 @@ local tiles, depot, toolShop, packShop, spawn = World.build(Rules.TileSize)
 local cleanedTiles = create("IntValue", "CleanedTiles", shared, 0)
 create("IntValue", "TotalTiles", shared, #tiles)
 local players = {}
+local loading = {}
+local serverClosing = false
 
 local function toolPart(tool, name, position, size, color, material)
 	local part = create("Part", name, tool)
@@ -35,7 +40,7 @@ end
 
 local function giveSweeper(player, state, character)
 	local backpack = player:WaitForChild("Backpack")
-	if players[player] ~= state or player.Character ~= character then
+	if players[player] ~= state or state.closing or player.Character ~= character then
 		return
 	end
 
@@ -67,26 +72,65 @@ local function giveSweeper(player, state, character)
 end
 
 local function addPlayer(player)
-	if players[player] then
+	if serverClosing or players[player] or loading[player] then
 		return
 	end
+
+	player.RespawnLocation = spawn
+	loading[player] = true
+	local session = ProgressStore.load(player.UserId)
+	local stillJoining = loading[player]
+	loading[player] = nil
+	if not stillJoining or serverClosing or player.Parent ~= Players then
+		return
+	end
+
+	local profile = session and session.saved
 	local stats = create("Folder", "leaderstats", player)
 	local inventory = create("Folder", "MoonInventory", player)
 	local state = {
-		credits = create("IntValue", "Credits", stats, 0),
+		credits = create("IntValue", "Credits", stats, profile and profile.credits or 0),
 		dust = create("IntValue", "Dust", stats, 0),
-		toolLevel = create("IntValue", "ToolLevel", inventory, 1),
-		packLevel = create("IntValue", "PackLevel", inventory, 1),
+		toolLevel = create("IntValue", "ToolLevel", inventory, profile and profile.toolLevel or 1),
+		packLevel = create("IntValue", "PackLevel", inventory, profile and profile.packLevel or 1),
 		lastSweep = -math.huge,
+		session = session,
 	}
 	players[player] = state
-	player.RespawnLocation = spawn
 	player.CharacterAdded:Connect(function(character)
 		giveSweeper(player, state, character)
 	end)
 	if player.Character then
 		giveSweeper(player, state, player.Character)
 	end
+end
+
+local function saveProgress(state)
+	state.saving = true
+	local result = ProgressStore.save(state.session, state.credits.Value, state.toolLevel.Value, state.packLevel.Value)
+	if result == "behind" then
+		result = ProgressStore.save(state.session, state.credits.Value, state.toolLevel.Value, state.packLevel.Value)
+	end
+	if result == "conflict" then
+		state.session = nil
+	end
+	state.saving = false
+end
+
+local function closePlayer(player)
+	loading[player] = nil
+	local state = players[player]
+	if not state or state.closing then
+		return
+	end
+	state.closing = true
+	while state.saving do
+		task.wait()
+	end
+	if state.session then
+		saveProgress(state)
+	end
+	players[player] = nil
 end
 
 local function livingRoot(player)
@@ -100,12 +144,38 @@ local function livingRoot(player)
 end
 
 Players.PlayerAdded:Connect(addPlayer)
-Players.PlayerRemoving:Connect(function(player)
-	players[player] = nil
-end)
+Players.PlayerRemoving:Connect(closePlayer)
 for _, player in Players:GetPlayers() do
 	task.spawn(addPlayer, player)
 end
+
+task.spawn(function()
+	while not serverClosing do
+		task.wait(AUTOSAVE_INTERVAL)
+		if serverClosing then
+			break
+		end
+		for _, state in players do
+			if state.session and not state.closing and not state.saving then
+				task.spawn(saveProgress, state)
+			end
+		end
+	end
+end)
+
+game:BindToClose(function()
+	serverClosing = true
+	local deadline = os.clock() + 25
+	for player in players do
+		task.defer(closePlayer, player)
+	end
+	while next(players) and os.clock() < deadline do
+		task.wait()
+	end
+	if next(players) then
+		warn("Moon Sweepers: shutdown timed out while saving progression.")
+	end
+end)
 
 local function broadcast(message)
 	notify:FireAllClients(message)
@@ -122,7 +192,7 @@ end
 
 sweep.OnServerEvent:Connect(function(player)
 	local state = players[player]
-	if not state or not state.sweeper or not player.Character or state.sweeper.Parent ~= player.Character then
+	if serverClosing or not state or state.closing or not state.sweeper or not player.Character or state.sweeper.Parent ~= player.Character then
 		return
 	end
 
@@ -192,7 +262,8 @@ local function onStation(prompt, action)
 	prompt.Triggered:Connect(function(player)
 		local state = players[player]
 		local root = livingRoot(player)
-		if state and root and (root.Position - prompt.Parent.Position).Magnitude <= prompt.MaxActivationDistance + 1 then
+		if not serverClosing and state and not state.closing and root
+			and (root.Position - prompt.Parent.Position).Magnitude <= prompt.MaxActivationDistance + 1 then
 			action(player, state)
 		end
 	end)
