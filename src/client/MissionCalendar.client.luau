@@ -46,6 +46,7 @@ end
 
 local screen = make("ScreenGui", player:WaitForChild("PlayerGui"), {
 	Name = "Lunar Dispatch", ResetOnSpawn = false, DisplayOrder = 8, ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
+	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 })
 local layout = make("Frame", screen, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
 local badge = button(layout, 0, 0, DispatchLayout.ButtonWidth, DispatchLayout.ButtonHeight, "")

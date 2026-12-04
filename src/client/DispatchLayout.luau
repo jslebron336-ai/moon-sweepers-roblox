@@ -39,4 +39,14 @@ function Layout.mobileStatus(width: number, height: number, scale: number, actio
 	return split, offset, clear
 end
 
+function Layout.compactCargoCenter(width: number, height: number, scale: number, offset: number): number?
+	local halfWidth = 83
+	local hudRight = 9 + 316 * scale
+	local center = math.max(width / 2, hudRight + Layout.Margin + halfWidth)
+	if height - offset - 28 >= 84 and center + halfWidth <= width - Layout.Margin then
+		return center
+	end
+	return nil
+end
+
 return Layout

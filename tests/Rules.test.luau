@@ -476,6 +476,19 @@ for _, width in {370, 570, 780, 850} do
 end
 local compactSplit, _, compactStatus = DispatchLayout.mobileStatus(570, 260, 0.71, true, true)
 assert(compactSplit and not compactStatus)
+for _, size in {{570, 260}, {677, 280}, {780, 320}} do
+	local width, height = size[1], size[2]
+	local scale = math.clamp(math.min(width / 520, height / 470), 0.71, 1)
+	local hudBottom = DispatchLayout.mobileHudBottom(scale)
+	local _, offset, fitsCenteredBelowHud = DispatchLayout.mobileStatus(width, height, scale, true, true)
+	assert(not fitsCenteredBelowHud)
+	local center = assert(DispatchLayout.compactCargoCenter(width, height, scale, offset))
+	local bottom = height - offset
+	local _, bannerY, _, bannerHeight = OnboardingLayout.fit(width, height, true, hudBottom)
+	assert(center - 83 >= 9 + 316 * scale + 8 and center + 83 <= width - 8)
+	assert(bottom - 28 >= bannerY + bannerHeight + 8)
+	assert(bottom + 8 <= height - 62 - 76 and bottom + 8 <= height - 78 - 44)
+end
 local narrowSplit, narrowOffset = DispatchLayout.mobileStatus(340, 720, 0.71, true, true)
 assert(not narrowSplit and narrowOffset >= 122 + 44 + 8)
 print("Moon Sweepers dispatch and mobile status layout: all assertions passed")

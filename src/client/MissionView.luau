@@ -215,8 +215,9 @@ function View.create(playerGui, touch)
 		autoSweep.Size = if split then pos(120, 44) else pos(168, 44)
 		autoSweep.Position = UDim2.new(0, if split then sweepCenter - 111 else sweepCenter, 1,
 			if split then -78 elseif action.Visible then -122 else -62)
-		cargoStatus.Position = UDim2.new(0.5, 0, 1, -statusOffset)
-		cargoStatus.Visible = statusText ~= nil and statusFits
+		local cargoCenter = if touch and not statusFits then DispatchLayout.compactCargoCenter(size.X, size.Y, hudScale.Scale, statusOffset) else nil
+		cargoStatus.Position = UDim2.new(0, cargoCenter or size.X / 2, 1, -statusOffset)
+		cargoStatus.Visible = statusText ~= nil and (statusFits or cargoCenter ~= nil)
 		autoSweep.Visible = autoRequested
 		playerGui:SetAttribute("CompactStationCard", stationContent ~= nil and touch and size.X < 660)
 		if not touch then
