@@ -3,6 +3,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local T = require(ReplicatedStorage:WaitForChild("MoonSweepers"):WaitForChild("PlayerLocale"))(Players.LocalPlayer)
 local Rules = require(ReplicatedStorage.MoonSweepers.Rules)
 local TweenService = game:GetService("TweenService")
+local MobileActionLayout = require(script.Parent.MobileActionLayout)
 
 local View = {}
 
@@ -221,18 +222,18 @@ function View.create(playerGui, touch)
 	local fullCaption = text(fullPill, 6, 0, 194, 27, "", 14, View.amber, Enum.Font.SourceSansBold)
 	fullCaption.TextXAlignment = Enum.TextXAlignment.Center
 
-	local function mobileButton(diameter, tint)
+	local function mobileButton(tint)
 		local button = new("TextButton", viewport, {
-			Size = pos(diameter, diameter), AnchorPoint = Vector2.new(1, 1), Text = "",
+			AnchorPoint = Vector2.new(1, 1), Text = "",
 			Font = Enum.Font.SourceSansBold, TextSize = 18, TextWrapped = true, TextColor3 = navy,
 			BorderSizePixel = 0, BackgroundColor3 = tint, Visible = false,
 		})
-		round(button, diameter / 2)
+		new("UICorner", button, { CornerRadius = UDim.new(0.5, 0) })
 		outline(button, white)
-		return button, new("UIScale", button, { Scale = 1 })
+		return button
 	end
-	local sweep, sweepScale = mobileButton(92, View.ice)
-	local auto, autoScale = mobileButton(66, View.lilac)
+	local sweep = mobileButton(View.ice)
+	local auto = mobileButton(View.lilac)
 
 	local action = new("TextButton", viewport, {
 		Size = pos(184, 42), AnchorPoint = Vector2.new(0.5, 1),
@@ -260,6 +261,7 @@ function View.create(playerGui, touch)
 	local toastDetail = text(toast, 46, 25, 249, 17, "", 11, muted)
 	local toastScale = 1
 	local sequence = 0
+	local jump
 	local function fit()
 		local size = viewport.AbsoluteSize
 		local factor = if touch then math.clamp(math.min(size.X / 480, size.Y / 420), 0.72, 1) else 1
@@ -278,16 +280,35 @@ function View.create(playerGui, touch)
 		action.Position = UDim2.new(0.5, 0, 1, -clearance)
 		fullPill.Position = UDim2.new(0.5, 0, 1, -clearance - (if action.Visible then 48 else 0))
 		toast.Position = UDim2.new(0.5, 0, 1, -clearance - (if fullPill.Visible and action.Visible then 81 else 41))
-		local mobileScale = math.clamp(size.Y / 360, 0.86, 1)
-		sweepScale.Scale, autoScale.Scale = mobileScale, mobileScale
-		local shortLandscape = size.X > size.Y and size.Y < 380
-		local right = if shortLandscape then 137 else 14
-		sweep.Position = UDim2.new(1, -right, 1, -76)
-		auto.Position = UDim2.new(1, -right - 9 - 92 * mobileScale, 1, -77)
+		if touch then
+			local jumpLeft = if jump and jump:IsDescendantOf(playerGui) and jump.AbsoluteSize.X > 0
+				then jump.AbsolutePosition.X - viewport.AbsolutePosition.X else nil
+			local right, bottom, sweepSize, autoRight, autoSize = MobileActionLayout.fit(size.X, size.Y, jumpLeft)
+			sweep.Size, auto.Size = pos(sweepSize, sweepSize), pos(autoSize, autoSize)
+			sweep.Position = UDim2.new(0, right, 1, -bottom)
+			auto.Position = UDim2.new(0, autoRight, 1, -bottom)
+		end
 		toastScale = math.min(1, (size.X - 18) / 304)
 		toastMotion.Scale = math.max(0.3, toastScale)
 	end
 	viewport:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	if touch then
+		local function watchJump(item)
+			local touchGui = playerGui:FindFirstChild("TouchGui")
+			if touchGui and item.Name == "JumpButton" and item:IsA("GuiButton") and item:IsDescendantOf(touchGui) then
+				jump = item
+				item:GetPropertyChangedSignal("AbsolutePosition"):Connect(fit)
+				item:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+				fit()
+			end
+		end
+		playerGui.DescendantAdded:Connect(watchJump)
+		local touchGui = playerGui:FindFirstChild("TouchGui")
+		local jumpButton = touchGui and touchGui:FindFirstChild("JumpButton", true)
+		if jumpButton then
+			watchJump(jumpButton)
+		end
+	end
 	fit()
 
 	return {

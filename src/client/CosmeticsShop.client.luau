@@ -1,5 +1,6 @@
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
@@ -237,6 +238,11 @@ end)
 
 launcher.Activated:Connect(function()
 	setOpen(true)
+end)
+ProximityPromptService.PromptTriggered:Connect(function(prompt, who)
+	if who == player and prompt:GetAttribute("MoonOutfitTerminal") then
+		setOpen(true)
+	end
 end)
 close.Activated:Connect(function()
 	setOpen(false)

@@ -12,6 +12,30 @@ local RegolithTrail = require("../src/server/RegolithTrail")
 local Strings = require("../src/shared/Strings")
 local Onboarding = require("../src/shared/Onboarding")
 local MoonSlots = require("../src/shared/MoonSlots")
+local StationLayout = require("../src/server/StationLayout")
+local MobileActionLayout = require("../src/client/MobileActionLayout")
+
+do
+	assert(StationLayout.inside(0, 0, 4))
+	assert(not StationLayout.inside(7.1, 0, 0), "No terminal activation through side walls")
+	assert(not StationLayout.inside(0, 0, -3), "No terminal activation through the rear wall")
+	assert(not StationLayout.inside(0, 0, 12.2), "No terminal activation outside the entrance")
+	assert(not StationLayout.inside(0, 5.6, 0), "No terminal activation from the roof")
+	print("Moon Sweepers indoor service boundaries: all assertions passed")
+end
+
+do
+	for _, viewport in { { 568, 280 }, { 800, 350 }, { 850, 365 }, { 1194, 810 }, { 320, 540 } } do
+		local width, height = viewport[1], viewport[2]
+		local jumpLeft = width - 163
+		local sweepRight, bottom, sweepSize, autoRight, autoSize = MobileActionLayout.fit(width, height, jumpLeft)
+		assert(sweepRight <= jumpLeft - 12 and sweepRight <= width - 148)
+		assert(sweepRight - sweepSize - autoRight == 12)
+		assert(autoRight - autoSize > 0 and math.min(sweepSize, autoSize) >= 42)
+		assert(bottom >= 8 + 58 + 8)
+	end
+	print("Moon Sweepers mobile control spacing: all assertions passed")
+end
 
 do
 	local en, zh = Strings.forLocale("en-us"), Strings.forLocale("ZH-CN")
