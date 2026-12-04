@@ -1,0 +1,20 @@
+{
+  "name": "Moon Sweepers",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": {
+      "$properties": { "Gravity": 135, "FallenPartsDestroyHeight": -80 }
+    },
+    "ReplicatedStorage": {
+      "MoonSweepers": { "$path": "src/shared" }
+    },
+    "ServerScriptService": {
+      "MoonSweepers": { "$path": "src/server" }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "MoonSweepers": { "$path": "src/client" }
+      }
+    }
+  }
+}
