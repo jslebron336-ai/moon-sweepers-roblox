@@ -22,21 +22,12 @@ function Landscape.light()
 
 	local sky = Instance.new("Sky")
 	for _, face in { "Bk", "Dn", "Ft", "Lf", "Rt", "Up" } do
-		sky["Skybox" .. face] = ""
+		sky["Skybox" .. face] = "rbxasset://textures/blackBkg_square.png"
 	end
 	sky.StarCount = 3000
 	sky.SunAngularSize = 2
 	sky.MoonAngularSize = 0
 	sky.Parent = Lighting
-
-	local atmosphere = Instance.new("Atmosphere")
-	atmosphere.Density = 0.11
-	atmosphere.Offset = 0.15
-	atmosphere.Color = rgb(111, 116, 132)
-	atmosphere.Decay = rgb(60, 64, 79)
-	atmosphere.Glare = 0.06
-	atmosphere.Haze = 0.08
-	atmosphere.Parent = Lighting
 
 	local bloom = Instance.new("BloomEffect")
 	bloom.Intensity = 0.13
