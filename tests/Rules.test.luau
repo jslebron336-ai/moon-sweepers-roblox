@@ -527,6 +527,24 @@ assert(galaxyWidth == 206 and galaxyX - galaxyWidth / 2 >= 245 and galaxyX + gal
 assert(galaxyBottom < 280 - 66 and galaxyBottom - 27 >= 105)
 print("Moon Sweepers safe dock, jump and cargo layout: all assertions passed")
 
+local ActionDockStyle = require("../src/client/ActionDockStyle")
+local dockIcons = {}
+for _, id in {"shop", "missions", "outfits", "camera", "moons"} do
+	local image = ActionDockStyle.icons[id]
+	assert(image:match("^rbxasset://textures/") and not dockIcons[image])
+	dockIcons[image] = true
+end
+for _, cell in {{2, 60, 44}, {2, 62, 44}, {1, 118, 44}, {1, 128, 56}} do
+	local columns, width, height = table.unpack(cell)
+	local x, y, size, textX, textY, textWidth, textHeight = ActionDockStyle.content(columns, width, height)
+	local faceHeight = height - ActionDockStyle.depth - 2
+	assert(size > (if columns == 2 then 16 else 28))
+	assert(x >= 0 and y >= 0 and x + size <= width - 2 and y + size <= faceHeight)
+	assert(textX >= 0 and textY >= 0 and textX + textWidth <= width - 2 and textY + textHeight <= faceHeight)
+	assert(not MissionLayout.overlaps(x, y, size, size, textX, textY, textWidth, textHeight))
+end
+print("Moon Sweepers action dock button visuals: all assertions passed")
+
 local HudTextFit = require("../src/client/HudTextFit")
 local function measureHudText(text, size)
 	local width, lines = 0, 0

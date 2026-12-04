@@ -40,7 +40,7 @@ local touch = UserInputService.TouchEnabled
 local playerGui = player:WaitForChild("PlayerGui")
 local hud = View.create(playerGui, touch)
 task.spawn(require(script.Parent.MobileHotbar).mount, player, hud.viewport, touch, toolLevel)
-local shop = ActionDock.add(playerGui, 0, "¤", T("SHOP"), View.amber)
+local shop = ActionDock.add(playerGui, 0, "shop", T("SHOP"), View.amber)
 local stationPicker = View.stationPicker(playerGui, function(step)
 	player:SetAttribute("MoonShopWaypoint", step)
 end)
