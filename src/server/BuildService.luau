@@ -1,6 +1,7 @@
 local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
 local TweenService = game:GetService("TweenService")
+local playerLocale = require(game:GetService("ReplicatedStorage").MoonSweepers.PlayerLocale)
 
 local BuildService = {}
 local rgb = Color3.fromRGB
@@ -35,8 +36,9 @@ function BuildService.giveHammer(state, character)
 		state.hammer:Destroy()
 	end
 	local hammer = Instance.new("Tool")
-	hammer.Name = "Build Hammer"
-	hammer.ToolTip = "Approach a socket to place a machine"
+	local T = playerLocale(state.player)
+	hammer.Name = T("Build Hammer")
+	hammer.ToolTip = T("Approach a socket to place a machine")
 	hammer.CanBeDropped = false
 	hammer:SetAttribute("MoonBuildHammer", true)
 	local handle = part(hammer, "Handle", vec(0.25, 1.8, 0.25), rgb(180, 115, 76), Enum.Material.Metal)
@@ -75,15 +77,13 @@ function BuildService.start(shared, rules, zones, getPilot, takeDust, collectCar
 			marker:SetAttribute("Zone", definition.zone)
 			local prompt = Instance.new("ProximityPrompt")
 			prompt.Name = "BuildPrompt"
-			prompt.ActionText = "Place machine"
-			prompt.ObjectText = "Build socket"
 			prompt.KeyboardKeyCode = Enum.KeyCode.F
 			prompt.GamepadKeyCode = Enum.KeyCode.ButtonY
 			prompt.RequiresLineOfSight = false
 			prompt.MaxActivationDistance = 8
 			prompt.Parent = marker
 			CollectionService:AddTag(marker, "MoonBuildPad")
-			pads[id] = { part = marker, prompt = prompt, definition = definition }
+			pads[id] = { part = marker, definition = definition }
 		end
 	end
 
@@ -98,9 +98,6 @@ function BuildService.start(shared, rules, zones, getPilot, takeDust, collectCar
 	local function setDust(machine, dust)
 		machine.dust = dust
 		machine.model:SetAttribute("Dust", dust)
-		if machine.prompt then
-			machine.prompt.ObjectText = string.format("Capsule Catcher  %d/%d", dust, rules.Buildables.Catcher.capacity)
-		end
 	end
 
 	local function spawnMachine(id, owner, build)
@@ -129,11 +126,11 @@ function BuildService.start(shared, rules, zones, getPilot, takeDust, collectCar
 		pad.part:SetAttribute("Rotation", build.rotation)
 		if not sweeper then
 			local prompt = Instance.new("ProximityPrompt")
-			prompt.ActionText = "Collect dust"
+			prompt.Name = "CatcherPrompt"
 			prompt.RequiresLineOfSight = false
 			prompt.MaxActivationDistance = 9
 			prompt.Parent = base
-			machine.prompt = prompt
+			CollectionService:AddTag(model, "MoonBuildCatcher")
 			prompt.Triggered:Connect(function(player)
 				local root, state = getPilot(player)
 				if root and state == owner and occupied[id] == machine and within(root, state, pad, 10) then
@@ -225,43 +222,44 @@ function BuildService.start(shared, rules, zones, getPilot, takeDust, collectCar
 			return
 		end
 		state.lastBuildAction = now
+		local T = playerLocale(player)
 		local pad = pads[id]
 		if not pad or not within(root, state, pad, rules.BuildReach) then
-			feedback:FireClient(player, false, "Move closer to an unlocked socket.")
+			feedback:FireClient(player, false, T("Move closer to an unlocked socket."))
 			return
 		end
 		local machine = occupied[id]
 		if verb == "Place" then
 			local build = table.clone(pad.definition)
 			build.kind, build.rotation = kind, rotation
-			local price, reason = rules.buildCost(build, state.toolLevel.Value, state.credits.Value, #state.builds, machine ~= nil)
+			local price, reason = rules.buildCost(build, state.toolLevel.Value, state.credits.Value, #state.builds, machine ~= nil, T)
 			if not price then
 				feedback:FireClient(player, false, reason)
 				return
 			end
 			for _, saved in state.builds do
 				if rules.buildKey(saved.zone, saved.column, saved.row) == id then
-					feedback:FireClient(player, false, "A saved machine is waiting for this socket.")
+					feedback:FireClient(player, false, T("A saved machine is waiting for this socket."))
 					return
 				end
 			end
 			spawnMachine(id, state, build)
 			table.insert(state.builds, build)
 			state.credits.Value -= price
-			feedback:FireClient(player, true, string.format("%s built  /  −%d CR", rules.Buildables[kind].name, price))
+			feedback:FireClient(player, true, T("%s built  /  −%d CR", T(rules.Buildables[kind].name), price))
 		elseif machine and machine.owner == state then
 			if verb == "Rotate" and type(rotation) == "number" and rotation >= 0 and rotation <= 3 and rotation % 1 == 0 then
 				machine.build.rotation = rotation
 				machine.model:PivotTo(CFrame.new(machine.model.PrimaryPart.Position) * CFrame.Angles(0, rotation * math.pi / 2, 0))
 				pad.part:SetAttribute("Rotation", rotation)
-				feedback:FireClient(player, true, "Machine rotated.")
+				feedback:FireClient(player, true, T("Machine rotated."))
 			elseif verb == "Remove" then
 				local index = table.find(state.builds, machine.build)
 				if index then
 					table.remove(state.builds, index)
 				end
 				removeMachine(id)
-				feedback:FireClient(player, true, "Machine removed.")
+				feedback:FireClient(player, true, T("Machine removed."))
 			end
 		end
 	end)

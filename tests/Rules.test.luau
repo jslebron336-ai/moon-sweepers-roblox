@@ -200,6 +200,8 @@ do
 	assert(Rules.buildCost(sweeper, 1, 24, 0, false) == 24)
 	assert(Rules.buildCost(catcher, 1, 14, 1, false) == 14)
 	assert(Rules.buildCost(sweeper, 1, 23, 0, false) == nil)
+	local _, localizedCost = Rules.buildCost(sweeper, 1, 23, 0, false, Strings.forLocale("zh-cn"))
+	assert(localizedCost == "需要 24 信用点。")
 	assert(Rules.buildCost(sweeper, 1, 24, 0, true) == nil)
 	assert(Rules.buildCost(sweeper, 1, 24, Rules.BuildLimit, false) == nil)
 	local tampered = table.clone(sweeper)

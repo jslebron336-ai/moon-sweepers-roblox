@@ -115,19 +115,22 @@ function Rules.validSavedBuilds(builds: any): boolean
 	return true
 end
 
-function Rules.buildCost(build: any, toolLevel: number, credits: number, count: number, occupied: boolean): (number?, string?)
+function Rules.buildCost(build: any, toolLevel: number, credits: number, count: number, occupied: boolean, translate: ((string, ...any) -> string)?): (number?, string?)
+	local function message(source)
+		return if translate then translate(source) else source
+	end
 	if not Rules.validBuild(build) then
-		return nil, "Invalid build cell or rotation."
+		return nil, message("Invalid build cell or rotation.")
 	elseif not Rules.canEnterZone(toolLevel, Rules.Zones[build.zone]) then
-		return nil, "Unlock this zone before building."
+		return nil, message("Unlock this zone before building.")
 	elseif occupied then
-		return nil, "This cell already has a machine."
+		return nil, message("This cell already has a machine.")
 	elseif count >= Rules.BuildLimit then
-		return nil, "Machine limit reached."
+		return nil, message("Machine limit reached.")
 	end
 	local price = Rules.Buildables[build.kind].price
 	if credits < price then
-		return nil, string.format("You need %d CR.", price)
+		return nil, (translate or string.format)("You need %d CR.", price)
 	end
 	return price, nil
 end
