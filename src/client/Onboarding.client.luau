@@ -29,6 +29,7 @@ local tool = inventory:WaitForChild("ToolLevel")
 
 local view = View.create(gui, L)
 local targetKey
+local targetLabel
 local connections = {}
 local function finish()
 	for _, connection in connections do
@@ -68,6 +69,7 @@ local function render()
 		params = {level = Rules.Zones[2].requiredTool}
 	end
 	view.update(step, #Steps.Order, L.t("onboarding." .. title), L.t("onboarding." .. detail, params))
+	targetLabel = if targetKey then L.t("onboarding.waypoint." .. string.lower(targetKey)) else nil
 end
 
 for _, value in {dust, credits, pack, tool} do
@@ -77,6 +79,8 @@ table.insert(connections, player:GetAttributeChangedSignal("OnboardingProgress")
 table.insert(connections, UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(render))
 table.insert(connections, view.dismiss:Connect(finish))
 table.insert(connections, RunService.RenderStepped:Connect(function()
-	view.point(targetKey and shared:GetAttribute("Onboarding" .. targetKey))
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	view.point(targetKey and shared:GetAttribute("Onboarding" .. targetKey), targetLabel, root and root.Position)
 end))
 render()

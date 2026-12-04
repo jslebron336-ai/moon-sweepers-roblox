@@ -18,6 +18,12 @@ local english = {
 	["onboarding.zone"] = "Unlock the next zone",
 	["onboarding.zone.hint"] = "Upgrade to tool Lv {level} to open the next airlock.",
 	["onboarding.dismiss"] = "×",
+	["onboarding.skip"] = "Skip",
+	["onboarding.waypoint.dust"] = "Dust field",
+	["onboarding.waypoint.depot"] = "Dust depot",
+	["onboarding.waypoint.tools"] = "Tool station",
+	["onboarding.waypoint.drones"] = "Drone bay",
+	["onboarding.waypoint.distance"] = "{name} · {distance} studs",
 }
 
 return {

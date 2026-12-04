@@ -7,6 +7,7 @@ local UserInputService = game:GetService("UserInputService")
 local View = require(script.Parent.MissionView)
 local Feedback = require(script.Parent.MissionFeedback)
 local MobileSweep = require(script.Parent.MobileSweep)
+local hudText = require(script.Parent.HudText)
 local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local Rules = require(shared:WaitForChild("Rules"))
@@ -42,6 +43,7 @@ local station
 local pressedInput
 local pressedStation
 local wasFull = false
+local cargoDistance
 local autoEnabled = MobileSweep.DefaultEnabled
 local autoEquipPending = true
 local focused = true
@@ -128,8 +130,9 @@ local function action()
 		if usingTouch() and not (equipped and autoEnabled) then
 			hud.showAction(
 				if equipped then "HOLD TO SWEEP" else "EQUIP SWEEPER",
-				if equipped then "Collect dust as you move" else "Tap to get your tool ready",
-				View.ice)
+				nil,
+				View.ice,
+				equipped ~= nil)
 		else
 			hud.showAction(nil)
 		end
@@ -160,21 +163,44 @@ end
 local function render()
 	local capacity = Rules.Packs[packLevel.Value].capacity
 	local full = dust.Value >= capacity
-	local instruction = if full then "02  /  Cargo full — return to the depot"
-		elseif credits.Value >= Rules.Tools[2].cost and toolLevel.Value == 1 then "03  /  Spend credits at the tools station"
-		elseif dust.Value > 0 then "01  /  Keep sweeping to fill your cargo"
-		elseif usingTouch() and autoEnabled then "01  /  Walk onto the dust to sweep"
-		elseif touch and not equipped then "01  /  Equip your sweeper and find dust"
-		elseif not equipped then "01  /  Equip your sweeper from the hotbar"
-		else "01  /  Hold your sweep action over dust"
+	local objective = if full then "hud.next.sell"
+		elseif credits.Value >= Rules.Tools[2].cost and toolLevel.Value == 1 then "hud.next.upgrade"
+		elseif dust.Value > 0 then "hud.next.fill"
+		elseif usingTouch() and autoEnabled then "hud.next.auto"
+		elseif not equipped then "hud.next.equip"
+		else "hud.next.hold"
+	local instruction = if player:GetAttribute("OnboardingProgress") == nil or hud.gui:GetAttribute("OnboardingOwnsObjective")
+		then "" else hudText(objective)
 	hud.update(credits.Value, dust.Value, capacity, cleanedTiles.Value, totalTiles.Value,
 		Rules.Tools[toolLevel.Value].name .. ("  ·  PACK %02d"):format(packLevel.Value), instruction)
 	if full and not wasFull then
 		fx.sound("full")
-		hud.toast("Cargo full", "Return to 01 Depot to turn dust into credits.", View.amber, "!")
+	end
+	if not full and cargoDistance then
+		cargoDistance = nil
+		hud.cargoStatus(nil)
 	end
 	wasFull = full
 	action()
+end
+
+if touch then
+	local elapsed = 0
+	RunService.Heartbeat:Connect(function(dt)
+		elapsed += dt
+		if elapsed < 0.15 then
+			return
+		end
+		elapsed = 0
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local depot = shared:GetAttribute("OnboardingDepot")
+		local distance = if usingTouch() and wasFull and root and depot then math.round((root.Position - depot).Magnitude) else nil
+		if cargoDistance ~= distance then
+			cargoDistance = distance
+			hud.cargoStatus(if distance then hudText("hud.cargo.distance", {distance = distance}) else nil)
+		end
+	end)
 end
 
 local function bind(tool)
@@ -307,6 +333,10 @@ UserInputService.WindowFocused:Connect(function()
 	focused = true
 end)
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(render)
+hud.gui:GetAttributeChangedSignal("OnboardingOwnsObjective"):Connect(render)
+player:GetAttributeChangedSignal("OnboardingProgress"):Connect(function()
+	task.defer(render)
+end)
 hud.autoSweep.Activated:Connect(function()
 	autoEnabled = not autoEnabled
 	if autoEnabled then

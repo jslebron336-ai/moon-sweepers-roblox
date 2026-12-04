@@ -1,5 +1,6 @@
 local TweenService = game:GetService("TweenService")
 
+local DispatchLayout = require(script.Parent.DispatchLayout)
 local View = {}
 
 View.ice = Color3.fromRGB(112, 245, 223)
@@ -122,14 +123,18 @@ function View.create(playerGui, touch)
 	progress.TextXAlignment = Enum.TextXAlignment.Right
 	local sectorBar = meter(card, 13, 137, 290, View.ice)
 	local tool = text(card, 13, 151, 290, 16, "", 12, white, Enum.Font.GothamBold)
-	local hint = text(card, 13, 171, 290, 16, "", 11, muted)
+	local hint = text(card, 13, 169, 290, 20, "", 15, View.ice, Enum.Font.GothamBold)
+	hint:SetAttribute("Localized", true)
+	hint.AutoLocalize = false
+	local objective = ""
+	local hintFade
 
 	local action = new("TextButton", viewport, {
 		Size = pos(216, 54), AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -67), BackgroundColor3 = View.ice,
 		Text = "", BorderSizePixel = 0, Visible = false, AutoButtonColor = false,
 	})
-	round(action, 12)
+	local actionCorner = new("UICorner", action, { CornerRadius = UDim.new(0, 12) })
 	outline(action, Color3.fromRGB(220, 250, 247))
 	local primary = text(action, 8, 6, 200, 22, "", 15, navy, Enum.Font.GothamBold)
 	local secondary = text(action, 8, 29, 200, 17, "", 11, navy, Enum.Font.GothamMedium)
@@ -139,6 +144,7 @@ function View.create(playerGui, touch)
 	local actionScale = new("UIScale", action, { Scale = 1 })
 	local holdTween
 	local restingScale = 1
+	local holdWidth = 198
 	local autoSweep = new("TextButton", viewport, {
 		Size = pos(168, 44), AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -122), BackgroundColor3 = navy,
@@ -147,8 +153,21 @@ function View.create(playerGui, touch)
 	})
 	round(autoSweep, 12)
 	outline(autoSweep)
+	local cargoStatus = text(viewport, 0, 0, 166, 28, "", 13, View.amber, Enum.Font.GothamBold)
+	cargoStatus.AnchorPoint = Vector2.new(0.5, 1)
+	cargoStatus.BackgroundColor3 = navy
+	cargoStatus.BackgroundTransparency = 0
+	cargoStatus.TextXAlignment = Enum.TextXAlignment.Center
+	cargoStatus.Visible = false
+	cargoStatus.AutoLocalize = false
+	cargoStatus:SetAttribute("Localized", true)
+	round(cargoStatus, 14)
+	outline(cargoStatus, View.amber)
 
-	local toast = panel(viewport, 0, 0, 304, 50, navy, 12)
+	local toast = new("CanvasGroup", viewport, {
+		Size = pos(304, 50), BackgroundColor3 = navy, BorderSizePixel = 0,
+	})
+	round(toast, 12)
 	toast.AnchorPoint = Vector2.new(0.5, 1)
 	toast.Visible = false
 	local toastLine = outline(toast)
@@ -157,7 +176,29 @@ function View.create(playerGui, touch)
 	local toastTitle = text(toast, 46, 5, 249, 19, "", 13, white, Enum.Font.GothamBold)
 	local toastDetail = text(toast, 46, 25, 249, 17, "", 11, muted)
 	local toastScale = 1
+	local toastFits = not touch
+	local toastFade
 	local sequence = 0
+	local roundAction = false
+	local statusText
+	local function fitControls()
+		local size = viewport.AbsoluteSize
+		local split, statusOffset, statusFits = DispatchLayout.mobileStatus(size.X, size.Y, hudScale.Scale, action.Visible, touch and roundAction)
+		action.ClipsDescendants = split
+		action.Size = if split then pos(76, 76) else pos(216, 54)
+		actionCorner.CornerRadius = if split then UDim.new(0.5, 0) else UDim.new(0, 12)
+		action.Position = UDim2.new(0.5, if split then 64 else 0, 1, if touch then -62 else -68)
+		primary.Size = if split then pos(66, 42) else pos(200, 22)
+		primary.Position = if split then pos(5, 15) else pos(8, if secondary.Visible then 6 else 15)
+		primary.TextWrapped = split
+		primary.TextSize = if split then 12 else 15
+		holdWidth = if split then 46 else 198
+		holdBar.Position = if split then pos(15, 58) else pos(9, 49)
+		autoSweep.Size = if split then pos(120, 44) else pos(168, 44)
+		autoSweep.Position = UDim2.new(0.5, if split then -47 else 0, 1, if split then -78 elseif action.Visible then -122 else -62)
+		cargoStatus.Position = UDim2.new(0.5, 0, 1, -statusOffset)
+		cargoStatus.Visible = statusText ~= nil and statusFits
+	end
 	local function fit()
 		local size = viewport.AbsoluteSize
 		local factor = if touch then math.clamp(math.min(size.X / 520, size.Y / 470), 0.71, 1) else 1
@@ -165,39 +206,52 @@ function View.create(playerGui, touch)
 		card.Position = if touch then pos(9, 8) else pos(14, 12)
 		restingScale = math.clamp(size.X / 335, 0.9, 1)
 		actionScale.Scale = restingScale
-		action.Position = UDim2.new(0.5, 0, 1, if touch then -62 else -68)
+		fitControls()
 		if touch then
-			local cardWidth = 316 * factor
-			if size.X >= cardWidth + 304 * factor + 27 then
-				toast.AnchorPoint = Vector2.new(1, 0)
-				toast.Position = UDim2.new(1, -9, 0, 8)
-			else
-				toast.AnchorPoint = Vector2.new(0, 0)
-				toast.Position = pos(9, 16 + 195 * factor)
-			end
+			local y = 16 + 195 * factor
+			toast.AnchorPoint = Vector2.new(0, 0)
+			toast.Position = pos(9, y)
 			toastScale = math.min(factor, math.max(1, size.X - 18) / 304)
+			toastFits = y + 50 * toastScale <= size.Y * 0.62
+			if not toastFits then
+				toast.Visible = false
+			end
 			toastMotion.Scale = toastScale
 		else
 			toast.Position = UDim2.new(0.5, 0, 1, -132)
 		end
 	end
 	viewport:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	gui:GetAttributeChangedSignal("OnboardingOwnsObjective"):Connect(function()
+		if touch and gui:GetAttribute("OnboardingOwnsObjective") then
+			toast.Visible = false
+		end
+	end)
 	fit()
 
 	return {
+		gui = gui,
 		action = action,
 		autoSweep = autoSweep,
+		cargoStatus = function(content)
+			statusText = content
+			cargoStatus.Text = content or ""
+			fitControls()
+		end,
 		showAutoSweep = function(visible, enabled)
 			autoSweep.Visible = visible
 			autoSweep.Text = if enabled then "AUTO SWEEP: ON" else "AUTO SWEEP: OFF"
-			autoSweep.Position = UDim2.new(0.5, 0, 1, if action.Visible then -122 else -62)
+			autoSweep.BackgroundColor3 = if enabled then Color3.fromRGB(39, 77, 71) else navy
 		end,
-		showAction = function(title, subtitle, tint)
+		showAction = function(title, subtitle, tint, isSweep)
 			action.Visible = title ~= nil
+			roundAction = isSweep == true
 			if title then
-				primary.Text, secondary.Text = title, subtitle
+				primary.Text, secondary.Text = title, subtitle or ""
+				secondary.Visible = subtitle ~= nil
 				action.BackgroundColor3 = tint
 			end
+			fitControls()
 		end,
 		hold = function(seconds)
 			if holdTween then
@@ -207,7 +261,7 @@ function View.create(playerGui, touch)
 			animate(actionScale, { Scale = if seconds then restingScale * 0.96 else restingScale }, 0.11)
 			if seconds and seconds > 0 then
 				holdTween = TweenService:Create(holdBar, TweenInfo.new(seconds, Enum.EasingStyle.Linear), {
-					Size = pos(198, 3),
+					Size = pos(holdWidth, 3),
 				})
 				holdTween:Play()
 			end
@@ -221,21 +275,44 @@ function View.create(playerGui, touch)
 			local ratio = math.clamp(cleaned / math.max(1, total), 0, 1)
 			progress.Text = ("%d%%  ·  %d / %d"):format(math.floor(ratio * 100), cleaned, total)
 			animate(sectorBar, { Size = UDim2.fromScale(ratio, 1.05) })
-			tool.Text, hint.Text = name, instruction
+			tool.Text = name
+			if objective ~= instruction then
+				objective = instruction
+				hint.Text = instruction
+				if hintFade then
+					hintFade:Cancel()
+				end
+				hint.TextTransparency = 0
+				if instruction ~= "" then
+					hintFade = TweenService:Create(hint, TweenInfo.new(0.35, Enum.EasingStyle.Quad,
+						Enum.EasingDirection.Out, 0, false, 7), { TextTransparency = 1 })
+					hintFade:Play()
+				end
+			end
 		end,
 		toast = function(title, detail, tint, glyph)
+			if not toastFits or (touch and gui:GetAttribute("OnboardingOwnsObjective")) then
+				return
+			end
 			sequence += 1
 			local id = sequence
+			if toastFade then
+				toastFade:Cancel()
+			end
 			toastTitle.Text, toastDetail.Text = title, detail
 			toastLine.Color, toastGlyph.TextColor3, toastGlyph.Text = tint, tint, glyph
+			toast.GroupTransparency = 0
 			toast.Visible = true
 			toastMotion.Scale = toastScale * 0.91
 			animate(toastMotion, { Scale = toastScale }, 0.19)
-			task.delay(2.8, function()
-				if id == sequence then
+			toastFade = TweenService:Create(toast, TweenInfo.new(0.25, Enum.EasingStyle.Quad,
+				Enum.EasingDirection.Out, 0, false, 2.55), { GroupTransparency = 1 })
+			toastFade.Completed:Connect(function(state)
+				if id == sequence and state == Enum.PlaybackState.Completed then
 					toast.Visible = false
 				end
 			end)
+			toastFade:Play()
 		end,
 	}
 end

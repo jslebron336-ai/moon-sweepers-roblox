@@ -1,8 +1,10 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
-local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
+local DispatchLayout = require(script.Parent.DispatchLayout)
+local hudText = require(script.Parent.HudText)
 local player = Players.LocalPlayer
 local remote = ReplicatedStorage:WaitForChild("MoonSweepers"):WaitForChild("MissionCalendar")
 local rgb = Color3.fromRGB
@@ -44,34 +46,48 @@ local screen = make("ScreenGui", player:WaitForChild("PlayerGui"), {
 	Name = "Lunar Dispatch", ResetOnSpawn = false, DisplayOrder = 8, ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
 })
 local layout = make("Frame", screen, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
-local badge = button(layout, 0, 0, 110, 48, "DISPATCH")
-badge.AnchorPoint = Vector2.new(0.5, 0)
-badge.Position = UDim2.new(0.5, 0, 0, 8)
-make("UIStroke", badge, { Color = cyan, Transparency = 0.5 })
+local badge = button(layout, 0, 0, DispatchLayout.ButtonWidth, DispatchLayout.ButtonHeight, "")
+badge.BackgroundColor3 = gold
+make("UIStroke", badge, { Color = rgb(255, 232, 179), Thickness = 1.5 })
+local emblem = label(badge, 10, 0, 22, 48, "▤", 19, navy, true)
+emblem.Active = false
+local shortcutText = label(badge, 34, 0, 70, 48, hudText("hud.dispatch"), 13, navy, true)
+shortcutText:SetAttribute("Localized", true)
+shortcutText.AutoLocalize = false
+local claimDot = make("Frame", badge, {
+	Size = UDim2.fromOffset(10, 10), Position = UDim2.new(1, -6, 0, 0), AnchorPoint = Vector2.new(0.5, 0.5),
+	BackgroundColor3 = rgb(139, 255, 158), BorderSizePixel = 0, Visible = false,
+})
+rounded(claimDot, 5)
+make("UIStroke", claimDot, { Color = navy, Thickness = 2 })
 
 local overlay = make("Frame", layout, {
-	Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(4, 8, 19), BackgroundTransparency = 0.24,
+	Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(4, 8, 19), BackgroundTransparency = 0.47,
 	BorderSizePixel = 0, Active = true, Visible = false,
 })
+local outside = {}
+for i = 1, 4 do
+	outside[i] = make("TextButton", overlay, {
+		BackgroundTransparency = 1, Text = "", AutoButtonColor = false, Selectable = false,
+	})
+end
 local card = make("Frame", overlay, {
 	Size = UDim2.fromOffset(372, 302), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5),
-	BackgroundColor3 = navy, BorderSizePixel = 0,
+	BackgroundColor3 = navy, BorderSizePixel = 0, Active = true, ZIndex = 2,
 })
 rounded(card, 16)
 make("UIStroke", card, { Color = rgb(78, 114, 143), Thickness = 1.5 })
 make("UIGradient", card, { Color = ColorSequence.new(pale, rgb(164, 195, 228)), Rotation = 58 })
 local scale = make("UIScale", card, { Scale = 1 })
-local function fit()
-	local view = layout.AbsoluteSize
-	scale.Scale = math.clamp(math.min((view.X - 20) / 372, (view.Y - 12) / 302), 0.5, 1)
-end
-layout:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
-fit()
-
-label(card, 16, 9, 266, 20, "LUNAR OUTPOST / MISSION CONTROL", 11, cyan, true)
-label(card, 16, 28, 266, 32, "Lunar Dispatch", 25, pale, true)
+local header = make("Frame", card, {
+	Position = UDim2.fromOffset(8, 6), Size = UDim2.fromOffset(356, 48), BackgroundColor3 = cyan, BorderSizePixel = 0,
+})
+rounded(header, 11)
+local kicker = label(card, 16, 9, 266, 20, "LUNAR OUTPOST / MISSION CONTROL", 11, cyan, true)
+local heading = label(card, 16, 28, 266, 32, "Lunar Dispatch", 25, pale, true)
 local close = button(card, 306, 12, 52, 48, "×")
 close.TextSize = 24
+close.BackgroundColor3 = rgb(157, 45, 65)
 local dailyTab = button(card, 16, 68, 166, 44, "DAILY REWARD")
 local rankTab = button(card, 190, 68, 166, 44, "GLOBAL RANKS")
 local daily = make("Frame", card, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
@@ -86,13 +102,58 @@ local boardTitle = label(ranking, 16, 116, 340, 27, "Lifetime lunar dust swept",
 local rows = {}
 for i = 1, 5 do
 	local y = 146 + (i - 1) * 25
-	label(ranking, 16, y, 32, 24, tostring(i), 12, if i == 1 then gold else cyan, true)
+	local place = label(ranking, 16, y, 32, 24, tostring(i), 12, if i == 1 then gold else cyan, true)
 	local name = label(ranking, 52, y, 201, 24, "—", 13, pale, false)
+	name:SetAttribute("LocalizationSkip", true)
 	local dust = label(ranking, 256, y, 100, 24, "", 13, pale, true)
 	dust.TextXAlignment = Enum.TextXAlignment.Right
-	rows[i] = { name = name, dust = dust }
+	rows[i] = { place = place, name = name, dust = dust }
 end
 local lifetime = label(ranking, 16, 275, 340, 22, "Ranks refresh about once a minute", 11, muted, false)
+
+local function moveToY(gui, y)
+	gui.Position = UDim2.fromOffset(gui.Position.X.Offset, y)
+end
+
+local function fit()
+	local view = layout.AbsoluteSize
+	local compact = DispatchLayout.compact(UserInputService.TouchEnabled, view.X, view.Y)
+	local height, panelScale = DispatchLayout.panel(view.X, view.Y, compact)
+	card.Size = UDim2.fromOffset(372, height)
+	scale.Scale = panelScale
+	local halfWidth, halfHeight = 186 * panelScale, height * panelScale / 2
+	outside[1].Size = UDim2.new(1, 0, 0.5, -halfHeight)
+	outside[2].Position, outside[2].Size = UDim2.new(0, 0, 0.5, halfHeight), outside[1].Size
+	outside[3].Position, outside[3].Size = UDim2.new(0, 0, 0.5, -halfHeight), UDim2.new(0.5, -halfWidth, 0, 2 * halfHeight)
+	outside[4].Position, outside[4].Size = UDim2.new(0.5, halfWidth, 0.5, -halfHeight), outside[3].Size
+	badge.AnchorPoint = Vector2.new(1, 0)
+	badge.Position = UDim2.new(1, -DispatchLayout.buttonRight(view.X, view.Y, compact), 0,
+		DispatchLayout.buttonTop(view.X, view.Y, compact))
+	header.Visible = compact
+	heading.TextColor3 = if compact then navy else pale
+	close.Size = UDim2.fromOffset(52, if compact then 44 else 48)
+	moveToY(close, if compact then 8 else 12)
+	kicker.Visible = not compact
+	moveToY(heading, if compact then 15 else 28)
+	moveToY(dailyTab, if compact then 60 else 68)
+	moveToY(rankTab, if compact then 60 else 68)
+	moveToY(title, if compact then 111 else 120)
+	moveToY(streak, if compact then 141 else 154)
+	moveToY(detail, if compact then 163 else 181)
+	moveToY(claim, if compact then 190 else 219)
+	claim.Size = UDim2.fromOffset(340, if compact then 44 else 52)
+	moveToY(countdown, if compact then 236 else 276)
+	moveToY(boardTitle, if compact then 105 else 116)
+	for i, row in rows do
+		local y = if compact then 130 + (i - 1) * 21 else 146 + (i - 1) * 25
+		for _, item in row do
+			moveToY(item, y)
+		end
+	end
+	moveToY(lifetime, if compact then 235 else 275)
+end
+layout:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+fit()
 
 local reward, board, total
 local preview = false
@@ -108,7 +169,7 @@ end
 
 local function render()
 	local available = reward and not reward.claimed
-	badge.TextColor3 = if available then cyan else pale
+	claimDot.Visible = available == true
 	claim.Active = available == true and not waiting
 	claim.Interactable = claim.Active
 	claim.BackgroundColor3 = if claim.Active then cyan else blue
@@ -168,16 +229,16 @@ badge.Activated:Connect(function()
 	backpackWasEnabled = StarterGui:GetCoreGuiEnabled(Enum.CoreGuiType.Backpack)
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
 	overlay.Visible = true
-	card.Position = UDim2.new(0.5, 0, 0.5, 7)
-	TweenService:Create(card, TweenInfo.new(0.17, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Position = UDim2.fromScale(0.5, 0.5),
-	}):Play()
 	send("open")
 end)
-close.Activated:Connect(function()
+local function closeDispatch()
 	overlay.Visible = false
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, backpackWasEnabled)
-end)
+end
+close.Activated:Connect(closeDispatch)
+for _, backdrop in outside do
+	backdrop.Activated:Connect(closeDispatch)
+end
 dailyTab.Activated:Connect(function()
 	selectDaily(true)
 end)

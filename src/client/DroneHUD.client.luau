@@ -208,9 +208,11 @@ end
 local function fit()
 	local size = layout.AbsoluteSize
 	scale.Scale = math.clamp(math.min((size.X - 20) / 350, (size.Y - 12) / 282), 0.84, 1)
-	local portrait = size.X < 525
+	local portrait = size.X < 660 and size.Y >= 420
 	status.AnchorPoint = if portrait then Vector2.new(0.5, 1) else Vector2.new(1, 0)
-	status.Position = if portrait then UDim2.new(0.5, 0, 1, -174) else UDim2.new(1, -14, 0, if size.Y < 450 then 14 else 95)
+	status.Position = if portrait then UDim2.new(0.5, 0, 1, -174)
+		elseif size.X < 660 then UDim2.new(1, -14, 0, 136)
+		else UDim2.new(1, -14, 0, if size.Y < 450 then 64 else 95)
 end
 
 layout:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)

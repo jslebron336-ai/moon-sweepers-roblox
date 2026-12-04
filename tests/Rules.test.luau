@@ -307,14 +307,30 @@ assert(OnboardingSteps.current(progress) == nil)
 print("Moon Sweepers onboarding milestone order: all assertions passed")
 
 local OnboardingLayout = require("../src/client/OnboardingLayout")
-for _, size in {{780, 320}, {850, 355}, {390, 740}, {570, 260}} do
-	local x, y, width, height, compact, bottom = OnboardingLayout.fit(size[1], size[2], true)
+local DispatchLayout = require("../src/client/DispatchLayout")
+for _, size in {{780, 320}, {850, 355}, {390, 740}, {570, 260}, {660, 260}} do
+	local top = DispatchLayout.buttonTop(size[1], size[2], true)
+	local right = DispatchLayout.onboardingRight(size[1], size[2], true)
+	local x, y, width, height, compact, bottom = OnboardingLayout.fit(size[1], size[2], true, right)
 	assert(compact and width >= 258 and x >= 8 and x + width <= size[1] - 8)
 	assert(bottom and y + height <= bottom and bottom < size[2] - 166)
+	local buttonRight = DispatchLayout.buttonRight(size[1], size[2], true)
+	assert(y + height <= top or y >= top + DispatchLayout.ButtonHeight or x + width <= size[1] - DispatchLayout.ButtonWidth - buttonRight)
 	if size[1] >= 780 then
 		assert(y == 8 and x > 9 + 316 * math.clamp(size[2] / 470, 0.71, 1))
 	end
+	local modalHeight, modalScale = DispatchLayout.panel(size[1], size[2], DispatchLayout.compact(true, size[1], size[2]))
+	assert(modalHeight == 260 and modalHeight * modalScale <= size[2] - 24 and 372 * modalScale <= size[1] - 28)
 end
-local desktopX, desktopY, desktopWidth, desktopHeight, desktopCompact = OnboardingLayout.fit(1280, 720, false)
+assert(DispatchLayout.ButtonHeight >= 44 and DispatchLayout.ButtonWidth >= 44)
+local desktopX, desktopY, desktopWidth, desktopHeight, desktopCompact = OnboardingLayout.fit(1280, 720, false, 1152)
 assert(desktopX == 478 and desktopY == 12 and desktopWidth == 324 and desktopHeight == 76 and not desktopCompact)
 print("Moon Sweepers onboarding layout clears mobile controls: all assertions passed")
+
+local split, statusOffset, statusFits = DispatchLayout.mobileStatus(850, 355, 355 / 470, true, true)
+assert(split and statusFits and statusOffset >= 62 + 76 + 8)
+local compactSplit, _, compactStatus = DispatchLayout.mobileStatus(570, 260, 0.71, true, true)
+assert(compactSplit and not compactStatus)
+local narrowSplit, narrowOffset = DispatchLayout.mobileStatus(340, 720, 0.71, true, true)
+assert(not narrowSplit and narrowOffset >= 122 + 44 + 8)
+print("Moon Sweepers dispatch and mobile status layout: all assertions passed")
