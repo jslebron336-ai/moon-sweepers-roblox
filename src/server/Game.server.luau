@@ -1,0 +1,232 @@
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
+local Rules = require(shared.Rules)
+local World = require(script.Parent.World)
+
+local function create(className, name, parent, value)
+	local instance = Instance.new(className)
+	instance.Name = name
+	if value ~= nil then
+		instance.Value = value
+	end
+	instance.Parent = parent
+	return instance
+end
+
+local sweep = create("RemoteEvent", "Sweep", shared)
+local notify = create("RemoteEvent", "Notify", shared)
+local tiles, depot, toolShop, packShop, spawn = World.build(Rules.TileSize)
+local cleanedTiles = create("IntValue", "CleanedTiles", shared, 0)
+create("IntValue", "TotalTiles", shared, #tiles)
+local players = {}
+
+local function toolPart(tool, name, position, size, color, material)
+	local part = create("Part", name, tool)
+	part.Size = size
+	part.CFrame = position
+	part.Color = color
+	part.Material = material
+	part.CanCollide = false
+	part.CanTouch = false
+	part.Massless = true
+	return part
+end
+
+local function giveSweeper(player, state, character)
+	local backpack = player:WaitForChild("Backpack")
+	if players[player] ~= state or player.Character ~= character then
+		return
+	end
+
+	local previous = state.sweeper
+	local wasEquipped = previous and previous.Parent == character
+	if previous then
+		previous:Destroy()
+	end
+
+	local sweeper = Instance.new("Tool")
+	local level = state.toolLevel.Value
+	sweeper.Name = Rules.Tools[level].name
+	sweeper.ToolTip = "Equip and hold to sweep the lunar field"
+	sweeper.CanBeDropped = false
+	sweeper:SetAttribute("MoonSweeper", true)
+	local size = level == 1 and Vector3.new(0.18, 0.18, 1.5) or Vector3.new(0.28, 0.28, 3.5)
+	local handle = toolPart(sweeper, "Handle", CFrame.new(), size, Color3.fromRGB(114, 242, 226), Enum.Material.SmoothPlastic)
+	local head = toolPart(sweeper, "Brush head", CFrame.new(0, -0.12, -size.Z / 2),
+		Vector3.new(({0.35, 1.2, 1.8})[level], 0.3, 0.55), Color3.fromRGB(255, 200, 102), Enum.Material.SmoothPlastic)
+	local weld = create("WeldConstraint", "Brush weld", head)
+	weld.Part0 = handle
+	weld.Part1 = head
+	state.sweeper = sweeper
+	sweeper.Parent = backpack
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if wasEquipped and humanoid then
+		humanoid:EquipTool(sweeper)
+	end
+end
+
+local function addPlayer(player)
+	if players[player] then
+		return
+	end
+	local stats = create("Folder", "leaderstats", player)
+	local inventory = create("Folder", "MoonInventory", player)
+	local state = {
+		credits = create("IntValue", "Credits", stats, 0),
+		dust = create("IntValue", "Dust", stats, 0),
+		toolLevel = create("IntValue", "ToolLevel", inventory, 1),
+		packLevel = create("IntValue", "PackLevel", inventory, 1),
+		lastSweep = -math.huge,
+	}
+	players[player] = state
+	player.RespawnLocation = spawn
+	player.CharacterAdded:Connect(function(character)
+		giveSweeper(player, state, character)
+	end)
+	if player.Character then
+		giveSweeper(player, state, player.Character)
+	end
+end
+
+local function livingRoot(player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if humanoid and humanoid.Health > 0 and root then
+		return root
+	end
+	return nil
+end
+
+Players.PlayerAdded:Connect(addPlayer)
+Players.PlayerRemoving:Connect(function(player)
+	players[player] = nil
+end)
+for _, player in Players:GetPlayers() do
+	task.spawn(addPlayer, player)
+end
+
+local function broadcast(message)
+	notify:FireAllClients(message)
+end
+
+local function restartField()
+	for _, tile in tiles do
+		tile.remaining = tile.original
+		World.paint(tile)
+	end
+	cleanedTiles.Value = 0
+	broadcast("FRESH DUST DETECTED  /  FIELD REOPENED")
+end
+
+sweep.OnServerEvent:Connect(function(player)
+	local state = players[player]
+	if not state or not state.sweeper or not player.Character or state.sweeper.Parent ~= player.Character then
+		return
+	end
+
+	local now = os.clock()
+	if now - state.lastSweep < Rules.SweepInterval then
+		return
+	end
+	state.lastSweep = now
+
+	local root = livingRoot(player)
+	if not root then
+		return
+	end
+	local dust = state.dust.Value
+	local capacity = Rules.Packs[state.packLevel.Value].capacity
+	if dust >= capacity or cleanedTiles.Value == #tiles then
+		return
+	end
+
+	local position = root.Position
+	local flat = Vector3.new(position.X, 0, position.Z)
+	if math.abs(position.Y) > 9 then
+		return
+	end
+	local facing = root.CFrame.LookVector
+	local target = flat + Vector3.new(facing.X, 0, facing.Z) * 4
+	local tool = Rules.Tools[state.toolLevel.Value]
+	local candidates = {}
+	for _, tile in tiles do
+		if tile.remaining > 0 then
+			local p = tile.part.Position
+			local center = Vector3.new(p.X, 0, p.Z)
+			if (center - flat).Magnitude <= tool.reach then
+				table.insert(candidates, { tile = tile, distance = (center - target).Magnitude })
+			end
+		end
+	end
+	table.sort(candidates, function(a, b)
+		return a.distance < b.distance
+	end)
+
+	local cleaned = 0
+	for i = 1, math.min(tool.tiles, #candidates) do
+		local tile = candidates[i].tile
+		local collected = Rules.collect(dust, capacity, tile.remaining)
+		if collected == 0 then
+			break
+		end
+		dust += collected
+		tile.remaining -= collected
+		World.paint(tile)
+		if tile.remaining == 0 then
+			cleaned += 1
+		end
+	end
+	state.dust.Value = dust
+	if cleaned > 0 then
+		cleanedTiles.Value += cleaned
+		if cleanedTiles.Value == #tiles then
+			broadcast("SECTOR CLEAN  /  NEW DUST IN 12 SECONDS")
+			task.delay(12, restartField)
+		end
+	end
+end)
+
+local function onStation(prompt, action)
+	prompt.Triggered:Connect(function(player)
+		local state = players[player]
+		local root = livingRoot(player)
+		if state and root and (root.Position - prompt.Parent.Position).Magnitude <= prompt.MaxActivationDistance + 1 then
+			action(player, state)
+		end
+	end)
+end
+
+onStation(depot, function(player, state)
+	if state.dust.Value == 0 then
+		notify:FireClient(player, "DEPOT  /  NO DUST TO SELL")
+		return
+	end
+	local income = Rules.sale(state.dust.Value)
+	state.dust.Value = 0
+	state.credits.Value += income
+	notify:FireClient(player, string.format("SHIPMENT SENT  /  +%d CR", income))
+end)
+
+local function upgrade(player, state, level, upgrades, label)
+	local newLevel, credits, reason = Rules.purchase(level.Value, state.credits.Value, upgrades)
+	if reason then
+		notify:FireClient(player, label .. "  /  " .. reason)
+		return false
+	end
+	level.Value = newLevel
+	state.credits.Value = credits
+	notify:FireClient(player, string.format("%s  /  LEVEL %d INSTALLED", label, newLevel))
+	return true
+end
+
+onStation(toolShop, function(player, state)
+	if upgrade(player, state, state.toolLevel, Rules.Tools, "SWEEPER") then
+		giveSweeper(player, state, player.Character)
+	end
+end)
+
+onStation(packShop, function(player, state)
+	upgrade(player, state, state.packLevel, Rules.Packs, "BACKPACK")
+end)
