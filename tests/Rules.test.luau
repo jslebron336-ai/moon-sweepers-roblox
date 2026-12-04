@@ -554,26 +554,48 @@ print("Moon Sweepers safe dock, jump and cargo layout: all assertions passed")
 
 do
 	local function check(x, y, expectedX, expectedY, obstacles)
-		local px, py = MissionLayout.waypointCenter(x, y, 120, 60, 0, 0, 600, 400, obstacles)
-		assert(px == expectedX and py == expectedY)
+		local px, py, width, height, caption = MissionLayout.waypointPlacement(x, y, 0, 0, 600, 400, obstacles)
+		assert(px == expectedX and py == expectedY and width == 166 and height == 72 and caption)
 	end
-	check(250, 150, 250, 218, {{200, 100, 100, 80}})
-	check(250, 170, 250, 265, {{200, 100, 100, 80}, {200, 200, 100, 27}, {355, 10, 130, 340}})
+	check(250, 150, 250, 224, {{200, 100, 100, 80}})
+	check(250, 170, 250, 271, {{200, 100, 100, 80}, {200, 200, 100, 27}, {355, 10, 130, 340}})
 	check(250, 150, 250, 150, {{200, 100, 0, 80}})
-	check(590, 390, 532, 362, {})
-	check(250, 150, 250, 150, {{0, 0, 600, 400}})
+	check(590, 390, 509, 356, {})
+
+	local width, height = 678, 281
+	local statsScale = MobileActionLayout.statsScale(width, height, 9, 316)
+	local dockWidth, dockRight = MissionLayout.DockWidth, MissionLayout.DockRight
+	local _, _, _, dockHeight = MissionLayout.dockGrid(160, true, 5)
+	local autoRight, bottomInset, _, _, autoSize = MobileActionLayout.fit(width, height)
+	local cardTop = 20 + 62 + 39
+	local pillX, pillBottom, pillWidth = MissionLayout.cargoPlacement(width, height, 75, false,
+		9 + 316 * statsScale, cardTop + 175 * statsScale, autoRight - autoSize)
 	local galaxyHud = {
-		{9, 8, 220, 120}, {235, 6, 258, 35}, {235, 46, 290, 62},
-		{539, 8, 128, 140}, {235, 178, 155, 27}, {270, 214, 136, 58},
-		{450, 181, 66, 66}, {402, 195, 45, 45},
+		{9, cardTop, 316 * statsScale, 175 * statsScale},
+		{width / 2 - 144, 5, 288, 39}, {width / 2 - 164, 51, 328, 62},
+		{width - dockRight - dockWidth, 8, dockWidth, dockHeight},
+		{pillX - pillWidth / 2, pillBottom - 27, pillWidth, 27},
+		{width / 2 - 68, height - 66, 66, 58}, {width / 2 + 2, height - 66, 66, 58},
+		{autoRight - autoSize, height - bottomInset - autoSize, autoSize, autoSize},
 	}
-	for _, p in {{270, 88}, {570, 127}, {290, 191}, {315, 245}, {485, 219}} do
-		local px, py = MissionLayout.waypointCenter(p[1], p[2], 166, 72, 0, 0, 677, 280, galaxyHud)
-		assert(px >= 91 and px <= 586 and py >= 44 and py <= 236)
+	for _, p in {{270, 88}, {570, 127}} do
+		local px, py, w, h, caption = MissionLayout.waypointPlacement(p[1], p[2], 0, 0, width, height, galaxyHud)
+		assert(w == 124.5 and h == 54 and caption)
+		assert(px ~= p[1] or py ~= p[2])
+		assert(px - w / 2 >= 8 and px + w / 2 <= width - 8 and py - h / 2 >= 8 and py + h / 2 <= height - 8)
 		for _, rect in galaxyHud do
-			assert(not MissionLayout.overlaps(px - 83, py - 36, 166, 72, table.unpack(rect)))
+			assert(not MissionLayout.overlaps(px - w / 2, py - h / 2, w, h, table.unpack(rect)))
 		end
 	end
+	local _, _, compactWidth, _, compactCaption = MissionLayout.waypointPlacement(64, 32, 0, 0, 128, 64, {})
+	assert(compactWidth == 166 * 0.6 and compactCaption)
+	local _, _, arrowWidth, _, arrowCaption = MissionLayout.waypointPlacement(40, 35, 0, 0, 80, 70, {})
+	assert(arrowWidth == 38 and not arrowCaption)
+	local px, py, fallbackWidth, _, fallbackCaption = MissionLayout.waypointPlacement(50, 40, 0, 0, 150, 80,
+		{{0, 0, 120, 80}, {0, 0, 110, 80}})
+	assert(px == 131 and py == 40 and fallbackWidth == 38 and not fallbackCaption)
+	local fullyCoveredX, fullyCoveredY = MissionLayout.waypointPlacement(50, 40, 0, 0, 150, 80, {{0, 0, 150, 80}})
+	assert(fullyCoveredX ~= 50 or fullyCoveredY ~= 40)
 end
 print("Moon Sweepers waypoint and HUD avoidance: all assertions passed")
 
