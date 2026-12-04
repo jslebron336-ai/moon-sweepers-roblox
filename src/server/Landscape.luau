@@ -20,11 +20,6 @@ function Landscape.light()
 	Lighting.EnvironmentDiffuseScale = 0.22
 	Lighting.EnvironmentSpecularScale = 0.30
 	Lighting.FogEnd = 100000
-	for _, effect in Lighting:GetChildren() do
-		if effect:IsA("Atmosphere") then
-			effect:Destroy()
-		end
-	end
 
 	local bloom = Instance.new("BloomEffect")
 	bloom.Intensity = 0.13

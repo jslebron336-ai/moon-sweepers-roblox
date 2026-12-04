@@ -1,4 +1,5 @@
 local Landscape = require(script.Parent.Landscape)
+local LunarSky = require(script.Parent.LunarSky)
 
 local World = {}
 local rng = Random.new(40721)
@@ -201,11 +202,13 @@ local function buildZone(moon, definition, tileSize)
 end
 
 function World.build(tileSize, zoneDefinitions, rebirthBonus)
+	LunarSky.configureLighting()
 	Landscape.light()
 
 	local moon = Instance.new("Folder")
 	moon.Name = "Lunar Outpost 07"
 	moon.Parent = workspace
+	LunarSky.buildBackdrop(moon)
 
 	part(moon, "Outpost deck", Vector3.new(90, 0.4, 31), Vector3.new(0, 0.1, -19), metal, Enum.Material.DiamondPlate)
 	for x = -36, 36, 18 do

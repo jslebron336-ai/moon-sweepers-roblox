@@ -9,10 +9,18 @@ local sweep = shared:WaitForChild("Sweep")
 local notify = shared:WaitForChild("Notify")
 local totalTiles = shared:WaitForChild("TotalTiles")
 local cleanedTiles = shared:WaitForChild("CleanedTiles")
-local stats = player:WaitForChild("leaderstats")
+local stats = player:WaitForChild("leaderstats", 30)
+if not stats then
+	warn("Moon Sweepers: HUD could not find leaderstats.")
+	return
+end
 local inventory = player:WaitForChild("MoonInventory")
-local dust = stats:WaitForChild("Dust")
-local credits = stats:WaitForChild("Credits")
+local dust = stats:WaitForChild("Dust", 30)
+local credits = stats:WaitForChild("Credits", 30)
+if not dust or not credits then
+	warn("Moon Sweepers: HUD could not find Dust or Credits.")
+	return
+end
 local toolLevel = inventory:WaitForChild("ToolLevel")
 local packLevel = inventory:WaitForChild("PackLevel")
 
