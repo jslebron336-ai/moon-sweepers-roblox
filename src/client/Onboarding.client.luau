@@ -51,7 +51,8 @@ local function render()
 	local title, detail, params
 	if step == 1 then
 		title, targetKey = "collect", "Dust"
-		detail = if UserInputService.PreferredInput == Enum.PreferredInput.Touch then "collect.touch" else "collect.desktop"
+		detail = if UserInputService.PreferredInput == Enum.PreferredInput.Touch and gui:GetAttribute("MoveToSweep") ~= false
+			then "collect.touch" else "collect.desktop"
 	elseif step == 2 then
 		title, detail, targetKey = "sell", if full then "sell.walk" else "sell.hint", supply
 	elseif step == 3 then
@@ -78,6 +79,7 @@ for _, value in {dust, credits, pack, tool} do
 	table.insert(connections, value.Changed:Connect(render))
 end
 table.insert(connections, player:GetAttributeChangedSignal("OnboardingProgress"):Connect(render))
+table.insert(connections, gui:GetAttributeChangedSignal("MoveToSweep"):Connect(render))
 table.insert(connections, UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(render))
 table.insert(connections, view.dismiss:Connect(finish))
 table.insert(connections, RunService.RenderStepped:Connect(function()
@@ -97,6 +99,6 @@ table.insert(connections, RunService.RenderStepped:Connect(function()
 			end
 		end
 	end
-	view.point(target, stationName ~= nil and stationPresentation ~= nil)
+	view.point(target, stationName ~= nil)
 end))
 render()

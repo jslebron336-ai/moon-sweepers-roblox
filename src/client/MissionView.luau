@@ -196,10 +196,11 @@ function View.create(playerGui, touch)
 	local function fitControls()
 		local size = viewport.AbsoluteSize
 		local split, statusOffset, statusFits = DispatchLayout.mobileStatus(size.X, size.Y, hudScale.Scale, action.Visible, touch and roundAction)
+		local sweepCenter = if split then DispatchLayout.sweepCenter(size.X) else size.X * 0.5
 		action.ClipsDescendants = split
 		action.Size = if split then pos(76, 76) else pos(216, 54)
 		actionCorner.CornerRadius = if split then UDim.new(0.5, 0) else UDim.new(0, 12)
-		action.Position = UDim2.new(0.5, if split then 64 else 0, 1, if touch then -62 else -68)
+		action.Position = UDim2.new(0, sweepCenter, 1, if touch then -62 else -68)
 		primary.Size = if split then pos(66, 42) else pos(200, 22)
 		primary.Position = if split then pos(5, 15) else pos(8, if secondary.Visible then 6 else 15)
 		primary.TextWrapped = split
@@ -207,7 +208,8 @@ function View.create(playerGui, touch)
 		holdWidth = if split then 46 else 198
 		holdBar.Position = if split then pos(15, 58) else pos(9, 49)
 		autoSweep.Size = if split then pos(120, 44) else pos(168, 44)
-		autoSweep.Position = UDim2.new(0.5, if split then -47 else 0, 1, if split then -78 elseif action.Visible then -122 else -62)
+		autoSweep.Position = UDim2.new(0, if split then sweepCenter - 111 else sweepCenter, 1,
+			if split then -78 elseif action.Visible then -122 else -62)
 		cargoStatus.Position = UDim2.new(0.5, 0, 1, -statusOffset)
 		cargoStatus.Visible = statusText ~= nil and statusFits
 	end

@@ -26,6 +26,10 @@ function Layout.cameraTop(width: number): number
 	return if width >= 650 then 8 else 84
 end
 
+function Layout.sweepCenter(width: number): number
+	return math.min(width * 0.78, width - 150)
+end
+
 function Layout.mobileStatus(width: number, height: number, scale: number, actionVisible: boolean, isSweep: boolean): (boolean, number, boolean)
 	local split = isSweep and width >= 370
 	local offset = if split then 146 elseif actionVisible then 174 else 114

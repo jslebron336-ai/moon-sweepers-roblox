@@ -161,6 +161,7 @@ local function action()
 end
 
 local function render()
+	hud.gui:SetAttribute("MoveToSweep", autoEnabled)
 	local capacity = Rules.Packs[packLevel.Value].capacity
 	local full = dust.Value >= capacity
 	local objective = if full then "hud.next.sell"

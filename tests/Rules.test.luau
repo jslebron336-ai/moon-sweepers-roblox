@@ -470,6 +470,10 @@ print("Moon Sweepers onboarding layout clears mobile controls: all assertions pa
 
 local split, statusOffset, statusFits = DispatchLayout.mobileStatus(850, 370, 370 / 470, true, true)
 assert(split and statusFits and statusOffset >= 62 + 76 + 8)
+for _, width in {370, 570, 780, 850} do
+	local center = DispatchLayout.sweepCenter(width)
+	assert(center - 111 - 60 >= 0 and width - center - 38 >= 112)
+end
 local compactSplit, _, compactStatus = DispatchLayout.mobileStatus(570, 260, 0.71, true, true)
 assert(compactSplit and not compactStatus)
 local narrowSplit, narrowOffset = DispatchLayout.mobileStatus(340, 720, 0.71, true, true)
