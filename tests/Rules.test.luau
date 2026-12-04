@@ -4,6 +4,7 @@ local CosmeticsConfig = require("../src/shared/CosmeticsConfig")
 local CosmeticsReceipts = require("../src/server/CosmeticsReceipts")
 local DroneConfig = require("../src/shared/DroneConfig")
 local FriendCache = require("../src/server/FriendCache")
+local RegolithTrail = require("../src/server/RegolithTrail")
 
 local dust = 0
 local credits = 0
@@ -223,3 +224,14 @@ assert(not cache.get(10)[30] and lookups == 3)
 now = 70
 assert(cache.get(10)[30] and lookups == 4, "Retry after a temporary lookup failure")
 print("Moon Sweepers friendship cache: all assertions passed")
+
+local tileSize = Rules.TileSize
+local _, _, uncut = RegolithTrail.style(4, 4, tileSize, 0)
+local partialWidth, partialDepth, partial = RegolithTrail.style(3, 4, tileSize, 0)
+local width, depth, full = RegolithTrail.style(0, 4, tileSize, 0)
+assert(uncut == 1 and partial < uncut and full < partial, "Trail darkens with actual dust removal")
+assert(partialWidth < width and partialDepth < depth, "Partial sweeping leaves a narrower mark")
+assert(width > tileSize and depth > tileSize, "Neighboring cleared cells can form a continuous stroke")
+local u, v = RegolithTrail.topOffset(8, -16, 6)
+assert(u == 96 and v == 48, "A Roblox top face maps image axes to negative Z and positive X")
+print("Moon Sweepers regolith trail: all assertions passed")
