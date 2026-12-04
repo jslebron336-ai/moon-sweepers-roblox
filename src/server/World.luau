@@ -1,5 +1,6 @@
 local Landscape = require(script.Parent.Landscape)
 local LunarSky = require(script.Parent.LunarSky)
+local RegolithTrail = require(script.Parent.RegolithTrail)
 
 local World = {}
 local rng = Random.new(40721)
@@ -11,8 +12,8 @@ local ice = Color3.fromRGB(92, 238, 227)
 local amber = Color3.fromRGB(255, 200, 102)
 local lilac = Color3.fromRGB(190, 162, 255)
 local lime = Color3.fromRGB(195, 249, 120)
-local bareRegolith = Color3.fromRGB(163, 158, 152)
-local fineRegolith = Color3.fromRGB(194, 188, 178)
+local trailColor = Color3.fromRGB(52, 49, 48)
+local pixelsPerStud = 6
 
 local function part(parent, name, size, position, color, material)
 	local p = Instance.new("Part")
@@ -147,13 +148,35 @@ local function landing(x, z, direction)
 	return CFrame.lookAt(position, position + Vector3.new(0, 0, direction))
 end
 
+local function dustSurface(parent, definition, tileSize)
+	local width = (definition.columns + 1) * tileSize
+	local depth = (definition.rows + 1) * tileSize
+	local centerZ = definition.firstRowZ + (definition.rows - 1) * tileSize / 2
+	local position = Vector3.new(definition.centerX, 0.78, centerZ)
+	local surface = part(parent, "Regolith trail surface", Vector3.new(width, 0.02, depth), position, trailColor)
+	surface.Transparency = 1
+	surface.CastShadow = false
+	surface.CanCollide = false
+	surface.CanTouch = false
+	surface.CanQuery = false
+
+	local canvas = Instance.new("SurfaceGui")
+	canvas.Name = "Exposed regolith"
+	canvas.Face = Enum.NormalId.Top
+	canvas.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	canvas.PixelsPerStud = pixelsPerStud
+	canvas.LightInfluence = 1
+	canvas.MaxDistance = 220
+	canvas.Parent = surface
+	return canvas, position
+end
+
 local function buildZone(moon, definition, tileSize)
 	local field = Instance.new("Folder")
 	field.Name = definition.name
 	field.Parent = moon
 	local starter = definition.requiredTool == 1
 	local accent = Color3.fromRGB(table.unpack(definition.accent))
-	local regolith = starter and fineRegolith or fineRegolith:Lerp(accent, 0.22)
 	local centerX, firstRowZ = definition.centerX, definition.firstRowZ
 	local halfWidth = starter and 104 or definition.columns * tileSize / 2 + 8
 	local minZ = starter and -54 or firstRowZ - 20
@@ -179,22 +202,27 @@ local function buildZone(moon, definition, tileSize)
 			accent, Vector3.new(centerX, 4.3, firstRowZ - 1), Vector3.new(21, 1.6, 0.3), Enum.NormalId.Front)
 	end
 
+	local canvas, origin = dustSurface(field, definition, tileSize)
 	for row = 0, definition.rows - 1 do
 		for column = 1, definition.columns do
 			local x = centerX + (column - (definition.columns + 1) / 2) * tileSize
 			local position = Vector3.new(x, 0.06, firstRowZ + row * tileSize)
-			local color = regolith:Lerp(bareRegolith, rng:NextNumber(0, 0.24))
+			local variation = rng:NextNumber(0, 0.1)
 			local quantity = rng:NextInteger(2, 4)
-			local p = part(field, definition.dustName, Vector3.new(tileSize - 0.035, 0.32, tileSize - 0.035),
-				position, color, Enum.Material.Ground)
-			p.CanCollide = false
-			p.CastShadow = false
-			local edgeDistance = math.min(row, definition.rows - 1 - row, column - 1, definition.columns - column)
+			local stamp = Instance.new("ImageLabel")
+			stamp.Name = "Brush mark"
+			stamp.AnchorPoint = Vector2.new(0.5, 0.5)
+			local u, v = RegolithTrail.topOffset(position.X - origin.X, position.Z - origin.Z, pixelsPerStud)
+			stamp.Position = UDim2.new(0.5, u, 0.5, v)
+			stamp.BackgroundTransparency = 1
+			stamp.Image = "rbxasset://textures/glow.png"
+			stamp.ImageColor3 = trailColor:Lerp(accent, 0.05)
+			stamp.Visible = false
+			stamp.Parent = canvas
 			local tile = {
-				part = p, remaining = quantity, original = quantity, dustyColor = color,
-				edgeFade = 0.26 * math.clamp(1 - edgeDistance / 2, 0, 1),
+				position = position, remaining = quantity, original = quantity,
+				tileSize = tileSize, variation = variation, stamp = stamp,
 			}
-			World.paint(tile)
 			table.insert(zone.tiles, tile)
 		end
 	end
@@ -273,9 +301,15 @@ function World.findZone(zones, position)
 end
 
 function World.paint(tile)
-	local removed = 1 - tile.remaining / tile.original
-	tile.part.Color = tile.dustyColor:Lerp(bareRegolith, removed * 0.55)
-	tile.part.Transparency = tile.remaining == 0 and 1 or 0.16 + tile.edgeFade + removed * 0.40
+	local stamp = tile.stamp
+	if tile.remaining == tile.original then
+		stamp.Visible = false
+		return
+	end
+	local width, depth, transparency = RegolithTrail.style(tile.remaining, tile.original, tile.tileSize, tile.variation)
+	stamp.Size = UDim2.fromOffset(depth * pixelsPerStud, width * pixelsPerStud)
+	stamp.ImageTransparency = transparency
+	stamp.Visible = true
 end
 
 return World
