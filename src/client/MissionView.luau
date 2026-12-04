@@ -4,6 +4,7 @@ local TweenService = game:GetService("TweenService")
 local MobileActionLayout = require(script.Parent.MobileActionLayout)
 local HudTextFit = require(script.Parent.HudTextFit)
 local HudLocale = require(script.Parent.HudLocale)
+local HudOccluders = require(script.Parent.HudOccluders)
 local T = HudLocale.translate
 
 local L = require(script.Parent.OnboardingText)
@@ -255,7 +256,6 @@ function View.create(playerGui, touch)
 	skip:SetAttribute("Localized", true)
 
 	local fullPill = panel(viewport, 0, 0, 206, 27, navy, 14)
-	fullPill.Name = Layout.FullCargoName
 	fullPill.AnchorPoint = Vector2.new(0.5, 1)
 	fullPill.Visible = false
 	outline(fullPill, warning).Thickness = 2
@@ -302,6 +302,9 @@ function View.create(playerGui, touch)
 	end
 	local sweep, sweepCaption, glowSweep = mobileButton(View.ice)
 	local auto, autoCaption, glowAuto = mobileButton(View.lilac)
+	for _, guiObject in {card, compass, objective, fullPill, sweep, auto} do
+		HudOccluders.add(guiObject)
+	end
 	local showTool = ToolPortrait.mount(sweep, UDim2.fromScale(0.13, 0.02), UDim2.fromScale(0.74, 0.56))
 	new("ImageLabel", auto, {
 		Position = UDim2.fromScale(0.34, 0.10), Size = UDim2.fromScale(0.32, 0.32),
