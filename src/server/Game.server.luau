@@ -3,6 +3,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local Rules = require(shared.Rules)
 local CameraConfig = require(shared.CameraConfig)
+local SweepPattern = require(shared.SweepPattern)
 local Onboarding = require(shared.Onboarding)
 local playerLocale = require(shared.PlayerLocale)
 local World = require(script.Parent.World)
@@ -154,12 +155,17 @@ local function giveSweeper(player, state, character)
 	local sweeper = Instance.new("Tool")
 	local level = state.toolLevel.Value
 	local model = toolModels[level]
+	local config = Rules.Tools[level]
 	local T = playerLocale(player)
-	sweeper.Name = T(Rules.Tools[level].name)
-	sweeper.ToolTip = T("Equip and hold to sweep the lunar field")
+	sweeper.Name = T(config.name)
+	local pattern = config.pattern
+	sweeper.ToolTip = T(if pattern == "Fan" then "Sweep a fan in front of you"
+		elseif pattern == "Pull" then "Equipped vacuum pulls in nearby dust automatically"
+		elseif pattern == "Strip" then "Move faster and sweep a wide strip ahead"
+		else "Equip and hold to sweep the lunar field")
 	sweeper.CanBeDropped = false
 	sweeper:SetAttribute("MoonSweeper", true)
-	sweeper:SetAttribute("MoonSweepReach", Rules.Tools[level].reach)
+	sweeper:SetAttribute("MoonSweepReach", config.reach)
 	local handle = toolPart(sweeper, "Handle", CFrame.new(), model.handle, model.color, level <= 2 and plastic or metal)
 	local headOrigin = CFrame.new(0, 0, -model.handle.Z / 2)
 	local function detailPart(name, frame, size, color, material, shape)
@@ -187,8 +193,24 @@ local function giveSweeper(player, state, character)
 		end
 	end
 	state.sweeper = sweeper
-	sweeper.Parent = backpack
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local bonus = config.speedBonus
+	if humanoid and bonus then
+		local applied = false
+		local function updateSpeed(equipped)
+			if applied ~= equipped then
+				applied = equipped
+				humanoid.WalkSpeed += if equipped then bonus else -bonus
+			end
+		end
+		sweeper:GetPropertyChangedSignal("Parent"):Connect(function()
+			updateSpeed(sweeper.Parent == character)
+		end)
+		sweeper.Destroying:Connect(function()
+			updateSpeed(false)
+		end)
+	end
+	sweeper.Parent = backpack
 	if wasEquipped and humanoid then
 		humanoid:EquipTool(sweeper)
 	end
@@ -371,12 +393,15 @@ local function collectNearby(state, zone, flat, target, sweeper)
 	end
 
 	local candidates = {}
+	local aim = target - flat
+	local facing = if aim.Magnitude > 0 then aim.Unit else Vector3.zAxis
 	for _, tile in zone.tiles do
 		if tile.remaining > 0 then
-			local p = tile.position
-			local center = Vector3.new(p.X, 0, p.Z)
-			if (center - flat).Magnitude <= sweeper.reach then
-				table.insert(candidates, { tile = tile, distance = (center - target).Magnitude })
+			local offset = tile.position - flat
+			local score = SweepPattern.score(sweeper.pattern, sweeper.reach, sweeper.spread,
+				offset.X, offset.Z, facing.X, facing.Z, aim.X, aim.Z)
+			if score then
+				table.insert(candidates, { tile = tile, distance = score })
 			end
 		end
 	end
@@ -460,9 +485,14 @@ cameraPreference.OnServerEvent:Connect(function(player, mode)
 	end
 end)
 
-sweep.OnServerEvent:Connect(function(player, aim)
+local function performSweep(player, aim, passive)
 	local root, state = getPilot(player)
 	if not root or not state.sweeper or state.sweeper.Parent ~= player.Character then
+		return
+	end
+	local level = state.toolLevel.Value
+	local config = Rules.Tools[level]
+	if passive and config.pattern ~= "Pull" then
 		return
 	end
 
@@ -480,7 +510,6 @@ sweep.OnServerEvent:Connect(function(player, aim)
 	if not zone then
 		return
 	end
-	local level = state.toolLevel.Value
 	if not Rules.canEnterZone(level, zone.definition) then
 		moveThroughAirlock(player, root, zone.returnPoint)
 		notifyLocked(player, zone)
@@ -489,15 +518,29 @@ sweep.OnServerEvent:Connect(function(player, aim)
 	local flat = Vector3.new(position.X, 0, position.Z)
 	local facing = root.CFrame.LookVector
 	local target = flat + Vector3.new(facing.X, 0, facing.Z) * 4
-	if typeof(aim) == "Vector2" then
-		local x, z = CameraConfig.clampAim(aim.X - flat.X, aim.Y - flat.Z, Rules.Tools[level].reach)
+	if config.pattern ~= "Pull" and typeof(aim) == "Vector2" then
+		local x, z = CameraConfig.clampAim(aim.X - flat.X, aim.Y - flat.Z, config.reach)
 		if x and z then
 			target = flat + Vector3.new(x, 0, z)
 		end
 	end
-	local hit = collectNearby(state, zone, flat, target, Rules.Tools[level])
+	local hit = collectNearby(state, zone, flat, target, config)
 	if hit then
 		sweep:FireClient(player, hit)
+	end
+end
+
+sweep.OnServerEvent:Connect(function(player, aim)
+	performSweep(player, aim, false)
+end)
+task.spawn(function()
+	while not serverClosing do
+		task.wait(Rules.SweepInterval)
+		for player, state in players do
+			if Rules.Tools[state.toolLevel.Value].pattern == "Pull" then
+				performSweep(player, nil, true)
+			end
+		end
 	end
 end)
 

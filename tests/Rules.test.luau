@@ -3,6 +3,7 @@ local MissionLedger = require("../src/server/MissionLedger")
 local SaveData = require("../src/server/SaveData")
 local CameraConfig = require("../src/shared/CameraConfig")
 local DepotSale = require("../src/server/DepotSale")
+local SweepPattern = require("../src/shared/SweepPattern")
 local CosmeticsConfig = require("../src/shared/CosmeticsConfig")
 local CosmeticsReceipts = require("../src/server/CosmeticsReceipts")
 local DroneConfig = require("../src/shared/DroneConfig")
@@ -87,6 +88,19 @@ assert(Rules.Packs[pack].capacity == 40)
 level, balance, reason = Rules.purchase(#Rules.Tools, 1_000, Rules.Tools)
 assert(level == #Rules.Tools and balance == 1_000 and reason == "MAX LEVEL")
 print("Moon Sweepers economy: all assertions passed")
+
+do
+	local broom, vacuum, cart = Rules.Tools[2], Rules.Tools[3], Rules.Tools[6]
+	assert(SweepPattern.score(broom.pattern, broom.reach, broom.spread, 6, 6, 0, 1, 0, 8) ~= nil)
+	assert(SweepPattern.score(broom.pattern, broom.reach, broom.spread, 8, 1, 0, 1, 0, 8) == nil)
+	assert(SweepPattern.score(vacuum.pattern, vacuum.reach, vacuum.spread, 0, -4, 0, 1, 0, 8) == 16)
+	assert(SweepPattern.score(vacuum.pattern, vacuum.reach, vacuum.spread, 0, 20, 0, 1, 0, 8) == nil)
+	assert(SweepPattern.score(cart.pattern, cart.reach, cart.spread, 8, 12, 0, 1, 0, 8) ~= nil)
+	assert(SweepPattern.score(cart.pattern, cart.reach, cart.spread, 10, 12, 0, 1, 0, 8) == nil)
+	assert(SweepPattern.score(cart.pattern, cart.reach, cart.spread, 0, -6, 0, 1, 0, 8) == nil)
+	assert(cart.speedBonus and cart.speedBonus > 0)
+	print("Moon Sweepers broom fan, vacuum pull, and cart strip: all assertions passed")
+end
 
 do
 	local inRange = true

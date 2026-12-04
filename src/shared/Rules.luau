@@ -8,11 +8,11 @@ Rules.DepotAutoSellRadius = 8
 
 Rules.Tools = {
 	{ name = "Toothbrush", cost = 0, tiles = 1, reach = 9 },
-	{ name = "Dust Broom", cost = 40, tiles = 3, reach = 13 },
-	{ name = "Lunar Vacuum", cost = 180, tiles = 7, reach = 19 },
+	{ name = "Dust Broom", cost = 40, tiles = 3, reach = 13, pattern = "Fan", spread = 0.5 },
+	{ name = "Lunar Vacuum", cost = 180, tiles = 7, reach = 19, pattern = "Pull" },
 	{ name = "Magnet Rake", cost = 650, tiles = 10, reach = 23 },
 	{ name = "Plasma Broom", cost = 1250, tiles = 13, reach = 27 },
-	{ name = "Quake Roller", cost = 2100, tiles = 17, reach = 31 },
+	{ name = "Sweeper Cart", cost = 2100, tiles = 17, reach = 31, pattern = "Strip", spread = 9, speedBonus = 6 },
 	{ name = "Ion Sweeper", cost = 3200, tiles = 22, reach = 36 },
 }
 
