@@ -10,6 +10,7 @@ local ProgressStore = require(script.Parent.ProgressStore)
 local FriendBonus = require(script.Parent.FriendBonus)
 local DroneService = require(script.Parent.DroneService)
 local MissionCalendar = require(script.Parent.MissionCalendar)
+local DepotSale = require(script.Parent.DepotSale)
 local BuildService = require(script.Parent.BuildService)
 
 local AUTOSAVE_INTERVAL = 60
@@ -536,22 +537,8 @@ for _, zone in zones do
 	end
 end
 
-onStation(depot, function(player, state)
+local function settleSale(player, state, friendCount)
 	local T = playerLocale(player)
-	if state.checkingSale then
-		return
-	end
-	if state.dust.Value == 0 then
-		notify:FireClient(player, T("DEPOT  /  NO DUST TO SELL"))
-		return
-	end
-	state.checkingSale = true
-	local friendCount = FriendBonus.count(player)
-	state.checkingSale = false
-	local root, currentState = getPilot(player)
-	if currentState ~= state or not root or not nearPrompt(root, depot) or state.dust.Value == 0 then
-		return
-	end
 	local friendBonus = Rules.friendBonusPercent(friendCount)
 	local income = Rules.salePayout(state.cargoValue, state.rebirths.Value, friendCount)
 	local dailyBonus = missions.saleBonus(player)
@@ -567,6 +554,40 @@ onStation(depot, function(player, state)
 		message ..= T("  /  DAILY BONUS +%d%%", dailyBonus)
 	end
 	notify:FireClient(player, message, "sale", income, depot.Parent.Position, friendBonus, dailyBonus)
+end
+
+local function trySell(player, state, radius)
+	return DepotSale.try(state, function()
+		local root, current = getPilot(player)
+		return current == state and root ~= nil and state.dust.Value > 0
+			and (root.Position - depot.Parent.Position).Magnitude <= radius
+	end, function()
+		return FriendBonus.count(player)
+	end, function(friendCount)
+		settleSale(player, state, friendCount)
+	end)
+end
+
+onStation(depot, function(player, state)
+	if state.dust.Value == 0 then
+		notify:FireClient(player, playerLocale(player)("DEPOT  /  NO DUST TO SELL"))
+		return
+	end
+	trySell(player, state, depot.MaxActivationDistance + 1)
+end)
+
+task.spawn(function()
+	while not serverClosing do
+		task.wait(0.25)
+		for player, state in players do
+			if state.dust.Value > 0 and not state.checkingSale then
+				local root = getPilot(player)
+				if root and (root.Position - depot.Parent.Position).Magnitude <= Rules.DepotAutoSellRadius then
+					task.spawn(trySell, player, state, Rules.DepotAutoSellRadius)
+				end
+			end
+		end
+	end
 end)
 
 local function upgrade(player, state, level, upgrades, label)

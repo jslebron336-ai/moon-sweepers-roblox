@@ -2,6 +2,7 @@ local Rules = require("../src/shared/Rules")
 local MissionLedger = require("../src/server/MissionLedger")
 local SaveData = require("../src/server/SaveData")
 local CameraConfig = require("../src/shared/CameraConfig")
+local DepotSale = require("../src/server/DepotSale")
 local CosmeticsConfig = require("../src/shared/CosmeticsConfig")
 local CosmeticsReceipts = require("../src/server/CosmeticsReceipts")
 local DroneConfig = require("../src/shared/DroneConfig")
@@ -86,6 +87,35 @@ assert(Rules.Packs[pack].capacity == 40)
 level, balance, reason = Rules.purchase(#Rules.Tools, 1_000, Rules.Tools)
 assert(level == #Rules.Tools and balance == 1_000 and reason == "MAX LEVEL")
 print("Moon Sweepers economy: all assertions passed")
+
+do
+	local inRange = true
+	local state = { dust = 22, credits = 0 }
+	local function eligible()
+		return inRange and state.dust > 0
+	end
+	local function quote()
+		coroutine.yield()
+		return 0
+	end
+	local function settle(friends)
+		state.credits += Rules.salePayout(Rules.sale(state.dust), 0, friends)
+		state.dust = 0
+	end
+	local leaving = coroutine.create(function()
+		assert(not DepotSale.try(state, eligible, quote, settle))
+	end)
+	assert(coroutine.resume(leaving))
+	assert(not DepotSale.try(state, eligible, quote, settle), "A simultaneous prompt cannot open a second sale")
+	inRange = false
+	assert(coroutine.resume(leaving))
+	assert(state.dust == 22 and state.credits == 0 and not state.checkingSale)
+	inRange = true
+	assert(DepotSale.try(state, eligible, function() return 0 end, settle))
+	assert(not DepotSale.try(state, eligible, quote, settle))
+	assert(state.dust == 0 and state.credits == 44 and state.credits >= Rules.Tools[2].cost)
+	print("Moon Sweepers depot proximity, single settlement, and one-trip upgrade: all assertions passed")
+end
 
 local function decode(raw)
 	return SaveData.decode(raw, #Rules.Tools, #Rules.Packs, Rules.validSavedBuilds, CameraConfig.validMode)

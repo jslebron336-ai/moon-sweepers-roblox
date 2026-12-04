@@ -130,8 +130,8 @@ local function render()
 	local full = dust.Value >= capacity
 	local step = player:GetAttribute("MoonOnboarding")
 	local instruction = if step == "Sweep" then T("01  /  Equip your sweeper and hold to collect dust")
-		elseif step == "Sell" and full then T("02  /  Sell your dust at 01 Depot")
-		elseif step == "Sell" then T("02  /  Fill your pack, then sell dust at 01 Depot")
+		elseif step == "Sell" and full then T("02  /  Walk to 01 Depot to sell automatically")
+		elseif step == "Sell" then T("02  /  Fill your pack, then walk to 01 Depot")
 		elseif step == "Upgrade" then T("03  /  Buy your first upgrade at 02 Tools")
 		else ""
 	hud.update(credits.Value, dust.Value, capacity, cleanedTiles.Value, totalTiles.Value,

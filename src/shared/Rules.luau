@@ -4,6 +4,7 @@ local Rules = {}
 Rules.TileSize = 8
 Rules.SweepInterval = 0.3
 Rules.RebirthBonus = 0.5
+Rules.DepotAutoSellRadius = 8
 
 Rules.Tools = {
 	{ name = "Toothbrush", cost = 0, tiles = 1, reach = 9 },
