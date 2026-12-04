@@ -10,6 +10,11 @@ function Layout.overlaps(x, y, width, height, otherX, otherY, otherWidth, otherH
 		and y < otherY + otherHeight and otherY < y + height
 end
 
+function Layout.compassCenter(width, labelWidth, angle)
+	local travel = math.max(0, (width - labelWidth) / 2 - Layout.Margin)
+	return width / 2 + math.clamp(angle / 85, -1, 1) * travel
+end
+
 function Layout.dockGrid(available, touch, count)
 	local gap, padding = 4, 10
 	local normalHeight = if touch then 56 else 44

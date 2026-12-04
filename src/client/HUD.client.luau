@@ -10,12 +10,13 @@ local Navigation = require(script.Parent.Navigation)
 local ActionDock = require(script.Parent.ActionDock)
 local MobileSweep = require(script.Parent.MobileSweep)
 local L = require(script.Parent.OnboardingText)
+local HudLocale = require(script.Parent.HudLocale)
 local StationCard = require(script.Parent.StationCard)
 local stationText = require(script.Parent.StationText)
 local hudText = require(script.Parent.HudText)
 local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
-local T = require(shared:WaitForChild("PlayerLocale"))(player)
+local T = HudLocale.translate
 local Rules = require(shared:WaitForChild("Rules"))
 local Steps = require(shared:WaitForChild("OnboardingSteps"))
 local DroneConfig = require(shared:WaitForChild("DroneConfig"))
@@ -41,9 +42,7 @@ local packLevel = inventory:WaitForChild("PackLevel")
 local touch = UserInputService.TouchEnabled
 local playerGui = player:WaitForChild("PlayerGui")
 local hud = View.create(playerGui, touch)
-if touch then
-	task.spawn(require(script.Parent.MobileHotbar).mount, player, hud.viewport)
-end
+task.spawn(require(script.Parent.MobileHotbar).mount, player, hud.viewport, touch, toolLevel)
 local shop = ActionDock.add(playerGui, 0, "¤", T("SHOP"), View.amber)
 local stationPicker = View.stationPicker(playerGui, function(step)
 	player:SetAttribute("MoonShopWaypoint", step)
@@ -482,4 +481,5 @@ notify.OnClientEvent:Connect(function(message, kind, amount, position, friendBon
 		hud.toast(T("Outpost relay"), message, View.ice, "•")
 	end
 end)
+HudLocale.changed:Connect(render)
 render()

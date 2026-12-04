@@ -503,6 +503,13 @@ assert(MissionLayout.overlaps(546, 64, 190, 52, 678, 63, 62, 44))
 assert(MissionLayout.overlaps(546, 64, 190, 52, 612, 111, 62, 44))
 assert(not MissionLayout.overlaps(546, 64, 190, 52, 612, 116, 128, 44))
 assert(not MissionLayout.overlaps(546, 64, 190, 52, 612, 63, 128, 0))
+assert(MissionLayout.overlaps(1244, 95, 190, 52, 1320, 8, 118, 246))
+assert(not MissionLayout.overlaps(1244, 95, 190, 52, 1320, 155, 118, 246))
+for _, angle in {-180, -85, 0, 85, 180} do
+	local center = MissionLayout.compassCenter(288, 132, angle)
+	assert(center - 66 >= 8 and center + 66 <= 280)
+end
+assert(MissionLayout.compassCenter(288, 132, 0) == 144)
 for _, size in {{570, 260}, {677, 280}, {780, 320}, {850, 355}, {390, 740}} do
 	local width, height = size[1], size[2]
 	for _, jumpSize in {70, 120} do
