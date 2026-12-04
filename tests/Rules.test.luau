@@ -55,7 +55,7 @@ assert(loaded.revision == snapshot.revision)
 assert(decode(SaveData.encode(-1, 1, 1, "negative")) == nil)
 assert(decode(SaveData.encode(0 / 0, 1, 1, "nan")) == nil)
 assert(decode(SaveData.encode(10, 1.5, 1, "fractional")) == nil)
-assert(decode(SaveData.encode(10, 1, #Rules.Packs + 1, "invalid-pack")) == nil)
+assert(decode(SaveData.encode(10, 1, 0, "invalid-pack")) == nil)
 assert(decode(SaveData.encode(10, 1, 1, "")) == nil)
 assert(decode({ version = 1 }) == nil)
 local future = table.clone(snapshot)
@@ -67,4 +67,39 @@ assert(SaveData.acceptsWrite(loaded, defaults, snapshot), "Retry after a prior c
 local newer = assert(decode(SaveData.encode(50, 2, 3, "other-write")))
 assert(not SaveData.acceptsWrite(newer, defaults, snapshot), "A stale session must not overwrite progress")
 assert(not SaveData.acceptsWrite(decode(future), loaded, snapshot), "An unreadable profile must not be overwritten")
+local legacy = assert(decode(SaveData.encode(50, 3, 3, "legacy")))
+assert(legacy.credits == 50 and legacy.toolLevel == 3 and legacy.packLevel == 3)
+local clamped = assert(decode(SaveData.encode(50, #Rules.Tools + 1, #Rules.Packs + 1, "above-max")))
+assert(clamped.credits == 50 and clamped.toolLevel == #Rules.Tools and clamped.packLevel == #Rules.Packs)
 print("Moon Sweepers save data: all assertions passed")
+
+assert(#Rules.Tools >= 6 and #Rules.Tools <= 8 and #Rules.Tools == #Rules.Packs)
+assert(Rules.Tools[1].cost == 0 and Rules.Packs[1].cost == 0)
+
+local function buyWithDeliveries(upgrades, currentLevel, capacity, available)
+	local trips = 0
+	while trips <= 6 do
+		local nextLevel, remaining = Rules.purchase(currentLevel, available, upgrades)
+		if nextLevel > currentLevel then
+			return nextLevel, remaining
+		end
+		available += Rules.sale(capacity)
+		trips += 1
+	end
+	error("Tier is not reachable in six deliveries")
+end
+
+local toolTier, packTier, wallet = 1, 1, 0
+for tier = 2, #Rules.Tools do
+	local previousTool, nextTool = Rules.Tools[tier - 1], Rules.Tools[tier]
+	local previousPack, nextPack = Rules.Packs[tier - 1], Rules.Packs[tier]
+	assert(nextTool.cost > previousTool.cost and nextTool.tiles > previousTool.tiles and nextTool.reach > previousTool.reach)
+	assert(nextPack.cost > previousPack.cost and nextPack.capacity > previousPack.capacity)
+
+	local delivery = Rules.sale(previousPack.capacity)
+	assert(math.ceil(nextTool.cost / delivery) >= 2 and math.ceil(nextPack.cost / delivery) >= 2)
+	toolTier, wallet = buyWithDeliveries(Rules.Tools, toolTier, previousPack.capacity, wallet)
+	packTier, wallet = buyWithDeliveries(Rules.Packs, packTier, previousPack.capacity, wallet)
+	assert(toolTier == tier and packTier == tier)
+end
+print("Moon Sweepers tier progression: all assertions passed")

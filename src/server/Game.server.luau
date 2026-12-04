@@ -26,6 +26,71 @@ local players = {}
 local loading = {}
 local serverClosing = false
 
+local vec = Vector3.new
+local rgb = Color3.fromRGB
+local plastic = Enum.Material.SmoothPlastic
+local metal = Enum.Material.Metal
+local neon = Enum.Material.Neon
+local cylinder = Enum.PartType.Cylinder
+local ball = Enum.PartType.Ball
+local forwardCylinder = CFrame.Angles(0, math.pi / 2, 0)
+
+local toolModels = {
+	{
+		handle = vec(0.18, 0.18, 1.5), color = rgb(114, 242, 226),
+		head = {
+			{ "Bristles", vec(0, -0.12, 0), vec(0.35, 0.3, 0.55), rgb(255, 200, 102), plastic },
+		},
+	},
+	{
+		handle = vec(0.28, 0.28, 3.5), color = rgb(229, 169, 80),
+		head = {
+			{ "Broom block", vec(0, 0, 0), vec(1.4, 0.25, 0.6), rgb(220, 115, 54), plastic },
+			{ "Bristles", vec(0, -0.23, 0), vec(1.3, 0.32, 0.55), rgb(255, 213, 133), plastic },
+		},
+	},
+	{
+		handle = vec(0.32, 0.32, 3.4), color = rgb(86, 146, 195),
+		head = {
+			{ "Vacuum nozzle", vec(0, -0.18, -0.2), vec(1.75, 0.5, 0.95), rgb(66, 109, 159), metal },
+			{ "Dust tank", vec(0, 0.23, 0.55), vec(1.25, 0.6, 0.6), rgb(117, 214, 255), metal, cylinder, forwardCylinder },
+		},
+	},
+	{
+		handle = vec(0.3, 0.3, 3.8), color = rgb(218, 105, 123),
+		head = {
+			{ "Magnet bridge", vec(0, 0, 0), vec(1.65, 0.38, 0.4), rgb(151, 50, 74), metal },
+			{ "North pole", vec(-0.66, 0, -0.41), vec(0.36, 0.38, 0.72), rgb(255, 101, 139), neon },
+			{ "South pole", vec(0.66, 0, -0.41), vec(0.36, 0.38, 0.72), rgb(90, 157, 255), neon },
+		},
+	},
+	{
+		handle = vec(0.28, 0.28, 4), color = rgb(145, 100, 215),
+		head = {
+			{ "Plasma housing", vec(0, 0, 0), vec(2.05, 0.35, 0.5), rgb(89, 54, 144), metal },
+			{ "Plasma blade", vec(0, -0.23, -0.08), vec(2.2, 0.19, 0.41), rgb(203, 140, 255), neon },
+		},
+	},
+	{
+		handle = vec(0.4, 0.4, 4.15), color = rgb(111, 153, 96),
+		head = {
+			{ "Textured roller", vec(0, -0.15, -0.16), vec(2.05, 0.85, 0.85), rgb(94, 122, 82), Enum.Material.DiamondPlate, cylinder },
+			{ "Roller band", vec(0, -0.15, -0.16), vec(0.21, 0.9, 0.9), rgb(183, 255, 123), neon, cylinder },
+		},
+	},
+	{
+		handle = vec(0.35, 0.35, 4.55), color = rgb(103, 205, 210),
+		head = {
+			{ "Ion cylinder", vec(0, 0, 0), vec(2.45, 0.46, 0.46), rgb(67, 135, 156), metal, cylinder },
+			{ "Ion core", vec(0, 0.1, -0.2), vec(0.66, 0.66, 0.66), rgb(147, 255, 238), neon, ball },
+			{ "Left emitter", vec(-1.03, 0, -0.35), vec(0.85, 0.3, 0.3), rgb(120, 255, 222), neon, cylinder, forwardCylinder },
+			{ "Right emitter", vec(1.03, 0, -0.35), vec(0.85, 0.3, 0.3), rgb(120, 255, 222), neon, cylinder, forwardCylinder },
+		},
+	},
+}
+
+assert(#toolModels == #Rules.Tools, "Each tool tier needs a model")
+
 local function toolPart(tool, name, position, size, color, material)
 	local part = create("Part", name, tool)
 	part.Size = size
@@ -52,17 +117,21 @@ local function giveSweeper(player, state, character)
 
 	local sweeper = Instance.new("Tool")
 	local level = state.toolLevel.Value
+	local model = toolModels[level]
 	sweeper.Name = Rules.Tools[level].name
 	sweeper.ToolTip = "Equip and hold to sweep the lunar field"
 	sweeper.CanBeDropped = false
 	sweeper:SetAttribute("MoonSweeper", true)
-	local size = level == 1 and Vector3.new(0.18, 0.18, 1.5) or Vector3.new(0.28, 0.28, 3.5)
-	local handle = toolPart(sweeper, "Handle", CFrame.new(), size, Color3.fromRGB(114, 242, 226), Enum.Material.SmoothPlastic)
-	local head = toolPart(sweeper, "Brush head", CFrame.new(0, -0.12, -size.Z / 2),
-		Vector3.new(({0.35, 1.2, 1.8})[level], 0.3, 0.55), Color3.fromRGB(255, 200, 102), Enum.Material.SmoothPlastic)
-	local weld = create("WeldConstraint", "Brush weld", head)
-	weld.Part0 = handle
-	weld.Part1 = head
+	local handle = toolPart(sweeper, "Handle", CFrame.new(), model.handle, model.color, plastic)
+	local headOrigin = CFrame.new(0, 0, -model.handle.Z / 2)
+	for _, detail in model.head do
+		local name, offset, size, color, material, shape, rotation = table.unpack(detail)
+		local head = toolPart(sweeper, name, headOrigin * CFrame.new(offset) * (rotation or CFrame.identity), size, color, material)
+		head.Shape = shape or Enum.PartType.Block
+		local weld = create("WeldConstraint", "Tool weld", head)
+		weld.Part0 = handle
+		weld.Part1 = head
+	end
 	state.sweeper = sweeper
 	sweeper.Parent = backpack
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
