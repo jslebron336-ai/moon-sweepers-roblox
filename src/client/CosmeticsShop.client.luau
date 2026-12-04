@@ -9,7 +9,6 @@ local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local T = require(shared:WaitForChild("PlayerLocale"))(player)
 local Config = require(shared:WaitForChild("CosmeticsConfig"))
-local Stations = require(shared:WaitForChild("StationPresentation"))
 local remote = shared:WaitForChild("CosmeticsShop")
 local preview = remote:GetAttribute("StudioPreview")
 
@@ -61,7 +60,7 @@ local screen = make("ScreenGui", player:WaitForChild("PlayerGui"), {
 local layout = make("Frame", screen, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
 local launcher = button(layout, 0, 0, 110, 48, T("OUTFITS"))
 launcher.AnchorPoint = Vector2.new(1, 0)
-StationView.styleShortcut(launcher, Stations.byId.outfits)
+make("UIStroke", launcher, { Color = cyan, Transparency = 0.45 })
 
 local overlay = make("Frame", layout, {
 	Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(4, 8, 19),
@@ -82,7 +81,8 @@ end
 layout:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 fit()
 
-StationView.styleHeader(card, 290, T("Lunar Outfitters"), T("LUNAR OUTPOST / COSMETICS"))
+label(card, 16, 12, 265, 20, T("LUNAR OUTPOST / COSMETICS"), 11, cyan, true)
+label(card, 16, 32, 265, 32, T("Lunar Outfitters"), 25, white, true)
 local close = button(card, 310, 14, 52, 48, "×")
 close.TextSize = 25
 

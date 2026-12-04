@@ -157,7 +157,7 @@ function StationVisuals.build(parent, origin, id, spec, detail, localize)
 	localize(title, spec.title)
 	label(sign, "▼", orange, .88, .17, .08, .66).AutoLocalize = false
 	booth.Parent = parent
-	return console
+	return console, deckMark.Position
 end
 
 return StationVisuals

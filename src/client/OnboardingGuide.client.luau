@@ -51,20 +51,25 @@ arrow.TextStrokeTransparency = 0.35
 arrow.TextScaled = true
 arrow.Parent = waypoint
 
-local origin, root, isDepot
-local lastDistance, lastTarget, lastGuided
+local origin, root, stationName
+local lastDistance, lastTarget
 local function update()
 	local full = dust.Value >= Rules.Packs[packLevel.Value].capacity
-	local step, guided = Stations.waypointStep(player:GetAttribute("MoonOnboarding"),
-		player:GetAttribute("MoonGuideDismissed"), full, player:GetAttribute("MoonZoneIndex") or 1)
-	local target = step and shared:GetAttribute("Guide" .. step)
+	local objective = player:GetAttribute("ObjectiveTarget")
+	local id = Stations.objectiveId(objective, full, player:GetAttribute("MoonZoneIndex") or 1)
+	local target, name = Stations.waypointFor(id, T)
+	if name and id == "depot" then
+		name = T("DUST INTAKE")
+	end
+	if not id and objective == nil and player:GetAttribute("MoonOnboarding") == "Sweep" then
+		target = shared:GetAttribute("GuideSweep")
+	end
 	local character = player.Character
 	local nextRoot = character and character:FindFirstChild("HumanoidRootPart")
-	if nextRoot == root and target == lastTarget and guided == lastGuided then
+	if nextRoot == root and target == lastTarget and name == stationName then
 		return
 	end
-	root, lastTarget, lastGuided = nextRoot, target, guided
-	isDepot = step == "Sell"
+	root, lastTarget, stationName = nextRoot, target, name
 	lastDistance = nil
 	if origin then
 		origin:Destroy()
@@ -76,7 +81,11 @@ local function update()
 	end
 	marker.Position = target
 	marker.Parent = workspace
-	if not guided then
+	caption.Visible = name ~= nil
+	arrow.Position = UDim2.fromOffset(0, if name then 30 else 16)
+	arrow.TextColor3 = if name then Color3.fromRGB(255, 176, 100) else marker.Color
+	if name then
+		caption.Text = name .. "\n" .. T("%d studs", math.round((root.Position - target).Magnitude))
 		return
 	end
 	origin = Instance.new("Attachment")
@@ -96,7 +105,7 @@ end
 
 local elapsed = 0
 RunService.Heartbeat:Connect(function(dt)
-	if not root or not marker.Parent then
+	if not root or not marker.Parent or not stationName then
 		return
 	end
 	elapsed += dt
@@ -107,8 +116,7 @@ RunService.Heartbeat:Connect(function(dt)
 	local distance = math.round((root.Position - marker.Position).Magnitude)
 	if distance ~= lastDistance then
 		lastDistance = distance
-		local range = T("%d studs", distance)
-		caption.Text = if isDepot then T("DUST INTAKE") .. "\n" .. range else range
+		caption.Text = stationName .. "\n" .. T("%d studs", distance)
 	end
 end)
 
@@ -120,12 +128,13 @@ local function onCharacter(character)
 end
 
 player:GetAttributeChangedSignal("MoonOnboarding"):Connect(update)
-player:GetAttributeChangedSignal("MoonGuideDismissed"):Connect(update)
+player:GetAttributeChangedSignal("ObjectiveTarget"):Connect(update)
 player:GetAttributeChangedSignal("MoonZoneIndex"):Connect(update)
 dust:GetPropertyChangedSignal("Value"):Connect(update)
 packLevel:GetPropertyChangedSignal("Value"):Connect(update)
-for _, step in { "Sweep", "Sell", "Upgrade" } do
-	shared:GetAttributeChangedSignal("Guide" .. step):Connect(update)
+shared:GetAttributeChangedSignal("GuideSweep"):Connect(update)
+for id in Stations.byId do
+	shared:GetAttributeChangedSignal(Stations.waypointPrefix .. id):Connect(update)
 end
 player.CharacterAdded:Connect(onCharacter)
 player.CharacterRemoving:Connect(function()

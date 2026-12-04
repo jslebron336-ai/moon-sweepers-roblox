@@ -103,13 +103,14 @@ local function station(parent, id, x, z, key, rebirthBonus)
 	local spec = Stations.byId[id]
 	local bonusText = "MAX TOOL REQUIRED  /  +%d%% BASE SALES"
 	local detail = if rebirthBonus then string.format(bonusText, rebirthBonus * 100) else spec.detail
-	local console = StationVisuals.build(parent, Vector3.new(x, Rules.PlayableGroundY, z), id, spec, detail, function(label, source)
+	local console, waypoint = StationVisuals.build(parent, Vector3.new(x, Rules.PlayableGroundY, z), id, spec, detail, function(label, source)
 		label.RootLocalizationTable = translations
 		label:SetAttribute("MoonFormattedText", true)
 		label:SetAttribute("MoonChineseText",
 			if rebirthBonus and source == detail then Z(bonusText, rebirthBonus * 100) else Z(source))
 		CollectionService:AddTag(label, "MoonLocalized")
 	end)
+	shared:SetAttribute(Stations.waypointPrefix .. id, waypoint)
 	local prompt = Instance.new("ProximityPrompt")
 	localizePrompt(prompt, spec.action, spec.title, Z(spec.action))
 	prompt.KeyboardKeyCode = key

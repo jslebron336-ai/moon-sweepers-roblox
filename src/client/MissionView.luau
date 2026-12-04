@@ -13,7 +13,6 @@ local muted = Color3.fromRGB(177, 197, 221)
 local navy = Color3.fromRGB(13, 22, 39)
 local tile = Color3.fromRGB(27, 45, 66)
 local stroke = Color3.fromRGB(72, 111, 145)
-local amber = Color3.fromRGB(255, 176, 100)
 
 local function new(class, parent, properties)
 	local item = Instance.new(class)
@@ -60,9 +59,9 @@ local function icon(parent, x, y, glyph, tint)
 	return mark
 end
 
-local function meter(parent, x, y, width, color, height)
-	local track = panel(parent, x, y, width, height or 5, tile, 3)
-	local fill = panel(track, 0, 0, 0, height or 5, color, 3)
+local function meter(parent, x, y, width, color)
+	local track = panel(parent, x, y, width, 5, tile, 3)
+	local fill = panel(track, 0, 0, 0, 5, color, 3)
 	fill.Size = UDim2.fromScale(0, 1)
 	return fill
 end
@@ -97,7 +96,7 @@ function View.create(playerGui, touch)
 		ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
 	})
 	local viewport = new("Frame", gui, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
-	local card = panel(viewport, 14, 12, 316, 172, navy, 15)
+	local card = panel(viewport, 14, 12, 316, 195, navy, 15)
 	outline(card)
 	new("UIGradient", card, { Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 183, 224)), Rotation = 65 })
 	local hudScale = new("UIScale", card, { Scale = 1 })
@@ -114,8 +113,7 @@ function View.create(playerGui, touch)
 	local creditLabel = text(creditTile, 41, 22, 89, 24, "", 17, white, Enum.Font.GothamBold)
 	local cargoHeading = text(cargoTile, 41, 5, 98, 16, T("DUST CARGO"), 10, muted, Enum.Font.GothamBold)
 	local cargoLabel = text(cargoTile, 41, 22, 100, 24, "", 16, white, Enum.Font.GothamBold)
-	local cargoBar = meter(cargoTile, 8, 44, 130, amber, 7)
-	cargoBar.Parent.BackgroundColor3 = navy
+	local cargoBar = meter(cargoTile, 8, 47, 130, View.amber)
 	local setCredits = counter(creditLabel, function(value)
 		return T("%d CR", value)
 	end)
@@ -127,36 +125,19 @@ function View.create(playerGui, touch)
 	progress.TextXAlignment = Enum.TextXAlignment.Right
 	local sectorBar = meter(card, 13, 137, 290, View.ice)
 	local tool = text(card, 13, 151, 290, 16, "", 12, white, Enum.Font.GothamBold)
-	local quest = panel(viewport, 0, 0, 0, 64, navy, 9)
-	quest.AnchorPoint = Vector2.new(0.5, 0)
-	quest.Visible = false
-	outline(quest, amber)
-	local objective = icon(quest, 10, 20, "◆", amber)
-	local instructionLabel = text(quest, 43, 5, 0, 54, "", 14, white, Enum.Font.GothamBold)
-	instructionLabel.Size = UDim2.new(1, -117, 0, 54)
-	instructionLabel.TextWrapped = true
-	local skip = new("TextButton", quest, {
-		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 10),
-		Size = pos(59, 44), BackgroundColor3 = tile, BorderSizePixel = 0,
-		Text = T("SKIP"), TextColor3 = View.ice, TextSize = 12, Font = Enum.Font.GothamBold,
-	})
-	round(skip, 6)
-	outline(skip)
+	local hint = text(card, 13, 171, 290, 16, "", 11, muted)
 
-	local actionWidth = if touch then 88 else 216
-	local actionHeight = if touch then 88 else 54
 	local action = new("TextButton", viewport, {
-		Size = pos(actionWidth, actionHeight), AnchorPoint = Vector2.new(if touch then 1 else 0.5, 1),
-		Position = if touch then UDim2.new(1, -16, 1, -119) else UDim2.new(0.5, 0, 1, -68),
-		BackgroundColor3 = View.ice,
+		Size = pos(216, 54), AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -67), BackgroundColor3 = View.ice,
 		Text = "", BorderSizePixel = 0, Visible = false, AutoButtonColor = false,
 	})
-	round(action, if touch then 44 else 12)
-	outline(action, navy).Thickness = 2
-	local primary = text(action, 8, if touch then 20 else 6, actionWidth - 16, 22, "", 15, navy, Enum.Font.GothamBold)
-	local secondary = text(action, 8, if touch then 43 else 29, actionWidth - 16, 17, "", 11, navy, Enum.Font.GothamMedium)
+	round(action, 12)
+	outline(action, Color3.fromRGB(220, 250, 247))
+	local primary = text(action, 8, 6, 200, 22, "", 15, navy, Enum.Font.GothamBold)
+	local secondary = text(action, 8, 29, 200, 17, "", 11, navy, Enum.Font.GothamMedium)
 	primary.TextXAlignment, secondary.TextXAlignment = Enum.TextXAlignment.Center, Enum.TextXAlignment.Center
-	local holdBar = panel(action, if touch then 22 else 9, if touch then 65 else 49, 0, 3, navy, 2)
+	local holdBar = panel(action, 9, 49, 0, 3, navy, 2)
 	holdBar.BackgroundTransparency = 0.48
 	local actionScale = new("UIScale", action, { Scale = 1 })
 	local holdTween
@@ -172,8 +153,6 @@ function View.create(playerGui, touch)
 	local toastDetail = text(toast, 46, 25, 249, 17, "", 11, muted)
 	local toastScale = 1
 	local sequence = 0
-	local stationActive = false
-	local hasGuide = false
 	local function fit()
 		local size = viewport.AbsoluteSize
 		local factor = if touch then math.clamp(math.min(size.X / 520, size.Y / 470), 0.71, 1) else 1
@@ -181,23 +160,15 @@ function View.create(playerGui, touch)
 		card.Position = if touch then pos(9, 8) else pos(14, 12)
 		restingScale = math.clamp(size.X / 335, 0.9, 1)
 		actionScale.Scale = restingScale
-		local cardEdge = 16 + 316 * factor
-		local wideQuest = size.X >= 760
-		local rightReserve = if touch and size.Y < 420 then 116 else 10
-		local questLeft = if wideQuest then cardEdge else 10
-		local questWidth = math.min(424, math.max(124, size.X - rightReserve - questLeft))
-		local questCenter = math.clamp(size.X / 2, questLeft + questWidth / 2,
-			math.max(questLeft + questWidth / 2, size.X - rightReserve - questWidth / 2))
-		quest.Size = UDim2.fromOffset(questWidth, 64)
-		quest.Position = pos(questCenter, if wideQuest then 64 else 20 + 172 * factor)
-		quest.Visible = hasGuide and not (touch and stationActive and size.Y < 405)
+		action.Position = UDim2.new(0.5, 0, 1, if touch then -62 else -68)
 		if touch then
-			if size.X >= cardEdge + 304 * factor + 110 then
+			local cardWidth = 316 * factor
+			if size.X >= cardWidth + 304 * factor + 27 then
 				toast.AnchorPoint = Vector2.new(1, 0)
 				toast.Position = UDim2.new(1, -9, 0, 8)
 			else
 				toast.AnchorPoint = Vector2.new(0, 0)
-				toast.Position = pos(9, 20 + 172 * factor + (if not wideQuest and quest.Visible then 70 else 0))
+				toast.Position = pos(9, 16 + 195 * factor)
 			end
 			toastScale = math.min(factor, math.max(1, size.X - 18) / 304)
 			toastMotion.Scale = toastScale
@@ -210,13 +181,6 @@ function View.create(playerGui, touch)
 
 	return {
 		action = action,
-		skipGuide = skip,
-		setStationActive = function(active)
-			if stationActive ~= active then
-				stationActive = active
-				fit()
-			end
-		end,
 		showAction = function(title, subtitle, tint)
 			action.Visible = title ~= nil
 			if title then
@@ -232,12 +196,12 @@ function View.create(playerGui, touch)
 			animate(actionScale, { Scale = if seconds then restingScale * 0.96 else restingScale }, 0.11)
 			if seconds and seconds > 0 then
 				holdTween = TweenService:Create(holdBar, TweenInfo.new(seconds, Enum.EasingStyle.Linear), {
-					Size = pos(if touch then 44 else 198, 3),
+					Size = pos(198, 3),
 				})
 				holdTween:Play()
 			end
 		end,
-		update = function(credits, dust, capacity, cleaned, total, name, zoneName)
+		update = function(credits, dust, capacity, cleaned, total, name, instruction, zoneName)
 			setCredits(credits)
 			setCargo(dust, capacity)
 			cargoHeading.Text = if dust >= capacity then T("CARGO FULL") else T("DUST CARGO")
@@ -247,16 +211,7 @@ function View.create(playerGui, touch)
 			zoneHeading.Text = zoneName
 			progress.Text = T("%d%%  ·  %d / %d", math.floor(ratio * 100), cleaned, total)
 			animate(sectorBar, { Size = UDim2.fromScale(ratio, 1.05) })
-			tool.Text = name
-		end,
-		guide = function(step, instruction)
-			local visible = instruction ~= ""
-			objective.Text = if step == "Sell" then "↓" elseif step == "Upgrade" then "✦" else "◆"
-			instructionLabel.Text = instruction
-			if hasGuide ~= visible then
-				hasGuide = visible
-				fit()
-			end
+			tool.Text, hint.Text = name, instruction
 		end,
 		toast = function(title, detail, tint, glyph)
 			sequence += 1

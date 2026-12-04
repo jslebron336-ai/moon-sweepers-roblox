@@ -60,12 +60,17 @@ do
 	detail, cost = Stations.upgradeDetails("tools", Rules.Tools, #Rules.Tools, zh)
 	assert(detail == "已达最高等级" and cost == nil)
 	print("Moon Sweepers station details: all assertions passed")
-	local step, guided = Stations.waypointStep("Upgrade", false, true, 1)
-	assert(step == "Upgrade" and guided)
-	step, guided = Stations.waypointStep("Sell", true, true, 1)
-	assert(step == "Sell" and not guided)
-	assert(Stations.waypointStep("Sell", true, false, 1) == nil)
-	assert(Stations.waypointStep("Done", false, true, 2) == nil)
+	for id, spec in Stations.byId do
+		assert(Stations.resolveId(id) == id and Stations.resolveId(spec.title) == id)
+	end
+	assert(Stations.resolveId(" 05 Drones ") == "drone")
+	assert(Stations.resolveId("03 Storage") == "storage")
+	assert(Stations.objectiveId("02 Tools", true, 1) == "tools")
+	assert(Stations.objectiveId("rebirth", false, 2) == "rebirth")
+	assert(Stations.objectiveId(nil, true, 1) == "depot")
+	assert(Stations.objectiveId(nil, false, 1) == nil)
+	assert(Stations.objectiveId(nil, true, 2) == nil)
+	assert(Stations.objectiveId("unknown", true, 1) == nil)
 	assert(zh("DUST INTAKE") == "月尘回收口" and zh("%d studs", 42) == "42 格")
 	print("Moon Sweepers station waypoints: all assertions passed")
 end

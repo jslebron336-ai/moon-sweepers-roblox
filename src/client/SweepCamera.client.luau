@@ -26,20 +26,6 @@ toggle.TextColor3 = Color3.fromRGB(214, 248, 246)
 toggle.TextSize = 14
 toggle.Font = Enum.Font.GothamBold
 toggle.Parent = gui
-if UserInputService.TouchEnabled then
-	local layout = Instance.new("Frame")
-	layout.BackgroundTransparency = 1
-	layout.Size = UDim2.fromScale(1, 1)
-	layout.Parent = gui
-	local function fit()
-		local portrait = layout.AbsoluteSize.X < 525
-		toggle.AnchorPoint = Vector2.new(1, if portrait then 0 else 1)
-		toggle.Position = if portrait then UDim2.new(1, -14, 0, 8) else UDim2.new(1, -110, 1, -14)
-		toggle.Size = UDim2.fromOffset(88, 44)
-	end
-	layout:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
-	fit()
-end
 local round = Instance.new("UICorner")
 round.CornerRadius = UDim.new(0, 9)
 round.Parent = toggle

@@ -7,7 +7,6 @@ local StationView = require(script.Parent.StationView)
 local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local T = require(shared:WaitForChild("PlayerLocale"))(player)
-local Stations = require(shared:WaitForChild("StationPresentation"))
 local remote = shared:WaitForChild("MissionCalendar")
 local rgb = Color3.fromRGB
 local navy, blue = rgb(18, 26, 43), rgb(35, 55, 77)
@@ -51,7 +50,7 @@ local layout = make("Frame", screen, { Size = UDim2.fromScale(1, 1), BackgroundT
 local badge = button(layout, 0, 0, 110, 48, T("DISPATCH"))
 badge.AnchorPoint = Vector2.new(0.5, 0)
 badge.Position = UDim2.new(0.5, 0, 0, 8)
-StationView.styleShortcut(badge, Stations.byId.dispatch)
+make("UIStroke", badge, { Color = cyan, Transparency = 0.5 })
 
 local overlay = make("Frame", layout, {
 	Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(4, 8, 19), BackgroundTransparency = 0.24,
@@ -72,7 +71,8 @@ end
 layout:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 fit()
 
-StationView.styleHeader(card, 286, T("Lunar Dispatch"), T("LUNAR OUTPOST / MISSION CONTROL"))
+label(card, 16, 9, 266, 20, T("LUNAR OUTPOST / MISSION CONTROL"), 11, cyan, true)
+label(card, 16, 28, 266, 32, T("Lunar Dispatch"), 25, pale, true)
 local close = button(card, 306, 12, 52, 48, "×")
 close.TextSize = 24
 local dailyTab = button(card, 16, 68, 166, 44, T("DAILY REWARD"))
