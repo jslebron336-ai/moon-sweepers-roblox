@@ -9,6 +9,7 @@ local T = HudLocale.translate
 local L = require(script.Parent.OnboardingText)
 local Layout = require(script.Parent.MissionLayout)
 local TouchJump = require(script.Parent.TouchJump)
+local ToolPortrait = require(script.Parent.ToolPortrait)
 local View = {}
 
 View.ice = Color3.fromRGB(112, 245, 223)
@@ -19,6 +20,7 @@ local muted = Color3.fromRGB(177, 197, 221)
 local navy = Color3.fromRGB(13, 22, 39)
 local tile = Color3.fromRGB(27, 45, 66)
 local stroke = Color3.fromRGB(72, 111, 145)
+local warning = Color3.fromRGB(255, 101, 118)
 
 local function new(class, parent, properties)
 	local item = Instance.new(class)
@@ -162,23 +164,24 @@ function View.create(playerGui, touch)
 
 	local creditTile = panel(card, 13, 55, 136, 52, tile, 9)
 	local cargoTile = panel(card, 157, 55, 146, 52, tile, 9)
-	if not touch then
-		icon(creditTile, 8, 11, "¤", View.ice)
-	end
+	local coin = panel(creditTile, 9, 15, 23, 23, Color3.fromRGB(229, 142, 46), 12)
+	outline(coin, View.amber).Thickness = 2
+	local coinInset = panel(coin, 5, 5, 13, 13, View.amber, 7)
+	outline(coinInset, Color3.fromRGB(171, 100, 33))
 	local tank = panel(cargoTile, 9, 6, 22, 37, navy, 6)
-	outline(tank, View.amber)
+	local tankLine = outline(tank, View.amber)
 	local tankFill = panel(tank, 0, 0, 0, 0, View.amber, 4)
 	tankFill.AnchorPoint = Vector2.new(0, 1)
 	tankFill.Position = UDim2.new(0, 2, 1, -2)
 	tankFill.Size = UDim2.new(1, -4, 0, 0)
-	local creditHeading = text(creditTile, if touch then 10 else 41, 5, if touch then 116 else 89, 16, T("CREDITS"), 10, muted, Enum.Font.GothamBold)
-	local creditLabel = text(creditTile, if touch then 10 else 41, 22, if touch then 116 else 89, 24, "", 17, white, Enum.Font.GothamBold)
+	local creditHeading = text(creditTile, 40, 4, 89, 15, T("CREDITS"), 10, muted, Enum.Font.GothamBold)
+	local creditLabel = text(creditTile, 40, 18, 89, 29, "", 24, View.amber, Enum.Font.GothamBold)
 	local cargoHeading = text(cargoTile, 38, 5, 102, 16, T("DUST CARGO"), 10, muted, Enum.Font.GothamBold)
 	local cargoLabel = text(cargoTile, 39, 22, 105, 24, "", 13, white, Enum.Font.SourceSansBold)
 	fitText(creditHeading, 12)
 	fitText(cargoHeading, 12)
-	fitText(creditLabel, if touch then 26 else 17)
-	fitText(cargoLabel, if touch then 23 else 13)
+	fitText(creditLabel, 26)
+	fitText(cargoLabel, 23)
 	local cargoBar = meter(cargoTile, 8, 47, 130, View.amber)
 	local setCredits = counter(creditLabel, function(value)
 		return T("%d CR", value)
@@ -194,8 +197,8 @@ function View.create(playerGui, touch)
 	local sectorBar = meter(card, 13, 137, 290, View.ice)
 	local tool = text(card, 13, 151, 290, 16, "", 12, white, Enum.Font.GothamBold)
 	fitText(tool, 12)
-	local compassWidth, targetWidth = 288, 132
-	local compass = panel(viewport, 0, 0, compassWidth, 31, navy, 7)
+	local compassWidth, compassHeight, targetWidth = 288, 39, 132
+	local compass = panel(viewport, 0, 0, compassWidth, compassHeight, navy, 7)
 	compass.AnchorPoint = Vector2.new(0.5, 0)
 	compass.Position = UDim2.new(0.5, 0, 0, 5)
 	compass.Visible = false
@@ -206,8 +209,16 @@ function View.create(playerGui, touch)
 		ticks[i] = text(compass, 12 + (i - 1) * 120, 1, 24, 13, "", 10, muted, Enum.Font.SourceSansBold)
 		ticks[i].TextXAlignment = Enum.TextXAlignment.Center
 	end
-	meter(compass, 15, 14, 258, View.ice)
-	local targetMark = text(compass, 0, 16, targetWidth, 15, "", 12, View.ice, Enum.Font.SourceSansBold)
+	panel(compass, 15, 17, 258, 2, stroke, 1)
+	for i = 0, 16 do
+		panel(compass, 15 + i * 16, 15, 2, 4, muted, 1)
+	end
+	local targetIcon = icon(compass, 0, 8, "", View.amber)
+	targetIcon.Parent.Size = pos(18, 18)
+	targetIcon.Parent.AnchorPoint = Vector2.new(0.5, 0)
+	targetIcon.Size = pos(18, 18)
+	targetIcon.TextSize = 13
+	local targetMark = text(compass, 0, 24, targetWidth, 15, "", 12, View.ice, Enum.Font.SourceSansBold)
 	targetMark.AnchorPoint = Vector2.new(0.5, 0)
 	targetMark.TextXAlignment = Enum.TextXAlignment.Center
 	fitText(targetMark, 12)
@@ -239,27 +250,58 @@ function View.create(playerGui, touch)
 	skip.AutoLocalize = false
 	skip:SetAttribute("Localized", true)
 
-	local fullPill = panel(viewport, 0, 0, 206, 27, navy, 12)
+	local fullPill = panel(viewport, 0, 0, 206, 27, navy, 14)
 	fullPill.AnchorPoint = Vector2.new(0.5, 1)
 	fullPill.Visible = false
-	outline(fullPill, View.amber)
-	local fullCaption = text(fullPill, 6, 0, 194, 27, "", 14, View.amber, Enum.Font.SourceSansBold)
-	fullCaption.TextXAlignment = Enum.TextXAlignment.Center
+	outline(fullPill, warning).Thickness = 2
+	local fullArrow = text(fullPill, 6, 0, 18, 27, "↑", 19, warning, Enum.Font.GothamBold)
+	fullArrow.TextXAlignment = Enum.TextXAlignment.Center
+	local fullCaption = text(fullPill, 28, 0, 104, 27, "", 14, white, Enum.Font.SourceSansBold)
 	fitText(fullCaption, 14)
+	local fullDistance = text(fullPill, 0, 0, 62, 27, "", 14, warning, Enum.Font.SourceSansBold)
+	fullDistance.Position = UDim2.new(1, -69, 0, 0)
+	fullDistance.TextXAlignment = Enum.TextXAlignment.Right
+	fitText(fullDistance, 14)
 
 	local function mobileButton(tint)
 		local button = new("TextButton", viewport, {
 			AnchorPoint = Vector2.new(1, 1), Text = "",
-			Font = Enum.Font.SourceSansBold, TextSize = 18, TextColor3 = navy, AutoLocalize = false,
-			BorderSizePixel = 0, BackgroundColor3 = tint, Visible = false,
+			AutoLocalize = false, AutoButtonColor = false,
+			BorderSizePixel = 0, BackgroundColor3 = navy, Visible = false,
 		})
 		button:SetAttribute("Localized", true)
 		new("UICorner", button, { CornerRadius = UDim.new(0.5, 0) })
-		outline(button, white)
-		return button
+		local rim = outline(button, tint)
+		rim.Thickness = 2
+		new("UIGradient", button, {
+			Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(155, 178, 217)), Rotation = 72,
+		})
+		local glow = TweenService:Create(rim, TweenInfo.new(0.65, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+			{ Transparency = 0.45 })
+		local glowing = false
+		local function setGlow(on)
+			if glowing == on then return end
+			glowing = on
+			rim.Color, rim.Thickness = if on then View.amber else tint, if on then 3 else 2
+			if on then glow:Play() else glow:Cancel() end
+			rim.Transparency = 0
+		end
+		local caption = text(button, 0, 0, 0, 0, "", 16, white, Enum.Font.SourceSansBold)
+		caption.TextTruncate = Enum.TextTruncate.None
+		caption.TextXAlignment = Enum.TextXAlignment.Center
+		caption.AutoLocalize = false
+		caption:SetAttribute("Localized", true)
+		return button, caption, setGlow
 	end
-	local sweep = mobileButton(View.ice)
-	local auto = mobileButton(View.lilac)
+	local sweep, sweepCaption, glowSweep = mobileButton(View.ice)
+	local auto, autoCaption, glowAuto = mobileButton(View.lilac)
+	local showTool = ToolPortrait.mount(sweep, UDim2.fromScale(0.13, 0.02), UDim2.fromScale(0.74, 0.56))
+	local autoIcon = text(auto, 0, 0, 0, 0, "↻", 18, View.lilac, Enum.Font.SourceSansBold)
+	autoIcon.Size = UDim2.fromScale(1, 0.48)
+	autoIcon.TextXAlignment = Enum.TextXAlignment.Center
+	fitText(autoIcon, 20)
+	sweepCaption.Position, sweepCaption.Size = UDim2.fromScale(0.10, 0.58), UDim2.fromScale(0.80, 0.29)
+	autoCaption.Position, autoCaption.Size = UDim2.fromScale(0.09, 0.44), UDim2.fromScale(0.82, 0.42)
 
 	local action = new("TextButton", viewport, {
 		Size = pos(184, 42), AnchorPoint = Vector2.new(0.5, 1),
@@ -299,11 +341,11 @@ function View.create(playerGui, touch)
 		objectiveScale.Scale = bannerScale
 		compassScale.Scale = bannerScale
 		compass.Position = pos(bannerCenter, 5)
-		objective.Position = pos(bannerCenter, 12 + 31 * bannerScale)
+		objective.Position = pos(bannerCenter, 12 + compassHeight * bannerScale)
 		hudScale.Scale = factor
 		local navigationWidth = if objective.Visible then 328 else 288
 		local stack = (objective.Visible or compass.Visible) and bannerCenter - navigationWidth / 2 * bannerScale < left + cardWidth * factor + 8
-		local cardTop = if not stack then 8 elseif objective.Visible then 20 + 93 * bannerScale else 13 + 31 * bannerScale
+		local cardTop = if not stack then 8 elseif objective.Visible then 20 + (62 + compassHeight) * bannerScale else 13 + compassHeight * bannerScale
 		card.Position = pos(left, cardTop)
 		restingScale = math.clamp(size.X / 335, 0.9, 1)
 		actionScale.Scale = restingScale
@@ -314,19 +356,20 @@ function View.create(playerGui, touch)
 		local bottom = size.Y - bottomInset
 		sweep.Size, auto.Size = pos(sweepSize, sweepSize), pos(autoSize, autoSize)
 		if touch and sweepSize > 0 and autoSize > 0 then
-			HudTextFit.apply(sweep, T(if mobileEquipped then "HOLD TO SWEEP" else "EQUIP"), sweepSize * 0.8, sweepSize * 0.65, 18)
-			HudTextFit.apply(auto, T(if mobileAuto then "AUTO ON" else "AUTO OFF"), autoSize * 0.8, autoSize * 0.65, 18)
+			HudTextFit.apply(sweepCaption, T(if mobileEquipped then "HOLD TO SWEEP" else "EQUIP"), sweepSize * 0.8, sweepSize * 0.29, 16)
+			HudTextFit.apply(autoCaption, T(if mobileAuto then "AUTO ON" else "AUTO OFF"), autoSize * 0.82, autoSize * 0.42, 15)
 		end
 		local showControls = touch and mobileReady and not action.Visible
 		sweep.Visible = showControls and mobileEnabled
 		auto.Visible = showControls and mobileEquipped and (mobileEnabled or mobileAuto)
+		glowAuto(auto.Visible and mobileAuto)
 		sweep.Position = pos(right, bottom)
 		local toggleRight = if sweep.Visible then autoRight else right
 		auto.Position = pos(toggleRight, bottom)
 		local cargoX, cargoBottom, cargoWidth = Layout.cargoPlacement(size.X, size.Y, clearance, action.Visible,
 			left + cardWidth * factor, cardTop + 175 * factor, if auto.Visible then toggleRight - autoSize else nil)
 		fullPill.Position, fullPill.Size = pos(cargoX, cargoBottom), pos(cargoWidth, 27)
-		fullCaption.Size = UDim2.new(1, -12, 1, 0)
+		fullCaption.Size = UDim2.new(1, if fullDistance.Visible then -100 else -34, 1, 0)
 		toast.Position = pos(size.X / 2, if fullPill.Visible then cargoBottom - 35 else size.Y - clearance - 50)
 		toastScale = math.min(1, (size.X - 18) / 304)
 		toastMotion.Scale = math.max(0.3, toastScale)
@@ -351,15 +394,16 @@ function View.create(playerGui, touch)
 		skip = skip,
 		sweep = sweep,
 		auto = auto,
-		showMobile = function(visible, equipped, enabled, toggled)
+		showMobile = function(visible, equipped, enabled, toggled, tool)
+			showTool(if visible then tool else nil)
 			if mobileReady ~= visible or mobileEquipped ~= equipped or mobileEnabled ~= enabled or mobileAuto ~= toggled then
 				mobileReady, mobileEquipped, mobileEnabled, mobileAuto = visible, equipped, enabled, toggled
 				fit()
 			end
 			sweep.Interactable, auto.Interactable = enabled, enabled or toggled
-			auto.BackgroundColor3 = if toggled then View.ice else View.lilac
 		end,
-		showCompass = function(captions, angle, target)
+		showSweepActive = glowSweep,
+		showCompass = function(captions, angle, glyph, distance)
 			local visible = captions ~= nil
 			if compass.Visible ~= visible then
 				compass.Visible = visible
@@ -369,18 +413,24 @@ function View.create(playerGui, touch)
 				for i, tick in ticks do
 					tick.Text = captions[i]
 				end
-				targetMark.Position = pos(Layout.compassCenter(compassWidth, targetWidth, angle), 16)
-				targetMark.Text = target
+				local center = Layout.compassCenter(compassWidth, targetWidth, angle)
+				targetIcon.Parent.Position = pos(center, 8)
+				targetIcon.Text = glyph
+				targetMark.Position = pos(center, 24)
+				targetMark.Text = distance
 			end
 		end,
-		showFull = function(caption)
+		showFull = function(caption, distance)
 			local visible = caption ~= nil
-			if fullPill.Visible ~= visible then
-				fullPill.Visible = visible
+			local showDistance = distance ~= nil
+			local resize = fullPill.Visible ~= visible or fullDistance.Visible ~= showDistance
+			fullPill.Visible, fullDistance.Visible = visible, showDistance
+			if resize then
 				fit()
 			end
 			if visible then
 				fullCaption.Text = caption
+				fullDistance.Text = distance or ""
 			end
 		end,
 		showObjective = function(step, title, detail, cargo, distance)
@@ -423,7 +473,11 @@ function View.create(playerGui, touch)
 			setCredits(credits)
 			setCargo(dust, capacity)
 			cargoHeading.Text = if dust >= capacity then T("CARGO FULL") else T("DUST CARGO")
-			cargoHeading.TextColor3 = if dust >= capacity then View.amber else muted
+			local full = dust >= capacity
+			cargoHeading.TextColor3 = if full then warning else muted
+			cargoLabel.TextColor3 = if full then warning else white
+			tankLine.Color = if full then warning else View.amber
+			tankFill.BackgroundColor3, cargoBar.BackgroundColor3 = tankLine.Color, tankLine.Color
 			local cargoRatio = math.clamp(dust / capacity, 0, 1)
 			animate(cargoBar, { Size = UDim2.fromScale(cargoRatio, 1) })
 			animate(tankFill, { Size = UDim2.new(1, -4, 0, math.round(cargoRatio * 33)) })

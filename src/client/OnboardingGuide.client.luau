@@ -1,11 +1,9 @@
 local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Navigation = require(script.Parent.Navigation)
 
 local player = Players.LocalPlayer
-local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
-local T = require(shared:WaitForChild("PlayerLocale"))(player)
+local T = require(script.Parent.HudLocale).translate
 local marker = Instance.new("Part")
 marker.Name = "Onboarding waypoint"
 marker.Size = Vector3.new(0.6, 0.6, 0.6)
@@ -20,23 +18,32 @@ marker.CastShadow = false
 local destination = Instance.new("Attachment")
 destination.Parent = marker
 local waypoint = Instance.new("BillboardGui")
-waypoint.Size = UDim2.fromOffset(124, 65)
+waypoint.Size = UDim2.fromOffset(166, 72)
 waypoint.StudsOffsetWorldSpace = Vector3.new(0, 3.2, 0)
 waypoint.AlwaysOnTop = true
 waypoint.Parent = marker
 local caption = Instance.new("TextLabel")
-caption.Size = UDim2.fromOffset(124, 27)
+caption.Size = UDim2.fromOffset(166, 31)
+caption.AutoLocalize = false
+caption:SetAttribute("Localized", true)
 caption.BackgroundColor3 = Color3.fromRGB(19, 34, 53)
 caption.TextColor3 = Color3.fromRGB(233, 251, 255)
 caption.Font = Enum.Font.SourceSansBold
-caption.TextSize = 15
+caption.TextScaled = true
 caption.Parent = waypoint
+local textSize = Instance.new("UITextSizeConstraint", caption)
+textSize.MinTextSize, textSize.MaxTextSize = 9, 21
+local inset = Instance.new("UIPadding", caption)
+inset.PaddingLeft, inset.PaddingRight = UDim.new(0, 8), UDim.new(0, 8)
+local stroke = Instance.new("UIStroke", caption)
+stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+stroke.Thickness = 1.5
 local round = Instance.new("UICorner")
 round.CornerRadius = UDim.new(0, 7)
 round.Parent = caption
 local arrow = Instance.new("TextLabel")
-arrow.Size = UDim2.new(1, 0, 0, 25)
-arrow.Position = UDim2.fromOffset(0, 28)
+arrow.Size = UDim2.new(1, 0, 0, 30)
+arrow.Position = UDim2.fromOffset(0, 32)
 arrow.BackgroundTransparency = 1
 arrow.Text = "▼"
 arrow.Font = Enum.Font.GothamBold
@@ -45,7 +52,7 @@ arrow.TextStrokeTransparency = 0.35
 arrow.TextScaled = true
 arrow.Parent = waypoint
 TweenService:Create(arrow, TweenInfo.new(0.55, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
-	Position = UDim2.fromOffset(0, 37),
+	Position = UDim2.fromOffset(0, 40),
 }):Play()
 
 local origin, attachedRoot, attachedTarget
@@ -54,7 +61,10 @@ local function update()
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local step, target = Navigation.target(player, root and root.Position)
 	if target and root then
-		caption.Text = T("%s · %d m", T(Navigation.labels[step]), Navigation.distance(root.Position, target))
+		local label = if step == "Sell" then "Sell lunar dust" else Navigation.labels[step]
+		caption.Text = T("%s · %d m", T(label), Navigation.distance(root.Position, target))
+		local accent = if step == "Sell" then Color3.fromRGB(255, 209, 54) else marker.Color
+		arrow.TextColor3, stroke.Color = accent, accent
 	end
 	if root == attachedRoot and target == attachedTarget then
 		return
