@@ -69,7 +69,7 @@ end
 
 do
 	local en, zh = Strings.forLocale("en-us"), Strings.forLocale("ZH-CN")
-	assert(Strings.language("zh-tw") == "zh-cn")
+	assert(Strings.language("zh-tw") == "zh-tw")
 	assert(Strings.language("fr-fr") == "en")
 	assert(Strings.language(nil) == "en")
 	for source, translation in Strings.chinese do
@@ -86,7 +86,7 @@ do
 	for _, zone in Rules.Zones do
 		assert(Strings.chinese[zone.name:upper()], zone.name)
 	end
-	assert(zh("NEED %d MORE CR", 12) == "还差 12 信用点")
+	assert(zh("NEED %d MORE CR", 12) == "还需 12 金币")
 	assert(en("MISSIONS") == "MISSIONS" and zh("MISSIONS") == "任务")
 	print("Moon Sweepers English and Chinese strings: all assertions passed")
 
@@ -109,8 +109,8 @@ do
 	end
 	assert(Onboarding.objective("Done", true, false) == nil)
 	assert(Onboarding.objective(nil, false, false) == nil)
-	assert(zh("Cargo %d/%d", 11, 22) == "货舱 11/22")
-	assert(zh("%s · %d m", zh("Deposit"), 18) == "存入 · 18 米")
+	assert(zh("Cargo %d/%d", 11, 22) == "背包 11/22")
+	assert(zh("%s · %d m", zh("Deposit"), 18) == "出售站 · 18 米")
 	assert(en("%.1f / %.1f KG", 11 * Rules.DustKgPerUnit, 22 * Rules.DustKgPerUnit) == "1.1 / 2.2 KG")
 	assert(zh("Skip") == "跳过")
 	local profile = SaveData.encode(0, 1, 1, "skip", nil, nil, nil, true)
@@ -336,7 +336,7 @@ do
 	assert(Rules.buildCost(catcher, 1, 14, 1, false) == 14)
 	assert(Rules.buildCost(sweeper, 1, 23, 0, false) == nil)
 	local _, localizedCost = Rules.buildCost(sweeper, 1, 23, 0, false, Strings.forLocale("zh-cn"))
-	assert(localizedCost == "需要 24 信用点。")
+	assert(localizedCost == "需要 24 金币。")
 	assert(Rules.buildCost(sweeper, 1, 24, 0, true) == nil)
 	assert(Rules.buildCost(sweeper, 1, 24, Rules.BuildLimit, false) == nil)
 	local tampered = table.clone(sweeper)
