@@ -142,13 +142,8 @@ local function updateObjective()
 	local full = dust.Value >= capacity
 	local number, instruction = Onboarding.objective(step, equipped ~= nil, full)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	local waypointStep = Onboarding.waypointStep(step, full)
-	local targetStep, target = Navigation.target(player, waypointStep)
-	local objectiveTarget = if number then target else nil
-	if number and waypointStep ~= step then
-		local _, destination = Navigation.target(player, step)
-		objectiveTarget = destination
-	end
+	local targetStep, target = Navigation.waypoint(player, step, full)
+	local _, objectiveTarget = Navigation.target(player, if number then step else nil)
 	local distance = if root and objectiveTarget then T("%d m", Navigation.distance(root.Position, objectiveTarget)) else ""
 	hud.showObjective(number, if instruction then T(instruction) else nil, T("Cargo %d/%d", dust.Value, capacity), distance)
 

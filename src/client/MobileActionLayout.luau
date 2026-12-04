@@ -5,6 +5,10 @@ MobileActionLayout.dockRightInset = 10
 MobileActionLayout.hammerWidth = 220
 MobileActionLayout.hammerHeight = 44
 MobileActionLayout.hammerBottom = 76
+MobileActionLayout.droneBottom = 148
+MobileActionLayout.cargoPillWidth = 206
+MobileActionLayout.cargoPillHeight = 27
+MobileActionLayout.cargoPillOffset = 48
 
 function MobileActionLayout.launcher(width: number)
 	local narrow = width < 690
@@ -32,11 +36,12 @@ function MobileActionLayout.fit(width: number, height: number, jumpLeft: number?
 end
 
 function MobileActionLayout.promptClearance(width: number, promptWidth: number, buttonBottom: number,
-	sweepRight: number, sweepSize: number, autoRight: number, autoSize: number, hammer: boolean?): number
+	sweepRight: number, sweepSize: number, autoRight: number, autoSize: number, hammer: boolean?, center: number?): number
 	if hammer then
 		return MobileActionLayout.hammerBottom + MobileActionLayout.hammerHeight + 8
 	end
-	local left, right = (width - promptWidth) / 2, (width + promptWidth) / 2
+	local mid = center or width / 2
+	local left, right = mid - promptWidth / 2, mid + promptWidth / 2
 	local clearance = 75
 	if sweepSize > 0 and right > sweepRight - sweepSize and left < sweepRight then
 		clearance = math.max(clearance, buttonBottom + sweepSize + 8)
@@ -51,6 +56,23 @@ function MobileActionLayout.hammerRow(width: number): (number, number)
 	local right = width - MobileActionLayout.dockRightInset - MobileActionLayout.dockWidth - 12
 	local rowWidth = math.clamp(right - 8, 0, MobileActionLayout.hammerWidth)
 	return math.min(width / 2, right - rowWidth / 2), rowWidth
+end
+
+function MobileActionLayout.promptStack(width: number, height: number, clearance: number, action: boolean, full: boolean,
+	statsScale: number, stackWidth: number)
+	local bottom = clearance + (if action and full then MobileActionLayout.cargoPillOffset else 0)
+	local stackTop = height - bottom - (if full then MobileActionLayout.cargoPillHeight else 42)
+	local statsBottom = MobileActionLayout.statsTop(width) + MobileActionLayout.droneBottom * statsScale
+	local statsRight = 10 + 151 * statsScale
+	local left = (width - stackWidth) / 2
+	if stackTop < statsBottom + 8 and left < statsRight + 8 then
+		local available = width - 10 - (statsRight + 8)
+		if available > 0 then
+			local size = math.min(stackWidth, available)
+			return width - 10 - size / 2, size
+		end
+	end
+	return width / 2, stackWidth
 end
 
 return MobileActionLayout

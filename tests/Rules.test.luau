@@ -12,10 +12,20 @@ local RegolithTrail = require("../src/server/RegolithTrail")
 local Strings = require("../src/shared/Strings")
 local Onboarding = require("../src/shared/Onboarding")
 local MoonSlots = require("../src/shared/MoonSlots")
-local StationLayout = require("../src/server/StationLayout")
+local StationLayout = require("../src/shared/StationLayout")
 local MobileActionLayout = require("../src/client/MobileActionLayout")
+local DroneDeployNotice = require("../src/client/DroneDeployNotice")
 local MoonAnalytics = require("../src/server/MoonAnalytics")
 
+do
+	local note = { Text = "", TextColor3 = "muted" }
+	local _, reason = DroneConfig.purchase(DroneConfig.Price - 1, false)
+	DroneDeployNotice.showError(note, reason, function(r, g, b)
+		return string.format("%d,%d,%d", r, g, b)
+	end)
+	assert(note.Text == "NEED 1 MORE CR" and note.TextColor3 == "255,187,111")
+	print("Moon Sweepers drone deployment error notice: all assertions passed")
+end
 do
 	local logged = {}
 	local observe = MoonAnalytics.funnel(function(step, name)
@@ -52,6 +62,10 @@ do
 	assert(not StationLayout.inside(0, 0, -3), "No terminal activation through the rear wall")
 	assert(not StationLayout.inside(0, 0, 12.2), "No terminal activation outside the entrance")
 	assert(not StationLayout.inside(0, 5.6, 0), "No terminal activation from the roof")
+	local radius = StationLayout.activationDistance + 1
+	assert(StationLayout.inReach(0, 0, 5, radius))
+	assert(not StationLayout.inReach(0, 0, -5, radius), "Prompt range alone must not enable Buy behind the wall")
+	assert(not StationLayout.inReach(0, 0, 10, radius), "Being inside is not enough out of terminal range")
 	print("Moon Sweepers indoor service boundaries: all assertions passed")
 end
 
@@ -84,6 +98,16 @@ do
 	assert(MobileActionLayout.promptClearance(830, 184, 76, 610, 88, 490, 63) == 147)
 	assert(MobileActionLayout.promptClearance(830, 184, 76, 610, 88, 490, 0) == 75)
 	assert(MobileActionLayout.promptClearance(1180, 184, 76, 1010, 92, 886, 66) == 75)
+	for _, height in { 600, 667 } do
+		local width = 375
+		local right, bottom, sweepSize, autoRight, autoSize = MobileActionLayout.fit(width, height, width - 163)
+		local clearance = MobileActionLayout.promptClearance(width, 206, bottom, right, sweepSize, autoRight, autoSize)
+		local x, stackWidth = MobileActionLayout.promptStack(width, height, clearance, true, true, 1, 206)
+		assert(x - stackWidth / 2 >= 10 + 151 + 8, "Full cargo pill and action must clear the deployed drone label")
+		assert(x + stackWidth / 2 <= width - 10)
+		local shifted = MobileActionLayout.promptClearance(width, stackWidth, bottom, right, sweepSize, autoRight, autoSize, false, x)
+		assert(shifted >= bottom + sweepSize + 8 or x - stackWidth / 2 >= right)
+	end
 	for _, width in { 320, 414, 568, 896, 1180, 1366 } do
 		local columns, iconSize, dockTop = MobileActionLayout.launcher(width)
 		local dockBottom = dockTop + 49 + (4 / columns - 1) * (iconSize + 5) + iconSize
@@ -148,6 +172,11 @@ do
 		assert(Onboarding.waypointStep(step, true) == "Sell")
 	end
 	assert(Onboarding.waypointStep(nil, false) == nil)
+	assert(Onboarding.waypointStep("Sweep", false, "Backpack", true) == "Return")
+	assert(Onboarding.waypointStep("Sweep", false, "Backpack", false) == "Backpack")
+	assert(Onboarding.waypointStep("Sweep", false, nil, false) == "Sweep")
+	assert(Onboarding.waypointStep("Sweep", true, "Backpack", true) == "Return")
+	assert(Onboarding.waypointStep("Sweep", true, "Backpack", false) == "Sell")
 	assert(zh("Cargo %d/%d", 11, 22) == "货舱 11/22")
 	assert(zh("%s · %d m", zh("Deposit"), 18) == "存入 · 18 米")
 	assert(en("%.1f / %.1f KG", 11 * Rules.DustKgPerUnit, 22 * Rules.DustKgPerUnit) == "1.1 / 2.2 KG")
