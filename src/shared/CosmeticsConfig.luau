@@ -1,7 +1,6 @@
 local CosmeticsConfig = {
-	-- Replace 0 with the IDs created for the published experience.
-	GoldSuitPassId = 0,
-	StardustProductId = 0,
+	GoldSuitPassId = 2110904624,
+	StardustProductId = 3739415790,
 	StardustMinutes = 15,
 }
 
