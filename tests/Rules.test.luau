@@ -1,4 +1,5 @@
 local Rules = require("../src/shared/Rules")
+local MissionLedger = require("../src/server/MissionLedger")
 local SaveData = require("../src/server/SaveData")
 local CosmeticsConfig = require("../src/shared/CosmeticsConfig")
 local CosmeticsReceipts = require("../src/server/CosmeticsReceipts")
@@ -198,6 +199,30 @@ assert(Rules.salePayout(100, 0, 0) == 100 and Rules.salePayout(100, 0, 1) == 110
 assert(Rules.salePayout(100, 1, 4) == 195, "The friend bonus stacks with rebirth")
 assert(Rules.salePayout(5, 1, 2) == 9, "Apply both bonuses before rounding")
 print("Moon Sweepers first delivery and co-op bonus: all assertions passed")
+
+local day = MissionLedger.day(172799)
+assert(day == 1 and MissionLedger.day(172800) == 2, "UTC midnight starts a new reward day")
+assert(not MissionLedger.snapshot(nil, day).claimed)
+local record = MissionLedger.claim(nil, day)
+local first = MissionLedger.snapshot(record, day)
+assert(first.claimed and first.streak == 1 and first.bonus == 10)
+assert(MissionLedger.claim(record, day).streak == 1, "Duplicate claims never extend a streak")
+assert(MissionLedger.snapshot(record, day + 1).bonus == 12)
+for nextDay = day + 1, day + 8 do
+	record = MissionLedger.claim(record, nextDay)
+end
+assert(MissionLedger.snapshot(record, day + 8).bonus == 25, "The bonus caps after day seven")
+assert(MissionLedger.snapshot(record, day + 10).streak == 0, "A missed day resets eligibility")
+assert(MissionLedger.claim(record, day + 10).streak == 1)
+
+record = MissionLedger.addDust(record, "first server", 14, day + 10)
+record = MissionLedger.addDust(record, "second server", 8, day + 10)
+record = MissionLedger.addDust(record, "first server", 14, day + 10)
+assert(record.dust == 22, "A retried flush is not counted twice")
+record = MissionLedger.addDust(record, "first server", 16, day + 10)
+record = MissionLedger.addDust(record, "first server", 14, day + 10)
+assert(record.dust == 24 and record.streak == 1, "Dust flushes keep the daily claim and only add new lifetime dust")
+print("Moon Sweepers daily rewards and lifetime dust: all assertions passed")
 
 local now, lookups = 0, 0
 local friendList = { [20] = true }

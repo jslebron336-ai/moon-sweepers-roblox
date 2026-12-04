@@ -257,10 +257,17 @@ end
 sweep.OnClientEvent:Connect(function(position)
 	fx.sweep(position)
 end)
-notify.OnClientEvent:Connect(function(message, kind, amount, position, friendBonus)
+notify.OnClientEvent:Connect(function(message, kind, amount, position, friendBonus, dailyBonus)
 	if kind == "sale" then
 		fx.sale(position)
-		local detail = if friendBonus > 0 then ("Friend bonus   +%d%%"):format(friendBonus) else "Lunar dust transferred to depot."
+		local bonuses = {}
+		if friendBonus > 0 then
+			table.insert(bonuses, ("Friend bonus   +%d%%"):format(friendBonus))
+		end
+		if dailyBonus and dailyBonus > 0 then
+			table.insert(bonuses, ("Daily bonus   +%d%%"):format(dailyBonus))
+		end
+		local detail = if #bonuses > 0 then table.concat(bonuses, "  /  ") else "Lunar dust transferred to depot."
 		hud.toast(("Shipment sent   +%d CR"):format(amount), detail, View.ice, "¤")
 	elseif kind == "upgrade" then
 		fx.sound("upgrade")
