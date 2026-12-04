@@ -5,6 +5,7 @@ Rules.TileSize = 8
 Rules.SweepInterval = 0.3
 Rules.RebirthBonus = 0.5
 Rules.DepotAutoSellRadius = 8
+Rules.PlayableGroundY = 2
 
 function Rules.zoneCompletionReward(zone: { dustValue: number }): number
 	return 10 * zone.dustValue

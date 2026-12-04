@@ -6,6 +6,7 @@ local UserInputService = game:GetService("UserInputService")
 local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local config = require(shared:WaitForChild("CameraConfig"))
+local Rules = require(shared:WaitForChild("Rules"))
 local T = require(shared:WaitForChild("PlayerLocale"))(player)
 local preference = shared:WaitForChild("CameraPreference")
 local playerGui = player:WaitForChild("PlayerGui")
@@ -109,6 +110,7 @@ UserInputService.TouchPinch:Connect(function(_, scale, _, state, processed)
 end)
 
 local connectedTool, viewmodel
+local sourceParts = {}
 local function setTool(tool)
 	if connectedTool == tool then
 		return
@@ -117,6 +119,10 @@ local function setTool(tool)
 		viewmodel:Destroy()
 		viewmodel = nil
 	end
+	for source, transparency in sourceParts do
+		source.LocalTransparencyModifier = transparency
+	end
+	table.clear(sourceParts)
 	connectedTool = tool
 	local handle = tool and tool:FindFirstChild("Handle")
 	if not handle then
@@ -125,6 +131,7 @@ local function setTool(tool)
 	viewmodel = Instance.new("Model")
 	for _, source in tool:GetChildren() do
 		if source:IsA("BasePart") then
+			sourceParts[source] = source.LocalTransparencyModifier
 			local part = source:Clone()
 			part:ClearAllChildren()
 			part.Anchored = true
@@ -150,12 +157,15 @@ RunService:BindToRenderStep("MoonSweepCamera", Enum.RenderPriority.Camera.Value 
 	setTool(if sweeping then tool else nil)
 	local aim
 	if sweeping then
+		for source in sourceParts do
+			source.LocalTransparencyModifier = 1
+		end
 		if viewmodel then
 			viewmodel:PivotTo(camera.CFrame * CFrame.new(0.51, -0.45, -1.05) * CFrame.Angles(math.rad(-12), math.rad(-17), math.rad(10)))
 		end
 		local pos, direction = camera.CFrame.Position, camera.CFrame.LookVector
 		local reach = tool:GetAttribute("MoonSweepReach") or 9
-		local surfaceY = config.RegolithSurfaceY
+		local surfaceY = Rules.PlayableGroundY + 0.06
 		local point = pos + direction * (if direction.Y < -0.03 then math.max(0, (surfaceY - pos.Y) / direction.Y) else reach)
 		local x, z = config.clampAim(point.X - root.Position.X, point.Z - root.Position.Z, reach)
 		if x and z then

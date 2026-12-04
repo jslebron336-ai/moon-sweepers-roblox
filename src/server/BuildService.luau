@@ -64,27 +64,21 @@ function BuildService.start(shared, rules, zones, getPilot, takeDust, collectCar
 	folder.Parent = workspace
 
 	local occupied, pads, owners = {}, {}, {}
-	local ray = RaycastParams.new()
-	ray.FilterType = Enum.RaycastFilterType.Include
-	ray.FilterDescendantsInstances = { workspace.Terrain }
 	for id, definition in rules.BuildPads do
 		local x, z = rules.buildPosition(definition.zone, definition.column, definition.row)
-		local hit = workspace:Raycast(vec(x, 12, z), vec(0, -28, 0), ray)
-		if hit then
-			local marker = part(folder, "Build socket", vec(5.5, 0.14, 5.5), rgb(118, 154, 165), Enum.Material.DiamondPlate)
-			marker.Position = hit.Position + vec(0, 0.09, 0)
-			marker:SetAttribute("PadId", id)
-			marker:SetAttribute("Zone", definition.zone)
-			local prompt = Instance.new("ProximityPrompt")
-			prompt.Name = "BuildPrompt"
-			prompt.KeyboardKeyCode = Enum.KeyCode.F
-			prompt.GamepadKeyCode = Enum.KeyCode.ButtonY
-			prompt.RequiresLineOfSight = false
-			prompt.MaxActivationDistance = 8
-			prompt.Parent = marker
-			CollectionService:AddTag(marker, "MoonBuildPad")
-			pads[id] = { part = marker, definition = definition }
-		end
+		local marker = part(folder, "Build socket", vec(5.5, 0.14, 5.5), rgb(118, 154, 165), Enum.Material.DiamondPlate)
+		marker.Position = vec(x, rules.PlayableGroundY + 0.14, z)
+		marker:SetAttribute("PadId", id)
+		marker:SetAttribute("Zone", definition.zone)
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "BuildPrompt"
+		prompt.KeyboardKeyCode = Enum.KeyCode.F
+		prompt.GamepadKeyCode = Enum.KeyCode.ButtonY
+		prompt.RequiresLineOfSight = false
+		prompt.MaxActivationDistance = 8
+		prompt.Parent = marker
+		CollectionService:AddTag(marker, "MoonBuildPad")
+		pads[id] = { part = marker, definition = definition }
 	end
 
 	local function within(root, state, pad, reach)
