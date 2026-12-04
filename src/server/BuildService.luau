@@ -120,28 +120,26 @@ function BuildService.start(shared, rules, zones, getPilot, takeDust, collectCar
 		model:PivotTo(CFrame.new(pad.part.Position + vec(0, 0.46, 0)) * CFrame.Angles(0, build.rotation * math.pi / 2, 0))
 		model.Parent = folder
 
-		local machine = { owner = owner, build = build, model = model, dust = 0 }
+		local machine = { owner = owner, build = build, model = model, dust = 0, strip = trim }
 		occupied[id] = machine
 		pad.part:SetAttribute("OwnerUserId", owner.player.UserId)
 		pad.part:SetAttribute("BuildKind", build.kind)
 		pad.part:SetAttribute("Rotation", build.rotation)
-		if not sweeper then
-			local prompt = Instance.new("ProximityPrompt")
-			prompt.Name = "CatcherPrompt"
-			prompt.RequiresLineOfSight = false
-			prompt.MaxActivationDistance = 9
-			prompt.Parent = base
-			CollectionService:AddTag(model, "MoonBuildCatcher")
-			prompt.Triggered:Connect(function(player)
-				local root, state = getPilot(player)
-				if root and state == owner and occupied[id] == machine and within(root, state, pad, 10) then
-					local remaining, message = collectCargo(state, zones[build.zone], machine.dust)
-					local collected = remaining < machine.dust
-					setDust(machine, remaining)
-					feedback:FireClient(player, collected, message)
-				end
-			end)
-		end
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "MachineCollectPrompt"
+		prompt.RequiresLineOfSight = false
+		prompt.MaxActivationDistance = 9
+		prompt.Parent = base
+		CollectionService:AddTag(model, "MoonBuildStorage")
+		prompt.Triggered:Connect(function(player)
+			local root, state = getPilot(player)
+			if root and state == owner and occupied[id] == machine and within(root, state, pad, 10) then
+				local remaining, message = collectCargo(state, zones[build.zone], machine.dust, build.kind)
+				local collected = remaining < machine.dust
+				setDust(machine, remaining)
+				feedback:FireClient(player, collected, message)
+			end
+		end)
 		setDust(machine, 0)
 	end
 
@@ -206,6 +204,8 @@ function BuildService.start(shared, rules, zones, getPilot, takeDust, collectCar
 		local source = machine.model.PrimaryPart.Position
 		local amount = takeDust(machine.owner, zone, source, config.capacity - machine.dust, config.reach)
 		setDust(machine, machine.dust + amount)
+		machine.strip.Color = if machine.dust >= config.capacity then rgb(255, 126, 52)
+			elseif amount > 0 then rgb(107, 230, 221) else rgb(247, 176, 82)
 		if machine.dust == 0 or (machine.dust < config.capacity and amount > 0) then
 			return
 		end
@@ -267,6 +267,7 @@ function BuildService.start(shared, rules, zones, getPilot, takeDust, collectCar
 				state.markOnboarding(Onboarding.BuiltSweeper)
 			end
 			state.credits.Value -= price
+			state.robotPurchased(kind, price)
 			feedback:FireClient(player, true, T("%s built  /  −%d CR", T(rules.Buildables[kind].name), price))
 		elseif machine and machine.owner == state then
 			if verb == "Rotate" and type(rotation) == "number" and rotation >= 0 and rotation <= 3 and rotation % 1 == 0 then
