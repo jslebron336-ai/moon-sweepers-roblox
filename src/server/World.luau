@@ -259,7 +259,7 @@ local function buildZone(moon, definition, tileSize)
 				Vector3.new(signX + offset, 2, signZ), metal, Enum.Material.Metal)
 		end
 		sign(field, string.format("%s  /  %d CR PER UNIT", definition.dustName:upper(), definition.dustValue),
-			accent, Vector3.new(signX, 4.3, signZ), Vector3.new(17, 1.6, 0.3), Enum.NormalId.Front,
+			accent, Vector3.new(signX, 4.3, signZ), Vector3.new(17, 1.6, 0.3), Enum.NormalId.Back,
 			nil, { title = Z("%s  /  %d CR PER UNIT", Z(definition.dustName:upper()), definition.dustValue) })
 	end
 
