@@ -2,6 +2,7 @@ local StationVisuals = {}
 local vec, rgb = Vector3.new, Color3.fromRGB
 local shell, chassis, grip = rgb(237, 232, 220), rgb(53, 53, 53), rgb(81, 80, 77)
 local orange, ink = rgb(237, 131, 48), rgb(33, 32, 31)
+local glass = rgb(73, 115, 139)
 local metal, plate, neon = Enum.Material.Metal, Enum.Material.DiamondPlate, Enum.Material.Neon
 
 local function rect(parent, color, x, y, w, h)
@@ -106,26 +107,34 @@ function StationVisuals.build(parent, origin, id, spec, detail, localize)
 		return p
 	end
 
-	part("Low-profile deck", vec(12.5, .28, 7.8), vec(0, .44, .65), grip, plate, true)
-	part("Rear bulkhead", vec(11, 5.9, .42), vec(0, 3.49, -2.85), shell, metal, true)
+	part("Low-profile deck", vec(12.5, .25, 7.8), vec(0, .10, .65), grip, plate, true)
+	part("Rear bulkhead", vec(12, 6.7, .42), vec(0, 3.57, -2.85), shell, metal, true)
 	part("Bulkhead insert", vec(8.55, 2.6, .09), vec(0, 4.03, -2.59), chassis)
 	equipment(id, part, accent)
-	part("Canopy", vec(12.3, .42, 5.7), vec(0, 7.13, -.12), shell, metal, true)
-	part("Canopy trim", vec(12.28, .18, .13), vec(0, 6.94, 2.77), orange)
+	part("Canopy", vec(12.5, .42, 6.9), vec(0, 7.13, .39), shell, metal, true)
+	part("Canopy trim", vec(12.42, .18, .13), vec(0, 6.94, 3.89), orange)
+	part("Door header", vec(5.3, .34, .36), vec(0, 5.0, 3.37), orange)
 	for _, side in { -1, 1 } do
-		part("Structural upright", vec(.65, 6.45, .8), vec(side * 5.25, 3.77, .1), shell, metal, true)
-		part("Upright marker", vec(.34, 1.6, .06), vec(side * 5.25, 4.65, .53), orange)
-		part("Approach light", vec(.17, .06, 3.25), vec(side * 2.5, .62, 2.56), accent, neon)
+		part("Pressure wall", vec(.42, 6.7, 6.1), vec(side * 5.8, 3.57, .21), shell, metal, true)
+		part("Side baseboard", vec(.12, .76, 6.14), vec(side * 6.01, .56, .21), chassis)
+		part("Facade pier", vec(3.47, 6.7, .42), vec(side * 4.25, 3.57, 3.28), shell, metal, true)
+		part("Facade baseboard", vec(3.49, .76, .11), vec(side * 4.25, .56, 3.54), chassis)
+		part("Door jamb", vec(.30, 4.8, .38), vec(side * 2.54, 2.63, 3.41), orange)
+		part("Window casing", vec(2.11, 1.5, .16), vec(side * 4.3, 4.22, 3.57), chassis)
+		part("Window strip", vec(1.84, 1.21, .07), vec(side * 4.3, 4.22, 3.68), glass)
+		part("Approach light", vec(.17, .055, 3.25), vec(side * 2.14, .25, 2.56), accent, neon)
 	end
-	local deckMark = part("Interaction zone", vec(4.65, .04, 2.35), vec(0, .6, 3.21), chassis)
+	local deckMark = part("Interaction zone", vec(4.08, .04, 2.35), vec(0, .25, 3.21), chassis)
 	local zone = display(deckMark, Enum.NormalId.Top, 388, 196)
 	rect(zone, accent, .06, .09, .88, .055)
 	rect(zone, accent, .06, .86, .88, .055)
 	label(zone, spec.icon, accent, .27, .2, .46, .6).AutoLocalize = false
 
-	local console = part(spec.title, vec(5.5, 2.6, 3), vec(0, 1.8, 0), shell, metal, true)
-	local fascia = part("Terminal face", vec(5.08, 1.56, .08), vec(0, 2.13, 1.53), chassis)
-	local terminal = display(fascia, Enum.NormalId.Back, 508, 156)
+	local console = part(spec.title, vec(.3, .3, .3), vec(0, 1.8, 0), shell)
+	console.Transparency = 1
+	part("Console cabinet", vec(4.7, 2.4, .98), vec(0, 1.42, -1.94), shell, metal, true)
+	local fascia = part("Terminal face", vec(4.42, 1.38, .08), vec(0, 1.78, -1.43), chassis)
+	local terminal = display(fascia, Enum.NormalId.Back, 442, 138)
 	rect(terminal, accent, 0, 0, 1, .09)
 	label(terminal, spec.icon, accent, .03, .25, .17, .55).AutoLocalize = false
 	localize(label(terminal, detail, shell, .22, .25, .73, .52, Enum.Font.GothamMedium), detail)
@@ -137,19 +146,16 @@ function StationVisuals.build(parent, origin, id, spec, detail, localize)
 	light.Angle = 105
 	light.Parent = lamp
 
-	local marquee = part("Marquee", vec(11.5, 1.5, .23), vec(0, 6.17, 2.68), shell)
+	local marquee = part("Marquee", vec(11.5, 1.5, .23), vec(0, 6.17, 3.62), shell)
 	local sign = display(marquee, Enum.NormalId.Back, 920, 120)
-	rect(sign, shell, 0, 0, 1, 1)
+	rect(sign, chassis, 0, 0, 1, 1)
 	rect(sign, accent, 0, 0, .045, 1)
 	rect(sign, orange, .048, 0, .14, 1)
 	label(sign, spec.icon, ink, .062, .12, .11, .76).AutoLocalize = false
-	local title = label(sign, spec.title, ink, .22, .13, .66, .74)
+	local title = label(sign, spec.title, shell, .22, .13, .64, .74)
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	localize(title, spec.title)
-	for index = 0, 2 do
-		local slash = rect(sign, orange, .90 + index * .03, .22, .014, .56)
-		slash.Rotation = 25
-	end
+	label(sign, "▼", orange, .88, .17, .08, .66).AutoLocalize = false
 	booth.Parent = parent
 	return console
 end

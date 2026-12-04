@@ -1,8 +1,14 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
+local T = require(shared:WaitForChild("PlayerLocale"))(player)
+local Rules = require(shared:WaitForChild("Rules"))
+local Stations = require(shared:WaitForChild("StationPresentation"))
+local dust = player:WaitForChild("leaderstats"):WaitForChild("Dust")
+local packLevel = player:WaitForChild("MoonInventory"):WaitForChild("PackLevel")
 local marker = Instance.new("Part")
 marker.Name = "Onboarding waypoint"
 marker.Size = Vector3.new(0.6, 0.6, 0.6)
@@ -17,26 +23,49 @@ marker.CastShadow = false
 local destination = Instance.new("Attachment")
 destination.Parent = marker
 local waypoint = Instance.new("BillboardGui")
-waypoint.Size = UDim2.fromOffset(34, 34)
+waypoint.Size = UDim2.fromOffset(112, 56)
 waypoint.StudsOffsetWorldSpace = Vector3.new(0, 2.8, 0)
 waypoint.AlwaysOnTop = true
+waypoint.MaxDistance = 192
 waypoint.Parent = marker
+local caption = Instance.new("TextLabel")
+caption.Position = UDim2.fromOffset(3, 0)
+caption.Size = UDim2.new(1, -6, 0, 30)
+caption.BackgroundColor3 = Color3.fromRGB(38, 35, 32)
+caption.TextColor3 = Color3.fromRGB(250, 245, 233)
+caption.TextSize = 12
+caption.Font = Enum.Font.GothamBold
+caption.TextWrapped = true
+caption.Parent = waypoint
+local corners = Instance.new("UICorner")
+corners.CornerRadius = UDim.new(0, 5)
+corners.Parent = caption
 local arrow = Instance.new("TextLabel")
-arrow.Size = UDim2.fromScale(1, 1)
+arrow.Position = UDim2.fromOffset(0, 30)
+arrow.Size = UDim2.new(1, 0, 0, 24)
 arrow.BackgroundTransparency = 1
 arrow.Text = "▼"
 arrow.Font = Enum.Font.GothamBold
-arrow.TextColor3 = marker.Color
+arrow.TextColor3 = Color3.fromRGB(255, 176, 100)
 arrow.TextStrokeTransparency = 0.35
 arrow.TextScaled = true
 arrow.Parent = waypoint
 
-local origin
+local origin, root, isDepot
+local lastDistance, lastTarget, lastGuided
 local function update()
-	local step = player:GetAttribute("MoonOnboarding")
+	local full = dust.Value >= Rules.Packs[packLevel.Value].capacity
+	local step, guided = Stations.waypointStep(player:GetAttribute("MoonOnboarding"),
+		player:GetAttribute("MoonGuideDismissed"), full, player:GetAttribute("MoonZoneIndex") or 1)
 	local target = step and shared:GetAttribute("Guide" .. step)
 	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local nextRoot = character and character:FindFirstChild("HumanoidRootPart")
+	if nextRoot == root and target == lastTarget and guided == lastGuided then
+		return
+	end
+	root, lastTarget, lastGuided = nextRoot, target, guided
+	isDepot = step == "Sell"
+	lastDistance = nil
 	if origin then
 		origin:Destroy()
 		origin = nil
@@ -47,6 +76,9 @@ local function update()
 	end
 	marker.Position = target
 	marker.Parent = workspace
+	if not guided then
+		return
+	end
 	origin = Instance.new("Attachment")
 	origin.Position = Vector3.new(0, -2, 0)
 	origin.Parent = root
@@ -62,6 +94,24 @@ local function update()
 	beam.Parent = origin
 end
 
+local elapsed = 0
+RunService.Heartbeat:Connect(function(dt)
+	if not root or not marker.Parent then
+		return
+	end
+	elapsed += dt
+	if elapsed < 0.15 then
+		return
+	end
+	elapsed = 0
+	local distance = math.round((root.Position - marker.Position).Magnitude)
+	if distance ~= lastDistance then
+		lastDistance = distance
+		local range = T("%d studs", distance)
+		caption.Text = if isDepot then T("DUST INTAKE") .. "\n" .. range else range
+	end
+end)
+
 local function onCharacter(character)
 	character:WaitForChild("HumanoidRootPart", 10)
 	if player.Character == character then
@@ -70,12 +120,17 @@ local function onCharacter(character)
 end
 
 player:GetAttributeChangedSignal("MoonOnboarding"):Connect(update)
+player:GetAttributeChangedSignal("MoonGuideDismissed"):Connect(update)
+player:GetAttributeChangedSignal("MoonZoneIndex"):Connect(update)
+dust:GetPropertyChangedSignal("Value"):Connect(update)
+packLevel:GetPropertyChangedSignal("Value"):Connect(update)
 for _, step in { "Sweep", "Sell", "Upgrade" } do
 	shared:GetAttributeChangedSignal("Guide" .. step):Connect(update)
 end
 player.CharacterAdded:Connect(onCharacter)
 player.CharacterRemoving:Connect(function()
 	marker.Parent = nil
+	root = nil
 end)
 if player.Character then
 	task.spawn(onCharacter, player.Character)

@@ -1,6 +1,9 @@
 local Rules = require("../src/shared/Rules")
 local MissionLedger = require("../src/server/MissionLedger")
 local SaveData = require("../src/server/SaveData")
+local CameraConfig = require("../src/shared/CameraConfig")
+local DepotSale = require("../src/server/DepotSale")
+local SweepPattern = require("../src/shared/SweepPattern")
 local CosmeticsConfig = require("../src/shared/CosmeticsConfig")
 local CosmeticsReceipts = require("../src/server/CosmeticsReceipts")
 local DroneConfig = require("../src/shared/DroneConfig")
@@ -57,6 +60,14 @@ do
 	detail, cost = Stations.upgradeDetails("tools", Rules.Tools, #Rules.Tools, zh)
 	assert(detail == "已达最高等级" and cost == nil)
 	print("Moon Sweepers station details: all assertions passed")
+	local step, guided = Stations.waypointStep("Upgrade", false, true, 1)
+	assert(step == "Upgrade" and guided)
+	step, guided = Stations.waypointStep("Sell", true, true, 1)
+	assert(step == "Sell" and not guided)
+	assert(Stations.waypointStep("Sell", true, false, 1) == nil)
+	assert(Stations.waypointStep("Done", false, true, 2) == nil)
+	assert(zh("DUST INTAKE") == "月尘回收口" and zh("%d studs", 42) == "42 格")
+	print("Moon Sweepers station waypoints: all assertions passed")
 end
 
 local dust = 0
@@ -104,12 +115,68 @@ level, balance, reason = Rules.purchase(#Rules.Tools, 1_000, Rules.Tools)
 assert(level == #Rules.Tools and balance == 1_000 and reason == "MAX LEVEL")
 print("Moon Sweepers economy: all assertions passed")
 
+do
+	local broom, vacuum, cart = Rules.Tools[2], Rules.Tools[3], Rules.Tools[6]
+	assert(SweepPattern.score(broom.pattern, broom.reach, broom.spread, 6, 6, 0, 1, 0, 8) ~= nil)
+	assert(SweepPattern.score(broom.pattern, broom.reach, broom.spread, 8, 1, 0, 1, 0, 8) == nil)
+	assert(SweepPattern.score(vacuum.pattern, vacuum.reach, vacuum.spread, 0, -4, 0, 1, 0, 8) == 16)
+	assert(SweepPattern.score(vacuum.pattern, vacuum.reach, vacuum.spread, 0, 20, 0, 1, 0, 8) == nil)
+	assert(SweepPattern.score(cart.pattern, cart.reach, cart.spread, 8, 12, 0, 1, 0, 8) ~= nil)
+	assert(SweepPattern.score(cart.pattern, cart.reach, cart.spread, 10, 12, 0, 1, 0, 8) == nil)
+	assert(SweepPattern.score(cart.pattern, cart.reach, cart.spread, 0, -6, 0, 1, 0, 8) == nil)
+	assert(cart.speedBonus and cart.speedBonus > 0)
+	print("Moon Sweepers broom fan, vacuum pull, and cart strip: all assertions passed")
+end
+
+do
+	local inRange = true
+	local state = { dust = 22, credits = 0 }
+	local function eligible()
+		return inRange and state.dust > 0
+	end
+	local function quote()
+		coroutine.yield()
+		return 0
+	end
+	local function settle(friends)
+		state.credits += Rules.salePayout(Rules.sale(state.dust), 0, friends)
+		state.dust = 0
+	end
+	local leaving = coroutine.create(function()
+		assert(not DepotSale.try(state, eligible, quote, settle))
+	end)
+	assert(coroutine.resume(leaving))
+	assert(not DepotSale.try(state, eligible, quote, settle), "A simultaneous prompt cannot open a second sale")
+	inRange = false
+	assert(coroutine.resume(leaving))
+	assert(state.dust == 22 and state.credits == 0 and not state.checkingSale)
+	inRange = true
+	assert(DepotSale.try(state, eligible, function() return 0 end, settle))
+	assert(not DepotSale.try(state, eligible, quote, settle))
+	assert(state.dust == 0 and state.credits == 44 and state.credits >= Rules.Tools[2].cost)
+	print("Moon Sweepers depot proximity, single settlement, and one-trip upgrade: all assertions passed")
+end
+
 local function decode(raw)
-	return SaveData.decode(raw, #Rules.Tools, #Rules.Packs)
+	return SaveData.decode(raw, #Rules.Tools, #Rules.Packs, Rules.validSavedBuilds, CameraConfig.validMode)
+end
+
+do
+	assert(CameraConfig.validMode(CameraConfig.DefaultMode) and not CameraConfig.validMode({}))
+	local x, z = CameraConfig.clampAim(30, 40, 10)
+	assert(x and z and math.abs(x - 6) < 1e-9 and math.abs(z - 8) < 1e-9)
+	assert(CameraConfig.clampAim(0 / 0, 0, 10) == nil)
+	assert(CameraConfig.clampAim(math.huge, 0, 10) == nil)
+	local preference = SaveData.encode(0, 1, 1, "camera", 0, {}, "ThirdPerson")
+	assert(assert(decode(preference)).cameraMode == "ThirdPerson")
+	preference.cameraMode = "invalid"
+	assert(assert(decode(preference)).cameraMode == nil)
+	assert(assert(decode(nil)).cameraMode == nil)
+	print("Moon Sweepers camera preferences and aim limits: all assertions passed")
 end
 
 local defaults = assert(decode(nil), "A missing save should start a new profile")
-assert(defaults.version == 2 and defaults.credits == 0 and defaults.toolLevel == 1 and defaults.packLevel == 1)
+assert(defaults.version == 3 and defaults.credits == 0 and defaults.toolLevel == 1 and defaults.packLevel == 1)
 assert(defaults.rebirths == 0)
 
 local snapshot = SaveData.encode(credits, tool, pack, "first-write")
@@ -124,7 +191,7 @@ assert(decode(SaveData.encode(10, 1, 0, "invalid-pack")) == nil)
 assert(decode(SaveData.encode(10, 1, 1, "")) == nil)
 assert(decode({ version = 1 }) == nil)
 local future = table.clone(snapshot)
-future.version = 3
+future.version = 4
 assert(decode(future) == nil, "A newer version must not load or overwrite")
 
 assert(SaveData.acceptsWrite(defaults, defaults, snapshot))
@@ -200,16 +267,56 @@ assert(Rules.salePayout(5, 1, 0) == 7, "Round once when a mixed shipment is sold
 
 local v1 = { version = 1, credits = 57, toolLevel = 3, packLevel = 2, revision = "v1-write" }
 local migrated = assert(decode(v1))
-assert(migrated.version == 2 and migrated.rebirths == 0 and migrated.revision == v1.revision)
+assert(migrated.version == 3 and migrated.rebirths == 0 and migrated.revision == v1.revision)
 assert(migrated.credits == 57 and migrated.toolLevel == 3 and migrated.packLevel == 2)
-local v2 = SaveData.encode(reset.credits, reset.toolLevel, reset.packLevel, "v2-write", reset.rebirths)
-assert(SaveData.acceptsWrite(migrated, migrated, v2))
-assert(assert(decode(v2)).rebirths == 3)
+local v2 = { version = 2, credits = 0, toolLevel = 1, packLevel = 1, revision = "v2-write", rebirths = 3 }
+local migratedV2 = assert(decode(v2))
+assert(SaveData.acceptsWrite(migrated, migrated, migratedV2))
+assert(migratedV2.rebirths == 3 and #migratedV2.builds == 0)
 assert(decode(SaveData.encode(0, 1, 1, "invalid-rebirths", -1)) == nil)
 local missingRebirths = table.clone(v1)
 missingRebirths.version = 2
 assert(decode(missingRebirths) == nil, "Only v1 profiles may omit the counter")
 print("Moon Sweepers rebirth and v1 migration: all assertions passed")
+
+do
+	local sweeper = { kind = "Sweeper", zone = 1, column = 7, row = 2, rotation = 1 }
+	local catcher = { kind = "Catcher", zone = 1, column = 7, row = 0, rotation = 0 }
+	assert(Rules.buildCost(sweeper, 1, 24, 0, false) == 24)
+	assert(Rules.buildCost(catcher, 1, 14, 1, false) == 14)
+	assert(Rules.buildCost(sweeper, 1, 23, 0, false) == nil)
+	local _, localizedCost = Rules.buildCost(sweeper, 1, 23, 0, false, Strings.forLocale("zh-cn"))
+	assert(localizedCost == "需要 24 信用点。")
+	assert(Rules.buildCost(sweeper, 1, 24, 0, true) == nil)
+	assert(Rules.buildCost(sweeper, 1, 24, Rules.BuildLimit, false) == nil)
+	local tampered = table.clone(sweeper)
+	tampered.column = 8
+	assert(Rules.buildCost(tampered, 1, 100, 0, false) == nil, "Only preset sockets are valid")
+	tampered.column = 4
+	tampered.zone = 2
+	assert(Rules.buildCost(tampered, 1, 100, 0, false) == nil, "Locked zones reject purchases")
+	assert(Rules.buildCost(tampered, 3, 100, 0, false) == 24)
+	tampered.rotation = 4
+	assert(not Rules.validBuild(tampered))
+	assert(not Rules.validSavedBuilds({ sweeper, sweeper }))
+
+	local original = { sweeper, catcher }
+	local saved = SaveData.encode(6, 1, 1, "built", 1, original)
+	sweeper.rotation = 2
+	local loadedBuild = assert(decode(saved))
+	assert(loadedBuild.builds[1].rotation == 1 and loadedBuild.credits == 6)
+	assert(not SaveData.sameBuilds(loadedBuild.builds, original))
+	assert(SaveData.sameBuilds(loadedBuild.builds, saved.builds))
+	assert(not decode({ version = 3, credits = 1, toolLevel = 1, packLevel = 1, rebirths = 0, revision = "missing" }))
+
+	local bin, stored, fired = Rules.transferDust(8, 30, 32)
+	assert(bin == 6 and stored == 32 and fired == 2)
+	local waiting, stillFull, stalled = Rules.transferDust(bin, stored, 32)
+	assert(waiting == bin and stillFull == stored and stalled == 0)
+	local left, cargo, collected = Rules.transferDust(stored, 20, 22)
+	assert(left == 30 and cargo == 22 and Rules.sale(collected, Rules.Zones[2].dustValue) == 6)
+	print("Moon Sweepers build pads, v3 saves, and capsule accounting: all assertions passed")
+end
 
 do
 	assert(not CosmeticsConfig.configured(0) and not CosmeticsConfig.configured(1.5) and CosmeticsConfig.configured(20))
@@ -310,5 +417,12 @@ assert(uncut == 1 and partial < uncut and full < partial, "Trail darkens with ac
 assert(partialWidth < width and partialDepth < depth, "Partial sweeping leaves a narrower mark")
 assert(width > tileSize and depth > tileSize, "Neighboring cleared cells can form a continuous stroke")
 local u, v = RegolithTrail.topOffset(8, -16, 6)
+assert(RegolithTrail.dustTransparency(4, 4) < RegolithTrail.dustTransparency(2, 4))
+assert(RegolithTrail.dustTransparency(2, 4) < RegolithTrail.dustTransparency(0, 4))
+assert(RegolithTrail.dustTransparency(0, 4) == 1)
+assert(Rules.zoneCompletionReward(Rules.Zones[1]) == 20)
+assert(Rules.zoneCompletionReward(Rules.Zones[2]) == 30)
+assert(Rules.zoneCompletionReward(Rules.Zones[3]) == 50)
+print("Moon Sweepers dust reveal and zone rewards: all assertions passed")
 assert(u == 96 and v == 48, "A Roblox top face maps image axes to negative Z and positive X")
 print("Moon Sweepers regolith trail: all assertions passed")

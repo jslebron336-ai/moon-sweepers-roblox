@@ -2,6 +2,7 @@ local CollectionService = game:GetService("CollectionService")
 local shared = game:GetService("ReplicatedStorage"):WaitForChild("MoonSweepers")
 local Strings = require(shared.Strings)
 local Stations = require(shared.StationPresentation)
+local Rules = require(shared.Rules)
 local translations = shared:WaitForChild("MoonTranslations")
 local Z = Strings.forLocale("zh-cn")
 local Landscape = require(script.Parent.Landscape)
@@ -14,10 +15,11 @@ local rng = Random.new(40721)
 
 local dark = Color3.fromRGB(67, 70, 73)
 local metal = Color3.fromRGB(147, 150, 151)
-local paintedMetal = Color3.fromRGB(178, 181, 180)
+local paintedMetal = Color3.fromRGB(232, 232, 235)
 local ice = Color3.fromRGB(92, 238, 227)
 local amber = Color3.fromRGB(255, 200, 102)
-local trailColor = Color3.fromRGB(52, 49, 48)
+local dustColor = Color3.fromRGB(49, 44, 48)
+local trailColor = Color3.fromRGB(235, 228, 222)
 local pixelsPerStud = 6
 
 local function part(parent, name, size, position, color, material)
@@ -101,7 +103,7 @@ local function station(parent, id, x, z, key, rebirthBonus)
 	local spec = Stations.byId[id]
 	local bonusText = "MAX TOOL REQUIRED  /  +%d%% BASE SALES"
 	local detail = if rebirthBonus then string.format(bonusText, rebirthBonus * 100) else spec.detail
-	local console = StationVisuals.build(parent, Vector3.new(x, 0, z), id, spec, detail, function(label, source)
+	local console = StationVisuals.build(parent, Vector3.new(x, Rules.PlayableGroundY, z), id, spec, detail, function(label, source)
 		label.RootLocalizationTable = translations
 		label:SetAttribute("MoonFormattedText", true)
 		label:SetAttribute("MoonChineseText",
@@ -155,7 +157,7 @@ local function dustSurface(parent, definition, tileSize)
 	local width = (definition.columns + 1) * tileSize
 	local depth = (definition.rows + 1) * tileSize
 	local centerZ = definition.firstRowZ + (definition.rows - 1) * tileSize / 2
-	local position = Vector3.new(definition.centerX, 0.78, centerZ)
+	local position = Vector3.new(definition.centerX, Rules.PlayableGroundY + 0.05, centerZ)
 	local surface = part(parent, "Regolith trail surface", Vector3.new(width, 0.02, depth), position, trailColor)
 	surface.Transparency = 1
 	surface.CastShadow = false
@@ -190,6 +192,7 @@ local function buildZone(moon, definition, tileSize)
 		minZ = minZ, maxZ = maxZ,
 		tiles = {},
 		cleaned = 0,
+		contributors = {},
 	}
 
 	Landscape.ground(field, zone, tileSize)
@@ -223,12 +226,21 @@ local function buildZone(moon, definition, tileSize)
 			stamp.Position = UDim2.new(0.5, u, 0.5, v)
 			stamp.BackgroundTransparency = 1
 			stamp.Image = "rbxasset://textures/glow.png"
-			stamp.ImageColor3 = trailColor:Lerp(accent, 0.05)
+			stamp.ImageColor3 = trailColor:Lerp(accent, 0.09)
+			stamp.ZIndex = 2
 			stamp.Visible = false
+			local dust = stamp:Clone()
+			dust.Name = "Surface dust"
+			dust.ZIndex = 1
+			dust.Size = UDim2.fromOffset(tileSize * pixelsPerStud * 1.7, tileSize * pixelsPerStud * 1.7)
+			dust.ImageColor3 = dustColor:Lerp(accent, 0.14)
+			dust.ImageTransparency = RegolithTrail.dustTransparency(quantity, quantity)
+			dust.Visible = true
+			dust.Parent = canvas
 			stamp.Parent = canvas
 			local tile = {
 				position = position, remaining = quantity, original = quantity,
-				tileSize = tileSize, variation = variation, stamp = stamp,
+				tileSize = tileSize, variation = variation, stamp = stamp, dust = dust,
 			}
 			table.insert(zone.tiles, tile)
 		end
@@ -256,7 +268,7 @@ function World.build(tileSize, zoneDefinitions, rebirthBonus)
 	local stripe = part(moon, "Runway stripe", Vector3.new(86, 0.06, 0.22), Vector3.new(0, 0.33, -4),
 		ice:Lerp(metal, 0.65), Enum.Material.Metal)
 	stripe.CanCollide = false
-	sign(moon, "LUNAR OUTPOST  /  07", ice, Vector3.new(0, 9, -32), Vector3.new(27, 3.1, 0.35))
+	sign(moon, "LUNAR OUTPOST  /  07", ice, Vector3.new(0, Rules.PlayableGroundY + 9.5, -32), Vector3.new(27, 3.1, 0.35))
 
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "Arrival"
@@ -304,6 +316,7 @@ end
 
 function World.paint(tile)
 	local stamp = tile.stamp
+	tile.dust.ImageTransparency = RegolithTrail.dustTransparency(tile.remaining, tile.original)
 	if tile.remaining == tile.original then
 		stamp.Visible = false
 		return

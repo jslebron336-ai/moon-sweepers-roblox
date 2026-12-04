@@ -2,6 +2,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local Rules = require(shared.Rules)
+local CameraConfig = require(shared.CameraConfig)
+local SweepPattern = require(shared.SweepPattern)
 local Onboarding = require(shared.Onboarding)
 local playerLocale = require(shared.PlayerLocale)
 local World = require(script.Parent.World)
@@ -9,6 +11,8 @@ local ProgressStore = require(script.Parent.ProgressStore)
 local FriendBonus = require(script.Parent.FriendBonus)
 local DroneService = require(script.Parent.DroneService)
 local MissionCalendar = require(script.Parent.MissionCalendar)
+local DepotSale = require(script.Parent.DepotSale)
+local BuildService = require(script.Parent.BuildService)
 
 local AUTOSAVE_INTERVAL = 60
 
@@ -24,20 +28,26 @@ end
 
 local sweep = create("RemoteEvent", "Sweep", shared)
 local notify = create("RemoteEvent", "Notify", shared)
+local cameraPreference = create("RemoteEvent", "CameraPreference", shared)
 local missions = MissionCalendar.start(shared)
 local zones, depot, toolShop, packShop, rebirthStation, spawn, droneShop = World.build(Rules.TileSize, Rules.Zones, Rules.RebirthBonus)
 shared:SetAttribute("GuideSweep", zones[1].tiles[math.ceil(Rules.Zones[1].columns / 2)].position + Vector3.new(0, 0.8, 0))
 shared:SetAttribute("GuideSell", depot.Parent.Position + Vector3.new(0, 0, 2.4))
 shared:SetAttribute("GuideUpgrade", toolShop.Parent.Position + Vector3.new(0, 0, 2.4))
 local cleanedTiles = create("IntValue", "CleanedTiles", shared, 0)
+local zoneProgress = create("Folder", "ZoneProgress", shared)
 local totalTiles = 0
-for _, zone in zones do
+for index, zone in zones do
 	totalTiles += #zone.tiles
+	zone.index = index
+	zone.progress = create("IntValue", tostring(index), zoneProgress, 0)
+	zone.progress:SetAttribute("Total", #zone.tiles)
 end
 create("IntValue", "TotalTiles", shared, totalTiles)
 local players = {}
 local loading = {}
 local serverClosing = false
+local buildService
 
 local vec = Vector3.new
 local rgb = Color3.fromRGB
@@ -149,11 +159,17 @@ local function giveSweeper(player, state, character)
 	local sweeper = Instance.new("Tool")
 	local level = state.toolLevel.Value
 	local model = toolModels[level]
+	local config = Rules.Tools[level]
 	local T = playerLocale(player)
-	sweeper.Name = T(Rules.Tools[level].name)
-	sweeper.ToolTip = T("Equip and hold to sweep the lunar field")
+	sweeper.Name = T(config.name)
+	local pattern = config.pattern
+	sweeper.ToolTip = T(if pattern == "Fan" then "Sweep a fan in front of you"
+		elseif pattern == "Pull" then "Equipped vacuum pulls in nearby dust automatically"
+		elseif pattern == "Strip" then "Move faster and sweep a wide strip ahead"
+		else "Equip and hold to sweep the lunar field")
 	sweeper.CanBeDropped = false
 	sweeper:SetAttribute("MoonSweeper", true)
+	sweeper:SetAttribute("MoonSweepReach", config.reach)
 	local handle = toolPart(sweeper, "Handle", CFrame.new(), model.handle, model.color, level <= 2 and plastic or metal)
 	local headOrigin = CFrame.new(0, 0, -model.handle.Z / 2)
 	local function detailPart(name, frame, size, color, material, shape)
@@ -181,8 +197,24 @@ local function giveSweeper(player, state, character)
 		end
 	end
 	state.sweeper = sweeper
-	sweeper.Parent = backpack
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local bonus = config.speedBonus
+	if humanoid and bonus then
+		local applied = false
+		local function updateSpeed(equipped)
+			if applied ~= equipped then
+				applied = equipped
+				humanoid.WalkSpeed += if equipped then bonus else -bonus
+			end
+		end
+		sweeper:GetPropertyChangedSignal("Parent"):Connect(function()
+			updateSpeed(sweeper.Parent == character)
+		end)
+		sweeper.Destroying:Connect(function()
+			updateSpeed(false)
+		end)
+	end
+	sweeper.Parent = backpack
 	if wasEquipped and humanoid then
 		humanoid:EquipTool(sweeper)
 	end
@@ -203,6 +235,12 @@ local function addPlayer(player)
 	end
 
 	local profile = session and session.saved
+	local builds = {}
+	if profile then
+		for _, build in profile.builds do
+			table.insert(builds, table.clone(build))
+		end
+	end
 	local stats = create("Folder", "leaderstats", player)
 	local inventory = create("Folder", "MoonInventory", player)
 	local state = {
@@ -211,12 +249,16 @@ local function addPlayer(player)
 		dust = create("IntValue", "Dust", stats, 0),
 		rebirths = create("IntValue", "Rebirths", stats, profile and profile.rebirths or 0),
 		cargoValue = 0,
+		builds = builds,
+		cameraMode = profile and profile.cameraMode,
 		toolLevel = create("IntValue", "ToolLevel", inventory, profile and profile.toolLevel or 1),
 		packLevel = create("IntValue", "PackLevel", inventory, profile and profile.packLevel or 1),
 		lastSweep = -math.huge,
 		session = session,
 	}
 	players[player] = state
+	player:SetAttribute("MoonCameraPreference", state.cameraMode or CameraConfig.DefaultMode)
+	buildService.attach(state)
 	local function updateOnboarding()
 		player:SetAttribute("MoonOnboarding", Onboarding.step(state.toolLevel.Value, state.rebirths.Value,
 			state.credits.Value, state.dust.Value, Rules.Tools[2].cost))
@@ -225,18 +267,21 @@ local function addPlayer(player)
 		value.Changed:Connect(updateOnboarding)
 	end
 	updateOnboarding()
-	player.CharacterAdded:Connect(function(character)
+	local function onCharacter(character)
 		giveSweeper(player, state, character)
-	end)
+		BuildService.giveHammer(state, character)
+	end
+	player.CharacterAdded:Connect(onCharacter)
 	if player.Character then
-		giveSweeper(player, state, player.Character)
+		onCharacter(player.Character)
 	end
 end
 
 local function saveProgress(state)
 	state.saving = true
 	local function saveSnapshot()
-		return ProgressStore.save(state.session, state.credits.Value, state.toolLevel.Value, state.packLevel.Value, state.rebirths.Value)
+		return ProgressStore.save(state.session, state.credits.Value, state.toolLevel.Value, state.packLevel.Value,
+			state.rebirths.Value, state.builds, state.cameraMode)
 	end
 	local result = saveSnapshot()
 	if result == "behind" then
@@ -255,6 +300,7 @@ local function closePlayer(player)
 		return
 	end
 	state.closing = true
+	buildService.detach(state)
 	while state.saving do
 		task.wait()
 	end
@@ -272,12 +318,6 @@ local function livingRoot(player)
 		return root
 	end
 	return nil
-end
-
-Players.PlayerAdded:Connect(addPlayer)
-Players.PlayerRemoving:Connect(closePlayer)
-for _, player in Players:GetPlayers() do
-	task.spawn(addPlayer, player)
 end
 
 task.spawn(function()
@@ -322,6 +362,7 @@ local function restartField(zone)
 	end
 	cleanedTiles.Value -= zone.cleaned
 	zone.cleaned = 0
+	zone.progress.Value = 0
 	broadcast("%s  /  FRESH DUST DETECTED", zone)
 end
 
@@ -337,6 +378,27 @@ local function moveThroughAirlock(player, root, destination)
 	root.AssemblyAngularVelocity = Vector3.zero
 end
 
+local function updateFieldProgress(zone, cleaned)
+	if cleaned > 0 then
+		zone.cleaned += cleaned
+		zone.progress.Value = zone.cleaned
+		cleanedTiles.Value += cleaned
+		if zone.cleaned == #zone.tiles then
+			broadcast("%s CLEAN  /  NEW DUST IN 12 SECONDS", zone)
+			local reward = Rules.zoneCompletionReward(zone.definition)
+			for player, state in players do
+				if not state.closing and zone.contributors[player.UserId] then
+					state.credits.Value += reward
+					local T = playerLocale(player)
+					notify:FireClient(player, T("%s cleaned  /  +%d CR", T(zone.definition.name:upper()), reward), "zone")
+				end
+			end
+			table.clear(zone.contributors)
+			task.delay(12, restartField, zone)
+		end
+	end
+end
+
 local function collectNearby(state, zone, flat, target, sweeper)
 	local startingDust = state.dust.Value
 	local dust = startingDust
@@ -346,12 +408,15 @@ local function collectNearby(state, zone, flat, target, sweeper)
 	end
 
 	local candidates = {}
+	local aim = target - flat
+	local facing = if aim.Magnitude > 0 then aim.Unit else Vector3.zAxis
 	for _, tile in zone.tiles do
 		if tile.remaining > 0 then
-			local p = tile.position
-			local center = Vector3.new(p.X, 0, p.Z)
-			if (center - flat).Magnitude <= sweeper.reach then
-				table.insert(candidates, { tile = tile, distance = (center - target).Magnitude })
+			local offset = tile.position - flat
+			local score = SweepPattern.score(sweeper.pattern, sweeper.reach, sweeper.spread,
+				offset.X, offset.Z, facing.X, facing.Z, aim.X, aim.Z)
+			if score then
+				table.insert(candidates, { tile = tile, distance = score })
 			end
 		end
 	end
@@ -378,16 +443,10 @@ local function collectNearby(state, zone, flat, target, sweeper)
 	end
 	state.dust.Value = dust
 	if dust > startingDust then
+		zone.contributors[state.player.UserId] = true
 		missions.recordDust(state.player, dust - startingDust)
 	end
-	if cleaned > 0 then
-		zone.cleaned += cleaned
-		cleanedTiles.Value += cleaned
-		if zone.cleaned == #zone.tiles then
-			broadcast("%s CLEAN  /  NEW DUST IN 12 SECONDS", zone)
-			task.delay(12, restartField, zone)
-		end
-	end
+	updateFieldProgress(zone, cleaned)
 	return firstHit
 end
 
@@ -399,9 +458,58 @@ local function getPilot(player)
 	return nil, nil
 end
 
-sweep.OnServerEvent:Connect(function(player)
+buildService = BuildService.start(shared, Rules, zones, getPilot, function(state, zone, origin, space, reach)
+	if space <= 0 or zone.cleaned == #zone.tiles then
+		return 0
+	end
+	local nearest, distance = nil, reach
+	local flat = Vector3.new(origin.X, 0.06, origin.Z)
+	for _, tile in zone.tiles do
+		if tile.remaining > 0 then
+			local gap = (tile.position - flat).Magnitude
+			if gap <= distance then
+				nearest, distance = tile, gap
+			end
+		end
+	end
+	if not nearest then
+		return 0
+	end
+	local amount = math.min(space, nearest.remaining)
+	nearest.remaining -= amount
+	zone.contributors[state.player.UserId] = true
+	World.paint(nearest)
+	updateFieldProgress(zone, nearest.remaining == 0 and 1 or 0)
+	missions.recordDust(state.player, amount)
+	return amount
+end, function(state, zone, stored)
+	local T = playerLocale(state.player)
+	local capacity = Rules.Packs[state.packLevel.Value].capacity
+	local left, cargo, amount = Rules.transferDust(stored, state.dust.Value, capacity)
+	if amount <= 0 then
+		return stored, T(if stored > 0 then "Your backpack is full." else "No dust has arrived yet.")
+	end
+	state.dust.Value = cargo
+	state.cargoValue += Rules.sale(amount, zone.definition.dustValue)
+	return left, T("Collected %d dust from the catcher.", amount)
+end)
+
+cameraPreference.OnServerEvent:Connect(function(player, mode)
+	local state = players[player]
+	if state and not state.closing and CameraConfig.validMode(mode) and state.cameraMode ~= mode then
+		state.cameraMode = mode
+		player:SetAttribute("MoonCameraPreference", mode)
+	end
+end)
+
+local function performSweep(player, aim, passive)
 	local root, state = getPilot(player)
 	if not root or not state.sweeper or state.sweeper.Parent ~= player.Character then
+		return
+	end
+	local level = state.toolLevel.Value
+	local config = Rules.Tools[level]
+	if passive and config.pattern ~= "Pull" then
 		return
 	end
 
@@ -419,7 +527,6 @@ sweep.OnServerEvent:Connect(function(player)
 	if not zone then
 		return
 	end
-	local level = state.toolLevel.Value
 	if not Rules.canEnterZone(level, zone.definition) then
 		moveThroughAirlock(player, root, zone.returnPoint)
 		notifyLocked(player, zone)
@@ -428,9 +535,29 @@ sweep.OnServerEvent:Connect(function(player)
 	local flat = Vector3.new(position.X, 0, position.Z)
 	local facing = root.CFrame.LookVector
 	local target = flat + Vector3.new(facing.X, 0, facing.Z) * 4
-	local hit = collectNearby(state, zone, flat, target, Rules.Tools[level])
+	if config.pattern ~= "Pull" and typeof(aim) == "Vector2" then
+		local x, z = CameraConfig.clampAim(aim.X - flat.X, aim.Y - flat.Z, config.reach)
+		if x and z then
+			target = flat + Vector3.new(x, 0, z)
+		end
+	end
+	local hit = collectNearby(state, zone, flat, target, config)
 	if hit then
 		sweep:FireClient(player, hit)
+	end
+end
+
+sweep.OnServerEvent:Connect(function(player, aim)
+	performSweep(player, aim, false)
+end)
+task.spawn(function()
+	while not serverClosing do
+		task.wait(Rules.SweepInterval)
+		for player, state in players do
+			if Rules.Tools[state.toolLevel.Value].pattern == "Pull" then
+				performSweep(player, nil, true)
+			end
+		end
 	end
 end)
 
@@ -470,22 +597,8 @@ for _, zone in zones do
 	end
 end
 
-onStation(depot, function(player, state)
+local function settleSale(player, state, friendCount)
 	local T = playerLocale(player)
-	if state.checkingSale then
-		return
-	end
-	if state.dust.Value == 0 then
-		notify:FireClient(player, T("DEPOT  /  NO DUST TO SELL"))
-		return
-	end
-	state.checkingSale = true
-	local friendCount = FriendBonus.count(player)
-	state.checkingSale = false
-	local root, currentState = getPilot(player)
-	if currentState ~= state or not root or not nearPrompt(root, depot) or state.dust.Value == 0 then
-		return
-	end
 	local friendBonus = Rules.friendBonusPercent(friendCount)
 	local income = Rules.salePayout(state.cargoValue, state.rebirths.Value, friendCount)
 	local dailyBonus = missions.saleBonus(player)
@@ -501,6 +614,52 @@ onStation(depot, function(player, state)
 		message ..= T("  /  DAILY BONUS +%d%%", dailyBonus)
 	end
 	notify:FireClient(player, message, "sale", income, depot.Parent.Position, friendBonus, dailyBonus)
+end
+
+local function trySell(player, state, radius, automatic)
+	return DepotSale.try(state, function()
+		local root, current = getPilot(player)
+		return current == state and root ~= nil and state.dust.Value > 0 and (not automatic or not state.autoSold)
+			and (root.Position - depot.Parent.Position).Magnitude <= radius
+	end, function()
+		return FriendBonus.count(player)
+	end, function(friendCount)
+		if automatic then
+			state.autoSold = true
+		end
+		settleSale(player, state, friendCount)
+	end)
+end
+
+onStation(depot, function(player, state)
+	if state.dust.Value == 0 then
+		notify:FireClient(player, playerLocale(player)("DEPOT  /  NO DUST TO SELL"))
+		return
+	end
+	trySell(player, state, depot.MaxActivationDistance + 1)
+end)
+
+task.spawn(function()
+	while not serverClosing do
+		task.wait(0.25)
+		for player, state in players do
+			local root = getPilot(player)
+			if root then
+				local zone = World.findZone(zones, root.Position)
+				local index = if zone then zone.index else 1
+				if player:GetAttribute("MoonZoneIndex") ~= index then
+					player:SetAttribute("MoonZoneIndex", index)
+				end
+				if (root.Position - depot.Parent.Position).Magnitude > Rules.DepotAutoSellRadius then
+					state.autoSold = false
+				elseif state.dust.Value > 0 and not state.checkingSale and not state.autoSold then
+					task.spawn(trySell, player, state, Rules.DepotAutoSellRadius, true)
+				end
+			else
+				state.autoSold = false
+			end
+		end
+	end
 end)
 
 local function upgrade(player, state, level, upgrades, label)
@@ -540,8 +699,15 @@ onStation(rebirthStation, function(player, state)
 	state.toolLevel.Value = reset.toolLevel
 	state.packLevel.Value = reset.packLevel
 	state.rebirths.Value = reset.rebirths
+	buildService.reset(state)
 	recallDrone(player)
 	giveSweeper(player, state, player.Character)
 	local bonus = (Rules.rebirthMultiplier(reset.rebirths) - 1) * 100
 	notify:FireClient(player, T("REBIRTH %d COMPLETE  /  +%d%% BASE SALES", reset.rebirths, bonus))
 end)
+
+Players.PlayerAdded:Connect(addPlayer)
+Players.PlayerRemoving:Connect(closePlayer)
+for _, player in Players:GetPlayers() do
+	task.spawn(addPlayer, player)
+end
