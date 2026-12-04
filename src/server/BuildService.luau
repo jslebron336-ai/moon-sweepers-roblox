@@ -284,12 +284,12 @@ function BuildService.start(shared, rules, zones, getPilot, takeDust, collectCar
 		while folder.Parent do
 			task.wait(1.5)
 			for state in owners do
-				if not state.closing then
+				if not state.closing and not state.traveling then
 					restore(state)
 				end
 			end
 			for _, machine in occupied do
-				if machine.build.kind == "Sweeper" and not machine.owner.closing
+				if machine.build.kind == "Sweeper" and not machine.owner.closing and not machine.owner.traveling
 					and rules.canEnterZone(machine.owner.toolLevel.Value, zones[machine.build.zone].definition) then
 					tickSweeper(machine)
 				end

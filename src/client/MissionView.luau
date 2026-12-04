@@ -146,17 +146,25 @@ function View.create(playerGui, touch)
 
 	local creditTile = panel(card, 13, 55, 136, 52, tile, 9)
 	local cargoTile = panel(card, 157, 55, 146, 52, tile, 9)
-	icon(creditTile, 8, 11, "¤", View.ice)
+	if not touch then
+		icon(creditTile, 8, 11, "¤", View.ice)
+	end
 	local tank = panel(cargoTile, 9, 6, 22, 37, navy, 6)
 	outline(tank, View.amber)
 	local tankFill = panel(tank, 0, 0, 0, 0, View.amber, 4)
 	tankFill.AnchorPoint = Vector2.new(0, 1)
 	tankFill.Position = UDim2.new(0, 2, 1, -2)
 	tankFill.Size = UDim2.new(1, -4, 0, 0)
-	text(creditTile, 41, 5, 88, 16, T("CREDITS"), 10, muted, Enum.Font.GothamBold)
-	local creditLabel = text(creditTile, 41, 22, 89, 24, "", 17, white, Enum.Font.GothamBold)
+	text(creditTile, if touch then 10 else 41, 5, 88, 16, T("CREDITS"), 10, muted, Enum.Font.GothamBold)
+	local creditLabel = text(creditTile, if touch then 10 else 41, 22, if touch then 116 else 89, 24, "", 17, white, Enum.Font.GothamBold)
 	local cargoHeading = text(cargoTile, 41, 5, 98, 16, T("DUST CARGO"), 10, muted, Enum.Font.GothamBold)
 	local cargoLabel = text(cargoTile, 39, 22, 105, 24, "", 13, white, Enum.Font.SourceSansBold)
+	if touch then
+		for label, maximum in { [creditLabel] = 26, [cargoLabel] = 23 } do
+			label.TextScaled = true
+			new("UITextSizeConstraint", label, { MaxTextSize = maximum })
+		end
+	end
 	local cargoBar = meter(cargoTile, 8, 47, 130, View.amber)
 	local setCredits = counter(creditLabel, function(value)
 		return T("%d CR", value)
@@ -216,15 +224,15 @@ function View.create(playerGui, touch)
 	local function mobileButton(diameter, tint)
 		local button = new("TextButton", viewport, {
 			Size = pos(diameter, diameter), AnchorPoint = Vector2.new(1, 1), Text = "",
-			Font = Enum.Font.SourceSansBold, TextSize = 15, TextWrapped = true, TextColor3 = navy,
+			Font = Enum.Font.SourceSansBold, TextSize = 18, TextWrapped = true, TextColor3 = navy,
 			BorderSizePixel = 0, BackgroundColor3 = tint, Visible = false,
 		})
 		round(button, diameter / 2)
 		outline(button, white)
 		return button, new("UIScale", button, { Scale = 1 })
 	end
-	local sweep, sweepScale = mobileButton(70, View.ice)
-	local auto, autoScale = mobileButton(51, View.lilac)
+	local sweep, sweepScale = mobileButton(92, View.ice)
+	local auto, autoScale = mobileButton(66, View.lilac)
 
 	local action = new("TextButton", viewport, {
 		Size = pos(184, 42), AnchorPoint = Vector2.new(0.5, 1),
@@ -254,7 +262,7 @@ function View.create(playerGui, touch)
 	local sequence = 0
 	local function fit()
 		local size = viewport.AbsoluteSize
-		local factor = if touch then math.clamp(math.min(size.X / 520, size.Y / 470), 0.65, 1) else 1
+		local factor = if touch then math.clamp(math.min(size.X / 480, size.Y / 420), 0.72, 1) else 1
 		local bannerScale = math.clamp((size.X - 20) / 328, 0.55, 1)
 		objectiveScale.Scale = bannerScale
 		compassScale.Scale = bannerScale
@@ -266,13 +274,16 @@ function View.create(playerGui, touch)
 		card.Position = pos(left, if not stack then 8 elseif objective.Visible then 20 + 93 * bannerScale else 13 + 31 * bannerScale)
 		restingScale = math.clamp(size.X / 335, 0.9, 1)
 		actionScale.Scale = restingScale
-		action.Position = UDim2.new(0.5, 0, 1, if touch then -65 else -68)
-		fullPill.Position = UDim2.new(0.5, 0, 1, if action.Visible then -113 else -65)
-		toast.Position = UDim2.new(0.5, 0, 1, if fullPill.Visible and action.Visible then -146 else -106)
-		local mobileScale = math.clamp(size.Y / 360, 0.78, 1)
+		local clearance = if touch then 75 else 68
+		action.Position = UDim2.new(0.5, 0, 1, -clearance)
+		fullPill.Position = UDim2.new(0.5, 0, 1, -clearance - (if action.Visible then 48 else 0))
+		toast.Position = UDim2.new(0.5, 0, 1, -clearance - (if fullPill.Visible and action.Visible then 81 else 41))
+		local mobileScale = math.clamp(size.Y / 360, 0.86, 1)
 		sweepScale.Scale, autoScale.Scale = mobileScale, mobileScale
-		sweep.Position = UDim2.new(1, -13, 1, -78)
-		auto.Position = UDim2.new(1, -25 - 70 * mobileScale, 1, -81)
+		local shortLandscape = size.X > size.Y and size.Y < 380
+		local right = if shortLandscape then 137 else 14
+		sweep.Position = UDim2.new(1, -right, 1, -76)
+		auto.Position = UDim2.new(1, -right - 9 - 92 * mobileScale, 1, -77)
 		toastScale = math.min(1, (size.X - 18) / 304)
 		toastMotion.Scale = math.max(0.3, toastScale)
 	end
@@ -280,6 +291,7 @@ function View.create(playerGui, touch)
 	fit()
 
 	return {
+		viewport = viewport,
 		action = action,
 		skip = skip,
 		sweep = sweep,

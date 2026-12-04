@@ -6,7 +6,7 @@ local rgb = Color3.fromRGB
 local vec = Vector3.new
 local resolution = 4
 local rockMaterial = Enum.Material.Basalt
-local soilMaterial = Enum.Material.Ground
+local soilMaterial = Enum.Material.Snow
 local slateMaterial = Enum.Material.Slate
 
 function Landscape.light()
@@ -52,8 +52,8 @@ end
 
 function Landscape.ground(parent, zone, tileSize)
 	terrain:SetMaterialColor(rockMaterial, rgb(139, 137, 140))
-	terrain:SetMaterialColor(slateMaterial, rgb(181, 179, 182))
-	terrain:SetMaterialColor(soilMaterial, rgb(216, 213, 217))
+	terrain:SetMaterialColor(slateMaterial, rgb(204, 202, 207))
+	terrain:SetMaterialColor(soilMaterial, rgb(236, 235, 238))
 
 	local definition = zone.definition
 	local centerX = definition.centerX

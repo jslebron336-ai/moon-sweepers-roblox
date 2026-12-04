@@ -11,6 +11,7 @@ local FriendCache = require("../src/server/FriendCache")
 local RegolithTrail = require("../src/server/RegolithTrail")
 local Strings = require("../src/shared/Strings")
 local Onboarding = require("../src/shared/Onboarding")
+local MoonSlots = require("../src/shared/MoonSlots")
 
 do
 	local en, zh = Strings.forLocale("en-us"), Strings.forLocale("ZH-CN")
@@ -413,6 +414,8 @@ assert(width > tileSize and depth > tileSize, "Neighboring cleared cells can for
 local u, v = RegolithTrail.topOffset(8, -16, 6)
 assert(RegolithTrail.dustTransparency(4, 4) < RegolithTrail.dustTransparency(2, 4))
 assert(RegolithTrail.dustTransparency(2, 4) < RegolithTrail.dustTransparency(0, 4))
+assert(RegolithTrail.dustTransparency(4, 4) < 0.6 and RegolithTrail.dustTransparency(0, 4) == 1,
+	"Dust has strong coverage and an exhausted tile exposes the ground completely")
 assert(RegolithTrail.dustTransparency(0, 4) == 1)
 assert(Rules.zoneCompletionReward(Rules.Zones[1]) == 20)
 assert(Rules.zoneCompletionReward(Rules.Zones[2]) == 30)
@@ -420,3 +423,27 @@ assert(Rules.zoneCompletionReward(Rules.Zones[3]) == 50)
 print("Moon Sweepers dust reveal and zone rewards: all assertions passed")
 assert(u == 96 and v == 48, "A Roblox top face maps image axes to negative Z and positive X")
 print("Moon Sweepers regolith trail: all assertions passed")
+
+do
+	assert(MoonSlots.key(42, 1) == "player_42", "Slot one reads the existing profile without copying it")
+	assert(MoonSlots.key(42, 2) == "player_42_moon_2" and MoonSlots.key(42, 3) == "player_42_moon_3")
+	assert(not MoonSlots.valid(0) and not MoonSlots.valid(4) and not MoonSlots.valid(1.5))
+	assert(not MoonSlots.valid("2") and not MoonSlots.valid(0 / 0))
+	assert(MoonSlots.roomCode(" ab23cdef ") == "AB23CDEF" and MoonSlots.roomCode("BAD!") == nil)
+	local initial = { host = 42, serverId = "private-id", accessCode = "test-access-code", members = {} }
+	local room = assert(MoonSlots.admit(initial, 42, 2, "host-ticket", false))
+	assert(next(initial.members) == nil, "An admission does not mutate the prior record")
+	assert(not MoonSlots.admit(room, 47, 2, "ticket", false), "Non-friends cannot join")
+	for friend = 43, 45 do
+		room = assert(MoonSlots.admit(room, friend, 3, "friend-" .. friend, true))
+	end
+	assert(not MoonSlots.admit(room, 46, 1, "ticket", true), "A fifth account cannot join")
+	assert(MoonSlots.arrivalSlot(room, 42, "private-id", "host-ticket") == 2)
+	assert(MoonSlots.arrivalSlot(room, 43, "private-id", "friend-43") == 3)
+	assert(not MoonSlots.arrivalSlot(room, 44, "private-id", "friend-43"), "Tickets cannot be shared")
+	assert(not MoonSlots.arrivalSlot(room, 42, "other-server", "host-ticket"), "Tickets are bound to a server")
+	local rejoin = assert(MoonSlots.admit(room, 43, 1, "new-ticket", true))
+	assert(not MoonSlots.arrivalSlot(rejoin, 43, "private-id", "friend-43"))
+	assert(MoonSlots.arrivalSlot(rejoin, 43, "private-id", "new-ticket") == 1)
+	print("Moon Sweepers moon slots and private party admissions: all assertions passed")
+end
