@@ -280,3 +280,16 @@ assert(OnboardingSteps.mark(progress, "zone_2_unlocked") == progress)
 progress = OnboardingSteps.mark(progress, "first_robot")
 assert(OnboardingSteps.current(progress) == nil)
 print("Moon Sweepers onboarding milestone order: all assertions passed")
+
+local OnboardingLayout = require("../src/client/OnboardingLayout")
+for _, size in {{780, 320}, {850, 355}, {390, 740}, {570, 260}} do
+	local x, y, width, height, compact, bottom = OnboardingLayout.fit(size[1], size[2], true)
+	assert(compact and width >= 258 and x >= 8 and x + width <= size[1] - 8)
+	assert(bottom and y + height <= bottom and bottom < size[2] - 166)
+	if size[1] >= 780 then
+		assert(y == 8 and x > 9 + 316 * math.clamp(size[2] / 470, 0.71, 1))
+	end
+end
+local desktopX, desktopY, desktopWidth, desktopHeight, desktopCompact = OnboardingLayout.fit(1280, 720, false)
+assert(desktopX == 478 and desktopY == 12 and desktopWidth == 324 and desktopHeight == 76 and not desktopCompact)
+print("Moon Sweepers onboarding layout clears mobile controls: all assertions passed")

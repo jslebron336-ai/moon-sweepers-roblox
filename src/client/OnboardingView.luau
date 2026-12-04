@@ -1,3 +1,6 @@
+local UserInputService = game:GetService("UserInputService")
+
+local Layout = require(script.Parent.OnboardingLayout)
 local View = {}
 local ink = Color3.fromRGB(13, 24, 45)
 local ice = Color3.fromRGB(114, 249, 225)
@@ -56,16 +59,24 @@ function View.create(gui, L)
 	arrow.ZIndex = 4
 	new("UICorner", arrow, {CornerRadius = UDim.new(1, 0)})
 
+	local bottom
 	local function fit()
 		local size = root.AbsoluteSize
-		local hudScale = if size.Y < 470 or size.X < 650
-			then math.clamp(math.min(size.X / 520, size.Y / 470), 0.71, 1) else 1
-		local width = math.clamp(size.X - 18, 190, 324)
-		card.Size = UDim2.fromOffset(width, 76)
-		if size.X >= width + 2 * (316 * hudScale + 18) then
-			card.Position = UDim2.new(0.5, -width / 2, 0, 12)
+		local x, y, width, height, compact, controlsTop = Layout.fit(size.X, size.Y, UserInputService.TouchEnabled)
+		bottom = controlsTop
+		card.Visible = width >= 190 and (not bottom or y + height <= bottom)
+		card.Size = UDim2.fromOffset(width, height)
+		card.Position = UDim2.fromOffset(x, y)
+		if compact then
+			tile.Position, tile.Size = UDim2.fromOffset(8, 16), UDim2.fromOffset(34, 34)
+			header.Position, header.Size = UDim2.fromOffset(50, 4), UDim2.new(1, -95, 0, 14)
+			title.Position, title.Size = UDim2.fromOffset(50, 18), UDim2.new(1, -95, 0, 19)
+			detail.Position, detail.Size = UDim2.fromOffset(50, 37), UDim2.new(1, -60, 0, 30)
 		else
-			card.Position = UDim2.fromOffset(9, 24 + (195 + 50) * hudScale)
+			tile.Position, tile.Size = UDim2.fromOffset(10, 17), UDim2.fromOffset(42, 42)
+			header.Position, header.Size = UDim2.fromOffset(62, 6), UDim2.new(1, -111, 0, 14)
+			title.Position, title.Size = UDim2.fromOffset(62, 22), UDim2.new(1, -111, 0, 19)
+			detail.Position, detail.Size = UDim2.fromOffset(62, 42), UDim2.new(1, -75, 0, 30)
 		end
 	end
 	root:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
@@ -95,12 +106,17 @@ function View.create(gui, L)
 			if direction.Magnitude < 0.01 then
 				direction = Vector2.new(0, 1)
 			end
-			local maxY = size.Y - 75
+			local maxY = if bottom then bottom - 17 else size.Y - 75
+			if maxY < 24 then
+				arrow.Visible = false
+				return
+			end
 			local onScreen = point.Z > 0 and screen.X >= 24 and screen.X <= size.X - 24
 				and screen.Y >= 24 and screen.Y <= maxY
-			local horizontal = (center.X - 24) / math.abs(direction.X)
-			local vertical = (if direction.Y > 0 then maxY - center.Y else center.Y - 24) / math.abs(direction.Y)
-			local position = if onScreen then screen else center + direction * math.min(horizontal, vertical)
+			local anchor = if bottom then Vector2.new(center.X, (24 + maxY) / 2) else center
+			local horizontal = (anchor.X - 24) / math.abs(direction.X)
+			local vertical = (if direction.Y > 0 then maxY - anchor.Y else anchor.Y - 24) / math.abs(direction.Y)
+			local position = if onScreen then screen else anchor + direction * math.min(horizontal, vertical)
 			arrow.Position = UDim2.fromOffset(position.X, position.Y)
 			arrow.Rotation = if onScreen then 180 else math.deg(math.atan2(direction.Y, direction.X)) + 90
 			arrow.Visible = true
