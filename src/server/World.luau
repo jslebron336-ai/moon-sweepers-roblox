@@ -1,6 +1,7 @@
 local CollectionService = game:GetService("CollectionService")
 local shared = game:GetService("ReplicatedStorage"):WaitForChild("MoonSweepers")
 local Strings = require(shared.Strings)
+local Rules = require(shared.Rules)
 local translations = shared:WaitForChild("MoonTranslations")
 local Z = Strings.forLocale("zh-cn")
 local Landscape = require(script.Parent.Landscape)
@@ -12,12 +13,14 @@ local rng = Random.new(40721)
 
 local dark = Color3.fromRGB(67, 70, 73)
 local metal = Color3.fromRGB(147, 150, 151)
-local paintedMetal = Color3.fromRGB(178, 181, 180)
+local paintedMetal = Color3.fromRGB(232, 232, 235)
+local safetyOrange = Color3.fromRGB(226, 105, 39)
 local ice = Color3.fromRGB(92, 238, 227)
 local amber = Color3.fromRGB(255, 200, 102)
 local lilac = Color3.fromRGB(190, 162, 255)
 local lime = Color3.fromRGB(195, 249, 120)
-local trailColor = Color3.fromRGB(52, 49, 48)
+local dustColor = Color3.fromRGB(49, 44, 48)
+local trailColor = Color3.fromRGB(235, 228, 222)
 local pixelsPerStud = 6
 
 local function part(parent, name, size, position, color, material)
@@ -97,6 +100,76 @@ local function localizePrompt(prompt, action, title, chineseAction)
 	CollectionService:AddTag(prompt, "MoonLocalized")
 end
 
+local function stationModule(parent, x, z, title, accent, glyph, console)
+	local module = Instance.new("Model")
+	module.Name = title .. " module"
+	module.Parent = parent
+	local function panel(name, sx, sy, sz, dx, y, dz, color, material)
+		local p = part(module, name, Vector3.new(sx, sy, sz), Vector3.new(x + dx, y, z + dz), color, material or Enum.Material.Metal)
+		p.CanCollide, p.CanTouch, p.CanQuery = false, false, false
+		return p
+	end
+	local black = Color3.fromRGB(31, 35, 44)
+	panel("Landing deck", 14, 0.25, 9.6, 0, 2.06, -0.15, metal, Enum.Material.DiamondPlate)
+	panel("Pressurized rear wall", 12.6, 5.2, 0.48, 0, 4.55, -4.25, paintedMetal)
+	panel("Ceiling", 13.5, 0.42, 7.8, 0, 7.18, -0.7, paintedMetal)
+	panel("Roof warning band", 13.4, 0.23, 0.16, 0, 7.04, 3.24, safetyOrange)
+	for _, side in { -1, 1 } do
+		panel("Pressure wall", 0.46, 5, 7.1, side * 6.1, 4.5, -0.7, paintedMetal)
+		panel("Facade wall", 3.7, 4.85, 0.48, side * 4.42, 4.59, 2.6, paintedMetal)
+		panel("Door jamb", 0.24, 4.1, 0.38, side * 2.42, 4.3, 2.86, safetyOrange)
+		panel("Doorway light", 0.07, 2.65, 0.1, side * 2.42, 4.27, 3.095, accent, Enum.Material.Neon)
+		panel("Window frame", 2.65, 1.55, 0.19, side * 4.48, 4.81, 2.9, black)
+		panel("Observation window", 2.37, 1.24, 0.08, side * 4.48, 4.81, 3.025, accent:Lerp(black, 0.62), Enum.Material.Glass)
+		panel("Window reflection", 2.22, 0.025, 0.022, side * 4.48, 5.11, 3.085, accent, Enum.Material.Neon)
+		panel("Landing beacon", 0.44, 0.13, 0.44, side * 6, 2.26, 4.28, accent, Enum.Material.Neon)
+	end
+	panel("Threshold", 4.8, 0.12, 0.5, 0, 2.22, 3.49, safetyOrange)
+	for i = -5, 5 do
+		local stripe = panel("Threshold hazard stripe", 0.18, 0.03, 0.39, i * 0.39, 2.296, 3.49, black)
+		stripe.CFrame *= CFrame.Angles(0, math.rad(30), 0)
+	end
+	local header = panel("Integrated facade signage", 11.55, 0.97, 0.14, 0, 6.38, 2.98, black)
+	local display = Instance.new("SurfaceGui")
+	display.Face = Enum.NormalId.Back
+	display.CanvasSize = Vector2.new(750, 75)
+	display.LightInfluence = 0
+	display.Parent = header
+	signLabel(display, title, accent:Lerp(Color3.new(1, 1, 1), 0.28), 0.13, 0.74, Enum.Font.SourceSansSemibold)
+	panel("Console pedestal", 2.25, 1.57, 1.22, 0, 2.98, 0.2, paintedMetal)
+	panel("Console accent", 2.18, 0.19, 0.12, 0, 3.36, 0.88, safetyOrange)
+	local screen = panel("Kiosk screen", 1.65, 0.88, 0.14, 0, 3.97, 0.62, accent:Lerp(black, 0.8), Enum.Material.Neon)
+	local ui = Instance.new("SurfaceGui")
+	ui.Face = Enum.NormalId.Back
+	ui.LightInfluence = 0
+	ui.Parent = screen
+	local icon = Instance.new("TextLabel")
+	icon.BackgroundTransparency = 1
+	icon.Size = UDim2.fromScale(1, 1)
+	icon.Font = Enum.Font.SourceSansSemibold
+	icon.TextColor3 = accent
+	icon.TextScaled = true
+	icon.Text = glyph
+	icon.Parent = ui
+	panel("Comms mast", 0.14, 1.81, 0.14, 4.95, 8.27, -2, metal)
+	panel("Comms crossbar", 1.75, 0.11, 0.13, 4.95, 8.84, -2, metal)
+	panel("Mast beacon", 0.25, 0.23, 0.25, 4.95, 9.27, -2, accent, Enum.Material.Neon)
+	local lamp = Instance.new("PointLight")
+	lamp.Color, lamp.Brightness, lamp.Range = accent, 0.9, 8
+	lamp.Parent = screen
+	if glyph == "↓" then
+		panel("Dust intake chamber", 2.75, 1.9, 2.15, -4.65, 8.34, -1.87, safetyOrange)
+		panel("Dust hopper opening", 2.84, 0.13, 2.23, -4.65, 9.31, -1.87, black)
+		for _, side in { -1, 1 } do
+			local lip = panel("Sloped intake hopper", 0.18, 1.42, 2.5, -4.65 + side * 1.48, 8.86, -1.87, safetyOrange)
+			lip.CFrame *= CFrame.Angles(0, 0, math.rad(-side * 26))
+		end
+		panel("Intake status light", 1.53, 0.11, 0.1, -4.65, 8.18, -0.75, accent, Enum.Material.Neon)
+	end
+	console.Transparency = 1
+	console.CanQuery = false
+end
+
 local function station(parent, x, title, action, accent, key, options)
 	local z = -19
 	part(parent, title .. " platform", Vector3.new(13, 0.55, 10), Vector3.new(x, 0.24, z), metal, Enum.Material.DiamondPlate)
@@ -104,26 +177,32 @@ local function station(parent, x, title, action, accent, key, options)
 		accent:Lerp(paintedMetal, 0.35), Enum.Material.Neon)
 	guide.CanCollide = false
 	local console = part(parent, title, Vector3.new(5.5, 2.6, 3), Vector3.new(x, 1.8, z), paintedMetal, Enum.Material.Metal)
-	local fascia = part(parent, "Console fascia", Vector3.new(5.12, 1.27, 0.16),
-		Vector3.new(x, 2.34, z + 1.52), metal, Enum.Material.DiamondPlate)
-	fascia.CanCollide = false
-	local trim = part(parent, "Console light", Vector3.new(4.9, 0.08, 0.05),
-		Vector3.new(x, 2.86, z + 1.62), accent:Lerp(Color3.new(1, 1, 1), 0.38), Enum.Material.Neon)
-	trim.CanCollide = false
-	local light = Instance.new("SurfaceLight")
-	light.Face = Enum.NormalId.Back
-	light.Brightness = 0.75
-	light.Range = 9
-	light.Angle = 130
-	light.Color = trim.Color
-	light.Parent = trim
-	if options then
-		local panel = part(parent, "Rebirth console badge", Vector3.new(3.1, 0.32, 0.06),
-			Vector3.new(x, 1.9, z + 1.63), accent:Lerp(metal, 0.55), Enum.Material.Metal)
-		panel.CanCollide = false
+	local icons = { ["01  DEPOT"] = "↓", ["02  TOOLS"] = "⚒", ["03  BACKPACK"] = "▣" }
+	local glyph = icons[title]
+	if glyph then
+		stationModule(parent, x, z, title, accent, glyph, console)
+	else
+		local fascia = part(parent, "Console fascia", Vector3.new(5.12, 1.27, 0.16),
+			Vector3.new(x, 2.34, z + 1.52), metal, Enum.Material.DiamondPlate)
+		fascia.CanCollide = false
+		local trim = part(parent, "Console light", Vector3.new(4.9, 0.08, 0.05),
+			Vector3.new(x, 2.86, z + 1.62), accent:Lerp(Color3.new(1, 1, 1), 0.38), Enum.Material.Neon)
+		trim.CanCollide = false
+		local light = Instance.new("SurfaceLight")
+		light.Face = Enum.NormalId.Back
+		light.Brightness = 0.75
+		light.Range = 9
+		light.Angle = 130
+		light.Color = trim.Color
+		light.Parent = trim
+		if options then
+			local panel = part(parent, "Rebirth console badge", Vector3.new(3.1, 0.32, 0.06),
+				Vector3.new(x, 1.9, z + 1.63), accent:Lerp(metal, 0.55), Enum.Material.Metal)
+			panel.CanCollide = false
+		end
+		sign(parent, title, accent, Vector3.new(x, 5.4, z), Vector3.new(options and 15 or 11, options and 3 or 2.2, 0.3),
+			nil, options and options.subtitle, options and options.chinese)
 	end
-	sign(parent, title, accent, Vector3.new(x, 5.4, z), Vector3.new(options and 15 or 11, options and 3 or 2.2, 0.3),
-		nil, options and options.subtitle, options and options.chinese)
 	local prompt = Instance.new("ProximityPrompt")
 	localizePrompt(prompt, action, title)
 	prompt.KeyboardKeyCode = key
@@ -169,7 +248,7 @@ local function dustSurface(parent, definition, tileSize)
 	local width = (definition.columns + 1) * tileSize
 	local depth = (definition.rows + 1) * tileSize
 	local centerZ = definition.firstRowZ + (definition.rows - 1) * tileSize / 2
-	local position = Vector3.new(definition.centerX, 0.78, centerZ)
+	local position = Vector3.new(definition.centerX, Rules.PlayableGroundY + 0.05, centerZ)
 	local surface = part(parent, "Regolith trail surface", Vector3.new(width, 0.02, depth), position, trailColor)
 	surface.Transparency = 1
 	surface.CastShadow = false
@@ -204,6 +283,7 @@ local function buildZone(moon, definition, tileSize)
 		minZ = minZ, maxZ = maxZ,
 		tiles = {},
 		cleaned = 0,
+		contributors = {},
 	}
 
 	Landscape.ground(field, zone, tileSize)
@@ -237,12 +317,21 @@ local function buildZone(moon, definition, tileSize)
 			stamp.Position = UDim2.new(0.5, u, 0.5, v)
 			stamp.BackgroundTransparency = 1
 			stamp.Image = "rbxasset://textures/glow.png"
-			stamp.ImageColor3 = trailColor:Lerp(accent, 0.05)
+			stamp.ImageColor3 = trailColor:Lerp(accent, 0.09)
+			stamp.ZIndex = 2
 			stamp.Visible = false
+			local dust = stamp:Clone()
+			dust.Name = "Surface dust"
+			dust.ZIndex = 1
+			dust.Size = UDim2.fromOffset(tileSize * pixelsPerStud * 1.7, tileSize * pixelsPerStud * 1.7)
+			dust.ImageColor3 = dustColor:Lerp(accent, 0.14)
+			dust.ImageTransparency = RegolithTrail.dustTransparency(quantity, quantity)
+			dust.Visible = true
+			dust.Parent = canvas
 			stamp.Parent = canvas
 			local tile = {
 				position = position, remaining = quantity, original = quantity,
-				tileSize = tileSize, variation = variation, stamp = stamp,
+				tileSize = tileSize, variation = variation, stamp = stamp, dust = dust,
 			}
 			table.insert(zone.tiles, tile)
 		end
@@ -285,7 +374,7 @@ function World.build(tileSize, zoneDefinitions, rebirthBonus)
 
 	local sell = station(moon, -34, "01  DEPOT", "Sell lunar dust", ice, Enum.KeyCode.E)
 	local tool = station(moon, -17, "02  TOOLS", "Upgrade sweeper", amber, Enum.KeyCode.F)
-	local pack = station(moon, 0, "03  STORAGE", "Upgrade backpack", lilac, Enum.KeyCode.E)
+	local pack = station(moon, 0, "03  BACKPACK", "Upgrade backpack", lilac, Enum.KeyCode.E)
 	local rebirth = station(moon, 17, "04  REBIRTH", "Reset credits, gear & cargo", lime, Enum.KeyCode.E, {
 		subtitle = string.format("MAX TOOL REQUIRED  /  +%d%% BASE SALES", rebirthBonus * 100),
 		chinese = { subtitle = Z("MAX TOOL REQUIRED  /  +%d%% BASE SALES", rebirthBonus * 100) },
@@ -324,6 +413,7 @@ end
 
 function World.paint(tile)
 	local stamp = tile.stamp
+	tile.dust.ImageTransparency = RegolithTrail.dustTransparency(tile.remaining, tile.original)
 	if tile.remaining == tile.original then
 		stamp.Visible = false
 		return

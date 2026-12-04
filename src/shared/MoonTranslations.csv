@@ -48,6 +48,7 @@ Key,Source,Context,Example,zh-cn
 ,01  DEPOT,,,01  仓库
 ,02  TOOLS,,,02  工具站
 ,03  STORAGE,,,03  背包站
+,03  BACKPACK,,,03  背包站
 ,04  REBIRTH,,,04  转生站
 ,05  DRONES,,,05  无人机站
 ,Sell lunar dust,,,出售月尘

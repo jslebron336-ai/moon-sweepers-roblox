@@ -120,7 +120,7 @@ function View.create(playerGui, touch)
 	local setCargo = counter(cargoLabel, function(value, capacity)
 		return T("%d / %d", value, capacity)
 	end)
-	text(card, 13, 116, 140, 15, T("SECTOR CLEAN"), 10, View.ice, Enum.Font.GothamBold)
+	local zoneHeading = text(card, 13, 116, 140, 15, T("SECTOR CLEAN"), 10, View.ice, Enum.Font.GothamBold)
 	local progress = text(card, 155, 113, 147, 19, "", 13, white, Enum.Font.GothamBold)
 	progress.TextXAlignment = Enum.TextXAlignment.Right
 	local sectorBar = meter(card, 13, 137, 290, View.ice)
@@ -201,13 +201,14 @@ function View.create(playerGui, touch)
 				holdTween:Play()
 			end
 		end,
-		update = function(credits, dust, capacity, cleaned, total, name, instruction)
+		update = function(credits, dust, capacity, cleaned, total, name, instruction, zoneName)
 			setCredits(credits)
 			setCargo(dust, capacity)
 			cargoHeading.Text = if dust >= capacity then T("CARGO FULL") else T("DUST CARGO")
 			cargoHeading.TextColor3 = if dust >= capacity then View.amber else muted
 			animate(cargoBar, { Size = UDim2.fromScale(math.clamp(dust / capacity, 0, 1), 1) })
 			local ratio = math.clamp(cleaned / math.max(1, total), 0, 1)
+			zoneHeading.Text = zoneName
 			progress.Text = T("%d%%  ·  %d / %d", math.floor(ratio * 100), cleaned, total)
 			animate(sectorBar, { Size = UDim2.fromScale(ratio, 1.05) })
 			tool.Text, hint.Text = name, instruction
