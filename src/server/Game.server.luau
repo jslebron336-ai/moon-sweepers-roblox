@@ -326,7 +326,7 @@ local function collectNearby(state, zone, flat, target, sweeper)
 	local candidates = {}
 	for _, tile in zone.tiles do
 		if tile.remaining > 0 then
-			local p = tile.part.Position
+			local p = tile.position
 			local center = Vector3.new(p.X, 0, p.Z)
 			if (center - flat).Magnitude <= sweeper.reach then
 				table.insert(candidates, { tile = tile, distance = (center - target).Magnitude })
@@ -348,7 +348,7 @@ local function collectNearby(state, zone, flat, target, sweeper)
 		dust += collected
 		state.cargoValue += Rules.sale(collected, zone.definition.dustValue)
 		tile.remaining -= collected
-		firstHit = firstHit or tile.part.Position
+		firstHit = firstHit or tile.position
 		World.paint(tile)
 		if tile.remaining == 0 then
 			cleaned += 1
