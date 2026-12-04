@@ -37,6 +37,8 @@ shared:SetAttribute("GuideSweep", zones[1].tiles[math.ceil(Rules.Zones[1].column
 shared:SetAttribute("GuideSell", depot.Parent.Position)
 shared:SetAttribute("GuideUpgrade", toolShop.Parent.Position)
 shared:SetAttribute("GuideBackpack", packShop.Parent.Position)
+shared:SetAttribute("GuideDrone", droneShop.Parent.Position)
+shared:SetAttribute("GuideGlacier", zones[2].entry.Parent.Position)
 local cleanedTiles = create("IntValue", "CleanedTiles", shared, 0)
 local zoneProgress = create("Folder", "ZoneProgress", shared)
 local totalTiles = 0
@@ -66,10 +68,11 @@ local steel = rgb(138, 145, 151)
 
 local toolModels = {
 	{
-		handle = vec(0.18, 0.18, 1.5), color = rgb(114, 242, 226),
-		bristles = { 3, 4, 0.29, 0.44, 0.17, -0.15, 0, rgb(221, 223, 211) },
+		handle = vec(0.21, 0.21, 1.7), color = rgb(255, 242, 221),
+		bristles = { 3, 4, 0.33, 0.54, 0.21, -0.17, 0, rgb(129, 219, 248) },
 		head = {
-			{ "Brush back", vec(0, 0, -0.05), vec(0.36, 0.12, 0.59), rgb(88, 154, 148), plastic },
+			{ "Brush back", vec(0, 0, -0.05), vec(0.42, 0.16, 0.68), rgb(255, 252, 240), plastic },
+			{ "Brush inset", vec(0, 0.09, -0.05), vec(0.24, 0.04, 0.43), rgb(255, 143, 49), neon },
 		},
 	},
 	{
@@ -173,10 +176,11 @@ local function giveSweeper(player, state, character)
 	sweeper.CanBeDropped = false
 	sweeper:SetAttribute("MoonSweeper", true)
 	sweeper:SetAttribute("MoonSweepReach", config.reach)
-	local handle = toolPart(sweeper, "Handle", CFrame.new(), model.handle, model.color, level <= 2 and plastic or metal)
+	local modelScale = if level == 1 then 1.5 else 1.18
+	local handle = toolPart(sweeper, "Handle", CFrame.new(), model.handle * modelScale, model.color, level <= 2 and plastic or metal)
 	local headOrigin = CFrame.new(0, 0, -model.handle.Z / 2)
 	local function detailPart(name, frame, size, color, material, shape)
-		local detail = toolPart(sweeper, name, frame, size, color, material)
+		local detail = toolPart(sweeper, name, CFrame.new(frame.Position * modelScale) * frame.Rotation, size * modelScale, color, material)
 		detail.Shape = shape or Enum.PartType.Block
 		local weld = create("WeldConstraint", "Tool weld", detail)
 		weld.Part0 = handle
@@ -184,7 +188,7 @@ local function giveSweeper(player, state, character)
 	end
 	local handleWidth = model.handle.X
 	detailPart("Rubber grip", CFrame.new(0, 0, model.handle.Z * 0.22) * forwardCylinder,
-		vec(model.handle.Z * 0.37, handleWidth * 1.55, handleWidth * 1.55), graphite, rubber, cylinder)
+		vec(model.handle.Z * 0.37, handleWidth * 1.55, handleWidth * 1.55), if level == 1 then rgb(242, 111, 36) else graphite, rubber, cylinder)
 	for _, detail in model.head do
 		local name, offset, size, color, material, shape, rotation = table.unpack(detail)
 		detailPart(name, headOrigin * CFrame.new(offset) * (rotation or CFrame.identity), size, color, material, shape)
@@ -261,6 +265,7 @@ local function addPlayer(player)
 		builds = builds,
 		cameraMode = profile and profile.cameraMode,
 		onboardingSkipped = profile and profile.onboardingSkipped == true,
+		onboardingMilestones = profile and profile.onboardingMilestones or 0,
 		toolLevel = create("IntValue", "ToolLevel", inventory, profile and profile.toolLevel or 1),
 		packLevel = create("IntValue", "PackLevel", inventory, profile and profile.packLevel or 1),
 		lastSweep = -math.huge,
@@ -271,13 +276,32 @@ local function addPlayer(player)
 	player:SetAttribute("MoonCameraPreference", state.cameraMode or CameraConfig.DefaultMode)
 	buildService.attach(state)
 	local function updateOnboarding()
+		local builtSweeper = false
+		for _, build in state.builds do
+			if build.kind == "Sweeper" then
+				builtSweeper = true
+				break
+			end
+		end
+		local milestones = state.onboardingMilestones
 		player:SetAttribute("MoonOnboarding", if state.onboardingSkipped then "Done" else
-			Onboarding.step(state.toolLevel.Value, state.rebirths.Value, state.credits.Value, state.dust.Value, Rules.Tools[2].cost))
+			Onboarding.step(state.toolLevel.Value, state.rebirths.Value, state.credits.Value, state.dust.Value,
+				Rules.Tools[2].cost, state.packLevel.Value, builtSweeper or bit32.btest(milestones, Onboarding.BuiltSweeper),
+				bit32.btest(milestones, Onboarding.DeployedDrone), bit32.btest(milestones, Onboarding.ReachedGlacier)))
 	end
 	state.updateOnboarding = updateOnboarding
-	for _, value in { state.toolLevel, state.rebirths, state.credits, state.dust } do
+	state.markOnboarding = function(milestone)
+		state.onboardingMilestones = bit32.bor(state.onboardingMilestones, milestone)
+		updateOnboarding()
+	end
+	for _, value in { state.toolLevel, state.packLevel, state.rebirths, state.credits, state.dust } do
 		value.Changed:Connect(updateOnboarding)
 	end
+	player:GetAttributeChangedSignal("DroneDeployed"):Connect(function()
+		if player:GetAttribute("DroneDeployed") == true then
+			state.markOnboarding(Onboarding.DeployedDrone)
+		end
+	end)
 	updateOnboarding()
 	local function onCharacter(character)
 		giveSweeper(player, state, character)
@@ -293,7 +317,7 @@ local function saveProgress(state)
 	state.saving = true
 	local function saveSnapshot()
 		return ProgressStore.save(state.session, state.credits.Value, state.toolLevel.Value, state.packLevel.Value,
-			state.rebirths.Value, state.builds, state.cameraMode, state.onboardingSkipped == true)
+			state.rebirths.Value, state.builds, state.cameraMode, state.onboardingSkipped == true, state.onboardingMilestones)
 	end
 	local result = saveSnapshot()
 	if result == "behind" then
@@ -634,6 +658,9 @@ for _, zone in zones do
 				return
 			end
 			moveThroughAirlock(player, root, zone.arrival)
+			if zone == zones[2] then
+				state.markOnboarding(Onboarding.ReachedGlacier)
+			end
 		end)
 		onStation(zone.exit, function(player, _, root)
 			moveThroughAirlock(player, root, zone.returnPoint)

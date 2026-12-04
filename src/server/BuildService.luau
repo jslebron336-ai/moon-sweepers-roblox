@@ -1,7 +1,9 @@
 local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
 local TweenService = game:GetService("TweenService")
-local playerLocale = require(game:GetService("ReplicatedStorage").MoonSweepers.PlayerLocale)
+local shared = game:GetService("ReplicatedStorage").MoonSweepers
+local playerLocale = require(shared.PlayerLocale)
+local Onboarding = require(shared.Onboarding)
 
 local BuildService = {}
 local rgb = Color3.fromRGB
@@ -261,6 +263,9 @@ function BuildService.start(shared, rules, zones, getPilot, takeDust, collectCar
 			end
 			spawnMachine(id, state, build)
 			table.insert(state.builds, build)
+			if kind == "Sweeper" then
+				state.markOnboarding(Onboarding.BuiltSweeper)
+			end
 			state.credits.Value -= price
 			feedback:FireClient(player, true, T("%s built  /  −%d CR", T(rules.Buildables[kind].name), price))
 		elseif machine and machine.owner == state then

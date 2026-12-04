@@ -8,7 +8,6 @@ local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local T = require(shared:WaitForChild("PlayerLocale"))(player)
 local DroneConfig = require(shared:WaitForChild("DroneConfig"))
-local Rules = require(shared:WaitForChild("Rules"))
 local remote = shared:WaitForChild("DroneShop")
 local stats = player:WaitForChild("leaderstats", 30)
 if not stats then
@@ -16,12 +15,10 @@ if not stats then
 	return
 end
 local credits = stats:WaitForChild("Credits", 30)
-local dust = stats:WaitForChild("Dust", 30)
-if not credits or not dust then
-	warn("Moon Sweepers: drone HUD could not find Credits or Dust.")
+if not credits then
+	warn("Moon Sweepers: drone HUD could not find Credits.")
 	return
 end
-local pack = player:WaitForChild("MoonInventory"):WaitForChild("PackLevel")
 
 local navy = Color3.fromRGB(18, 26, 43)
 local blue = Color3.fromRGB(35, 55, 77)
@@ -29,7 +26,6 @@ local line = Color3.fromRGB(70, 107, 133)
 local ice = Color3.fromRGB(131, 232, 255)
 local white = Color3.fromRGB(237, 247, 255)
 local muted = Color3.fromRGB(172, 193, 214)
-local amber = Color3.fromRGB(255, 200, 102)
 
 local function make(class, parent, properties)
 	local object = Instance.new(class)
@@ -127,13 +123,6 @@ local gui = make("ScreenGui", player:WaitForChild("PlayerGui"), {
 	ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
 })
 local layout = make("Frame", gui, {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1})
-local status = surface(layout, UDim2.new(1, -14, 0, 95), UDim2.fromOffset(190, 52), navy, 10)
-status.AnchorPoint = Vector2.new(1, 0)
-status.Visible = false
-make("UIStroke", status, {Color = line})
-droneIcon(status, 9, 9, 34)
-label(status, 53, 8, 132, 16, T("KESTREL MK I"), 12, white, true)
-local state = label(status, 53, 26, 132, 17, T("AUTO SWEEP ONLINE"), 10, ice, true)
 
 local veil = make("Frame", layout, {
 	Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(6, 12, 25),
@@ -191,10 +180,6 @@ end
 local function update()
 	local owned = player:GetAttribute("DroneDeployed") == true
 	local hasFunds = credits.Value >= DroneConfig.Price
-	status.Visible = owned
-	local full = dust.Value >= Rules.Packs[pack.Value].capacity
-	state.Text = if full then T("CARGO FULL • SELL AT DEPOT") else T("AUTO SWEEP ONLINE")
-	state.TextColor3 = if full then amber else ice
 	balance.Text = T("BALANCE   %d CR", credits.Value)
 	deploy.Text = if owned then T("ALREADY DEPLOYED") elseif pending then T("DEPLOYING…") elseif hasFunds
 		then T("DEPLOY   •   %d CR", DroneConfig.Price)
@@ -206,15 +191,10 @@ end
 local function fit()
 	local size = layout.AbsoluteSize
 	scale.Scale = math.clamp(math.min((size.X - 20) / 350, (size.Y - 12) / 282), 0.84, 1)
-	local portrait = size.X < 525
-	status.AnchorPoint = if portrait then Vector2.new(0.5, 1) else Vector2.new(1, 0)
-	status.Position = if portrait then UDim2.new(0.5, 0, 1, -90) else UDim2.new(1, -14, 0, if size.Y < 450 then 14 else 95)
 end
 
 layout:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
-for _, value in {credits, dust, pack} do
-	value.Changed:Connect(update)
-end
+credits.Changed:Connect(update)
 player:GetAttributeChangedSignal("DroneDeployed"):Connect(update)
 player.CharacterAdded:Connect(function()
 	setOpen(false)
