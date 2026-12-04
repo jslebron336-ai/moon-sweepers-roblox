@@ -25,14 +25,19 @@ do
 end
 
 do
-	for _, viewport in { { 568, 280 }, { 800, 350 }, { 850, 365 }, { 1194, 810 }, { 320, 540 } } do
+	for _, viewport in {
+		{ 568, 280 }, { 800, 350 }, { 850, 365 }, { 1194, 810 }, { 320, 540 },
+		{ 375, 600 }, { 430, 850 },
+	} do
 		local width, height = viewport[1], viewport[2]
 		local jumpLeft = width - 163
+		local dockLeft = width - MobileActionLayout.dockRightInset - MobileActionLayout.dockWidth
 		local sweepRight, bottom, sweepSize, autoRight, autoSize = MobileActionLayout.fit(width, height, jumpLeft)
-		assert(sweepRight <= jumpLeft - 12 and sweepRight <= width - 148)
-		assert(sweepRight - sweepSize - autoRight == 12)
+		assert(sweepRight <= jumpLeft - 12 and sweepRight <= dockLeft - 12)
+		assert(sweepRight - sweepSize - autoRight == 32)
 		assert(autoRight - autoSize > 0 and math.min(sweepSize, autoSize) >= 42)
 		assert(bottom >= 8 + 58 + 8)
+		assert(math.round(9 + 316 * MobileActionLayout.statsScale(width, height, 9, 316)) <= dockLeft - 12)
 	end
 	print("Moon Sweepers mobile control spacing: all assertions passed")
 end
@@ -57,6 +62,7 @@ do
 		assert(Strings.chinese[zone.name:upper()], zone.name)
 	end
 	assert(zh("NEED %d MORE CR", 12) == "还差 12 信用点")
+	assert(en("MISSIONS") == "MISSIONS" and zh("MISSIONS") == "任务")
 	print("Moon Sweepers English and Chinese strings: all assertions passed")
 
 	local firstCost = Rules.Tools[2].cost

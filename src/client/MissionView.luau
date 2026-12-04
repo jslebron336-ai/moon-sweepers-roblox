@@ -136,7 +136,8 @@ function View.create(playerGui, touch)
 		ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
 	})
 	local viewport = new("Frame", gui, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
-	local card = panel(viewport, 14, 12, 316, 175, navy, 15)
+	local cardWidth = 316
+	local card = panel(viewport, 14, 12, cardWidth, 175, navy, 15)
 	outline(card)
 	new("UIGradient", card, { Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 183, 224)), Rotation = 65 })
 	local hudScale = new("UIScale", card, { Scale = 1 })
@@ -264,15 +265,15 @@ function View.create(playerGui, touch)
 	local jump
 	local function fit()
 		local size = viewport.AbsoluteSize
-		local factor = if touch then math.clamp(math.min(size.X / 480, size.Y / 420), 0.72, 1) else 1
+		local left = if touch then 9 else 14
+		local factor = if touch then MobileActionLayout.statsScale(size.X, size.Y, left, cardWidth) else 1
 		local bannerScale = math.clamp((size.X - 20) / 328, 0.55, 1)
 		objectiveScale.Scale = bannerScale
 		compassScale.Scale = bannerScale
 		objective.Position = UDim2.new(0.5, 0, 0, 12 + 31 * bannerScale)
 		hudScale.Scale = factor
-		local left = if touch then 9 else 14
 		local navigationWidth = if objective.Visible then 328 else 288
-		local stack = (objective.Visible or compass.Visible) and size.X / 2 - navigationWidth / 2 * bannerScale < left + 316 * factor + 8
+		local stack = (objective.Visible or compass.Visible) and size.X / 2 - navigationWidth / 2 * bannerScale < left + cardWidth * factor + 8
 		card.Position = pos(left, if not stack then 8 elseif objective.Visible then 20 + 93 * bannerScale else 13 + 31 * bannerScale)
 		restingScale = math.clamp(size.X / 335, 0.9, 1)
 		actionScale.Scale = restingScale
