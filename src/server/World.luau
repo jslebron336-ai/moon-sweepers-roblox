@@ -1,11 +1,13 @@
 local CollectionService = game:GetService("CollectionService")
 local shared = game:GetService("ReplicatedStorage"):WaitForChild("MoonSweepers")
 local Strings = require(shared.Strings)
+local Stations = require(shared.StationPresentation)
 local translations = shared:WaitForChild("MoonTranslations")
 local Z = Strings.forLocale("zh-cn")
 local Landscape = require(script.Parent.Landscape)
 local LunarSky = require(script.Parent.LunarSky)
 local RegolithTrail = require(script.Parent.RegolithTrail)
+local StationVisuals = require(script.Parent.StationVisuals)
 
 local World = {}
 local rng = Random.new(40721)
@@ -15,8 +17,6 @@ local metal = Color3.fromRGB(147, 150, 151)
 local paintedMetal = Color3.fromRGB(178, 181, 180)
 local ice = Color3.fromRGB(92, 238, 227)
 local amber = Color3.fromRGB(255, 200, 102)
-local lilac = Color3.fromRGB(190, 162, 255)
-local lime = Color3.fromRGB(195, 249, 120)
 local trailColor = Color3.fromRGB(52, 49, 48)
 local pixelsPerStud = 6
 
@@ -97,40 +97,26 @@ local function localizePrompt(prompt, action, title, chineseAction)
 	CollectionService:AddTag(prompt, "MoonLocalized")
 end
 
-local function station(parent, x, title, action, accent, key, options)
-	local z = -19
-	part(parent, title .. " platform", Vector3.new(13, 0.55, 10), Vector3.new(x, 0.24, z), metal, Enum.Material.DiamondPlate)
-	local guide = part(parent, "Guide light", Vector3.new(12, 0.05, 0.12), Vector3.new(x, 0.54, z + 4.8),
-		accent:Lerp(paintedMetal, 0.35), Enum.Material.Neon)
-	guide.CanCollide = false
-	local console = part(parent, title, Vector3.new(5.5, 2.6, 3), Vector3.new(x, 1.8, z), paintedMetal, Enum.Material.Metal)
-	local fascia = part(parent, "Console fascia", Vector3.new(5.12, 1.27, 0.16),
-		Vector3.new(x, 2.34, z + 1.52), metal, Enum.Material.DiamondPlate)
-	fascia.CanCollide = false
-	local trim = part(parent, "Console light", Vector3.new(4.9, 0.08, 0.05),
-		Vector3.new(x, 2.86, z + 1.62), accent:Lerp(Color3.new(1, 1, 1), 0.38), Enum.Material.Neon)
-	trim.CanCollide = false
-	local light = Instance.new("SurfaceLight")
-	light.Face = Enum.NormalId.Back
-	light.Brightness = 0.75
-	light.Range = 9
-	light.Angle = 130
-	light.Color = trim.Color
-	light.Parent = trim
-	if options then
-		local panel = part(parent, "Rebirth console badge", Vector3.new(3.1, 0.32, 0.06),
-			Vector3.new(x, 1.9, z + 1.63), accent:Lerp(metal, 0.55), Enum.Material.Metal)
-		panel.CanCollide = false
-	end
-	sign(parent, title, accent, Vector3.new(x, 5.4, z), Vector3.new(options and 15 or 11, options and 3 or 2.2, 0.3),
-		nil, options and options.subtitle, options and options.chinese)
+local function station(parent, id, x, z, key, rebirthBonus)
+	local spec = Stations.byId[id]
+	local bonusText = "MAX TOOL REQUIRED  /  +%d%% BASE SALES"
+	local detail = if rebirthBonus then string.format(bonusText, rebirthBonus * 100) else spec.detail
+	local console = StationVisuals.build(parent, Vector3.new(x, 0, z), id, spec, detail, function(label, source)
+		label.RootLocalizationTable = translations
+		label:SetAttribute("MoonFormattedText", true)
+		label:SetAttribute("MoonChineseText",
+			if rebirthBonus and source == detail then Z(bonusText, rebirthBonus * 100) else Z(source))
+		CollectionService:AddTag(label, "MoonLocalized")
+	end)
 	local prompt = Instance.new("ProximityPrompt")
-	localizePrompt(prompt, action, title)
+	localizePrompt(prompt, spec.action, spec.title, Z(spec.action))
 	prompt.KeyboardKeyCode = key
 	prompt.GamepadKeyCode = key == Enum.KeyCode.E and Enum.KeyCode.ButtonX or Enum.KeyCode.ButtonY
 	prompt.RequiresLineOfSight = false
 	prompt.MaxActivationDistance = 9
-	prompt.HoldDuration = options and options.holdDuration or 0.3
+	prompt.HoldDuration = if rebirthBonus then 1.5 else 0.3
+	prompt.Style = Enum.ProximityPromptStyle.Custom
+	prompt:SetAttribute("MissionStation", id)
 	prompt.Parent = console
 	return prompt
 end
@@ -283,20 +269,14 @@ function World.build(tileSize, zoneDefinitions, rebirthBonus)
 	spawn.Color = paintedMetal:Lerp(ice, 0.16)
 	spawn.Parent = moon
 
-	local sell = station(moon, -34, "01  DEPOT", "Sell lunar dust", ice, Enum.KeyCode.E)
-	local tool = station(moon, -17, "02  TOOLS", "Upgrade sweeper", amber, Enum.KeyCode.F)
-	local pack = station(moon, 0, "03  STORAGE", "Upgrade backpack", lilac, Enum.KeyCode.E)
-	local rebirth = station(moon, 17, "04  REBIRTH", "Reset credits, gear & cargo", lime, Enum.KeyCode.E, {
-		subtitle = string.format("MAX TOOL REQUIRED  /  +%d%% BASE SALES", rebirthBonus * 100),
-		chinese = { subtitle = Z("MAX TOOL REQUIRED  /  +%d%% BASE SALES", rebirthBonus * 100) },
-		holdDuration = 1.5,
-	})
-	local drone = station(moon, 34, "05  DRONES", "Open drone bay", Color3.fromRGB(130, 227, 255), Enum.KeyCode.R)
+	local sell = station(moon, "depot", -34, -19, Enum.KeyCode.E)
+	local tool = station(moon, "tools", -17, -19, Enum.KeyCode.F)
+	local pack = station(moon, "storage", 0, -19, Enum.KeyCode.E)
+	local rebirth = station(moon, "rebirth", 17, -19, Enum.KeyCode.E, rebirthBonus)
+	local drone = station(moon, "drone", 34, -19, Enum.KeyCode.R)
 	drone.GamepadKeyCode = Enum.KeyCode.ButtonL1
-	for id, prompt in { depot = sell, tools = tool, storage = pack, drone = drone } do
-		prompt.Style = Enum.ProximityPromptStyle.Custom
-		prompt:SetAttribute("MissionStation", id)
-	end
+	station(moon, "outfits", -8.5, -29, Enum.KeyCode.E)
+	station(moon, "dispatch", 8.5, -29, Enum.KeyCode.E)
 
 	for x = -76, 76, 8 do
 		local marker = part(moon, "Field marker", Vector3.new(1, 0.15, 0.65), Vector3.new(x, 0.18, 1),
