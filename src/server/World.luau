@@ -39,18 +39,41 @@ local function signLabel(surface, text, color, y, height, font)
 	label.Parent = surface
 end
 
+local function signPanel(surface, x, y, width, height, color)
+	local panel = Instance.new("Frame")
+	panel.Position = UDim2.fromScale(x, y)
+	panel.Size = UDim2.fromScale(width, height)
+	panel.BackgroundColor3 = color
+	panel.BorderSizePixel = 0
+	panel.Parent = surface
+	return panel
+end
+
 local function sign(parent, title, accent, position, size, face, subtitle)
-	local board = part(parent, title, size, position, dark, Enum.Material.Metal)
+	local board = part(parent, title, size, position, metal, Enum.Material.Metal)
 	board.CanCollide = false
 	local surface = Instance.new("SurfaceGui")
 	surface.Face = face or Enum.NormalId.Back
 	surface.CanvasSize = subtitle and Vector2.new(640, 160) or Vector2.new(480, 112)
 	surface.LightInfluence = 0
 	surface.Parent = board
-	signLabel(surface, title, accent, 0.075, subtitle and 0.5 or 0.85, Enum.Font.GothamBold)
+	local display = signPanel(surface, 0, 0, 1, 1, dark)
+	signLabel(display, title, accent, 0.075, subtitle and 0.5 or 0.85, Enum.Font.GothamBold)
 	if subtitle then
-		signLabel(surface, subtitle, Color3.fromRGB(222, 234, 246), 0.62, 0.27, Enum.Font.GothamMedium)
+		signLabel(display, subtitle, Color3.fromRGB(222, 234, 246), 0.62, 0.27, Enum.Font.GothamMedium)
 	end
+
+	local backing = Instance.new("SurfaceGui")
+	backing.Name = "Metal backing"
+	backing.Face = surface.Face == Enum.NormalId.Back and Enum.NormalId.Front or Enum.NormalId.Back
+	backing.LightInfluence = 0.18
+	backing.Parent = board
+	local rearPlate = signPanel(backing, 0, 0, 1, 1, metal)
+	local panels = math.max(1, math.floor(size.X / 4.5))
+	for index = 0, panels - 1 do
+		signPanel(rearPlate, (index + 0.025) / panels, 0.13, 0.95 / panels, 0.74, paintedMetal)
+	end
+	signPanel(rearPlate, 0.015, 0.07, 0.97, 0.035, accent:Lerp(paintedMetal, 0.68))
 end
 
 local function station(parent, x, title, action, accent, key, options)
