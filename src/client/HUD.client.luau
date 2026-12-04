@@ -103,7 +103,7 @@ local function action()
 		else "Hold " .. station.KeyboardKeyCode.Name
 	local title, info, tint
 	if id == "depot" then
-		title, info, tint = "SELL DUST", ("+%d CR"):format(Rules.sale(dust.Value)), View.ice
+		title, info, tint = "SELL DUST", if dust.Value > 0 then "Convert cargo to credits" else "Cargo empty", View.ice
 	elseif id == "drone" then
 		title, info, tint = "OPEN DRONE BAY", "Kestrel Mk I", View.ice
 	else
@@ -249,10 +249,11 @@ end
 sweep.OnClientEvent:Connect(function(position)
 	fx.sweep(position)
 end)
-notify.OnClientEvent:Connect(function(message, kind, amount, position)
+notify.OnClientEvent:Connect(function(message, kind, amount, position, friendBonus)
 	if kind == "sale" then
 		fx.sale(position)
-		hud.toast(("Shipment sent   +%d CR"):format(amount), "Lunar dust transferred to depot.", View.ice, "¤")
+		local detail = if friendBonus > 0 then ("Friend bonus   +%d%%"):format(friendBonus) else "Lunar dust transferred to depot."
+		hud.toast(("Shipment sent   +%d CR"):format(amount), detail, View.ice, "¤")
 	elseif kind == "upgrade" then
 		fx.sound("upgrade")
 		hud.toast("Upgrade installed", message, View.lilac, "↑")
