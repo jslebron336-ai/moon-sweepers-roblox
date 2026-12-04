@@ -124,8 +124,17 @@ function View.create(playerGui, touch)
 	local progress = text(card, 155, 113, 147, 19, "", 13, white, Enum.Font.GothamBold)
 	progress.TextXAlignment = Enum.TextXAlignment.Right
 	local sectorBar = meter(card, 13, 137, 290, View.ice)
-	local tool = text(card, 13, 151, 290, 16, "", 12, white, Enum.Font.GothamBold)
-	local hint = text(card, 13, 171, 290, 16, "", 11, muted)
+	local tool = text(card, 13, 149, 184, 16, "", 12, white, Enum.Font.GothamBold)
+	local hint = text(card, 13, 165, 184, 27, "", 11, muted)
+	hint.TextWrapped = true
+	hint.TextYAlignment = Enum.TextYAlignment.Top
+	local camera = new("TextButton", card, {
+		Name = "CameraToggle", Position = pos(205, 145), Size = pos(98, 44),
+		Text = "", TextColor3 = white, TextSize = 12, Font = Enum.Font.GothamBold,
+		BackgroundColor3 = tile, BorderSizePixel = 0, AutoLocalize = false,
+	})
+	round(camera, 9)
+	outline(camera)
 
 	local action = new("TextButton", viewport, {
 		Size = pos(216, 54), AnchorPoint = Vector2.new(0.5, 1),
@@ -226,6 +235,7 @@ function View.create(playerGui, touch)
 				end
 			end)
 		end,
+		camera = camera,
 	}
 end
 
