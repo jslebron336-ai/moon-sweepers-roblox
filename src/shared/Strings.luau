@@ -1,5 +1,8 @@
 --!strict
 local chinese: { [string]: string } = {
+	["First person"] = "第一人称",
+	["Third person"] = "第三人称",
+	["%s [V]"] = "%s [V]",
 	["Build Hammer"] = "建造锤",
 	["Approach a socket to place a machine"] = "靠近建造位放置机器",
 	["Build socket"] = "建造位",

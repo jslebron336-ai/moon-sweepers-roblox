@@ -59,7 +59,8 @@ local function start(tool)
 	local attempt = sequence
 	task.spawn(function()
 		while activeTool == tool and sequence == attempt do
-			sweep:FireServer()
+			local aim = player:GetAttribute("MoonLocalSweepAim")
+			sweep:FireServer(aim)
 			task.wait(Rules.SweepInterval + 0.03)
 		end
 	end)

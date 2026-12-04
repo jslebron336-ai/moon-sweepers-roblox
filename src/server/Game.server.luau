@@ -2,6 +2,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local Rules = require(shared.Rules)
+local CameraConfig = require(shared.CameraConfig)
 local Onboarding = require(shared.Onboarding)
 local playerLocale = require(shared.PlayerLocale)
 local World = require(script.Parent.World)
@@ -25,6 +26,7 @@ end
 
 local sweep = create("RemoteEvent", "Sweep", shared)
 local notify = create("RemoteEvent", "Notify", shared)
+local cameraPreference = create("RemoteEvent", "CameraPreference", shared)
 local missions = MissionCalendar.start(shared)
 local zones, depot, toolShop, packShop, rebirthStation, spawn, droneShop = World.build(Rules.TileSize, Rules.Zones, Rules.RebirthBonus)
 shared:SetAttribute("GuideSweep", zones[1].tiles[math.ceil(Rules.Zones[1].columns / 2)].position + Vector3.new(0, 0.8, 0))
@@ -156,6 +158,7 @@ local function giveSweeper(player, state, character)
 	sweeper.ToolTip = T("Equip and hold to sweep the lunar field")
 	sweeper.CanBeDropped = false
 	sweeper:SetAttribute("MoonSweeper", true)
+	sweeper:SetAttribute("MoonSweepReach", Rules.Tools[level].reach)
 	local handle = toolPart(sweeper, "Handle", CFrame.new(), model.handle, model.color, level <= 2 and plastic or metal)
 	local headOrigin = CFrame.new(0, 0, -model.handle.Z / 2)
 	local function detailPart(name, frame, size, color, material, shape)
@@ -220,12 +223,14 @@ local function addPlayer(player)
 		rebirths = create("IntValue", "Rebirths", stats, profile and profile.rebirths or 0),
 		cargoValue = 0,
 		builds = builds,
+		cameraMode = profile and profile.cameraMode,
 		toolLevel = create("IntValue", "ToolLevel", inventory, profile and profile.toolLevel or 1),
 		packLevel = create("IntValue", "PackLevel", inventory, profile and profile.packLevel or 1),
 		lastSweep = -math.huge,
 		session = session,
 	}
 	players[player] = state
+	player:SetAttribute("MoonCameraPreference", state.cameraMode or CameraConfig.DefaultMode)
 	buildService.attach(state)
 	local function updateOnboarding()
 		player:SetAttribute("MoonOnboarding", Onboarding.step(state.toolLevel.Value, state.rebirths.Value,
@@ -248,7 +253,8 @@ end
 local function saveProgress(state)
 	state.saving = true
 	local function saveSnapshot()
-		return ProgressStore.save(state.session, state.credits.Value, state.toolLevel.Value, state.packLevel.Value, state.rebirths.Value, state.builds)
+		return ProgressStore.save(state.session, state.credits.Value, state.toolLevel.Value, state.packLevel.Value,
+			state.rebirths.Value, state.builds, state.cameraMode)
 	end
 	local result = saveSnapshot()
 	if result == "behind" then
@@ -445,7 +451,15 @@ end, function(state, zone, stored)
 	return left, T("Collected %d dust from the catcher.", amount)
 end)
 
-sweep.OnServerEvent:Connect(function(player)
+cameraPreference.OnServerEvent:Connect(function(player, mode)
+	local state = players[player]
+	if state and not state.closing and CameraConfig.validMode(mode) and state.cameraMode ~= mode then
+		state.cameraMode = mode
+		player:SetAttribute("MoonCameraPreference", mode)
+	end
+end)
+
+sweep.OnServerEvent:Connect(function(player, aim)
 	local root, state = getPilot(player)
 	if not root or not state.sweeper or state.sweeper.Parent ~= player.Character then
 		return
@@ -474,6 +488,12 @@ sweep.OnServerEvent:Connect(function(player)
 	local flat = Vector3.new(position.X, 0, position.Z)
 	local facing = root.CFrame.LookVector
 	local target = flat + Vector3.new(facing.X, 0, facing.Z) * 4
+	if typeof(aim) == "Vector2" then
+		local x, z = CameraConfig.clampAim(aim.X - flat.X, aim.Y - flat.Z, Rules.Tools[level].reach)
+		if x and z then
+			target = flat + Vector3.new(x, 0, z)
+		end
+	end
 	local hit = collectNearby(state, zone, flat, target, Rules.Tools[level])
 	if hit then
 		sweep:FireClient(player, hit)

@@ -13,9 +13,10 @@ export type Profile = {
 	rebirths: number,
 	revision: string,
 	builds: { Build },
+	cameraMode: string?,
 }
 
-function SaveData.encode(credits: number, toolLevel: number, packLevel: number, revision: string, rebirths: number?, builds: { Build }?): Profile
+function SaveData.encode(credits: number, toolLevel: number, packLevel: number, revision: string, rebirths: number?, builds: { Build }?, cameraMode: string?): Profile
 	local placements = {}
 	if builds then
 		for _, build in builds do
@@ -30,6 +31,7 @@ function SaveData.encode(credits: number, toolLevel: number, packLevel: number, 
 		rebirths = rebirths or 0,
 		revision = revision,
 		builds = placements,
+		cameraMode = cameraMode,
 	}
 end
 
@@ -37,7 +39,7 @@ local function isIntegerInRange(value: unknown, min: number, max: number): boole
 	return type(value) == "number" and value >= min and value <= max and value % 1 == 0
 end
 
-function SaveData.decode(raw: any, maxToolLevel: number, maxPackLevel: number, validBuilds: (any) -> boolean): Profile?
+function SaveData.decode(raw: any, maxToolLevel: number, maxPackLevel: number, validBuilds: (any) -> boolean, validCameraMode: ((unknown) -> boolean)?): Profile?
 	if raw == nil then
 		return SaveData.encode(0, 1, 1, "")
 	end
@@ -60,7 +62,7 @@ function SaveData.decode(raw: any, maxToolLevel: number, maxPackLevel: number, v
 		builds = raw.builds
 	end
 	return SaveData.encode(raw.credits, math.min(raw.toolLevel, maxToolLevel), math.min(raw.packLevel, maxPackLevel),
-		raw.revision, rebirths, builds)
+		raw.revision, rebirths, builds, if validCameraMode and validCameraMode(raw.cameraMode) then raw.cameraMode else nil)
 end
 
 function SaveData.sameBuilds(left: { Build }, right: { Build }): boolean

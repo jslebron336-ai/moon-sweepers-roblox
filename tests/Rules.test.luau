@@ -1,6 +1,7 @@
 local Rules = require("../src/shared/Rules")
 local MissionLedger = require("../src/server/MissionLedger")
 local SaveData = require("../src/server/SaveData")
+local CameraConfig = require("../src/shared/CameraConfig")
 local CosmeticsConfig = require("../src/shared/CosmeticsConfig")
 local CosmeticsReceipts = require("../src/server/CosmeticsReceipts")
 local DroneConfig = require("../src/shared/DroneConfig")
@@ -87,7 +88,21 @@ assert(level == #Rules.Tools and balance == 1_000 and reason == "MAX LEVEL")
 print("Moon Sweepers economy: all assertions passed")
 
 local function decode(raw)
-	return SaveData.decode(raw, #Rules.Tools, #Rules.Packs, Rules.validSavedBuilds)
+	return SaveData.decode(raw, #Rules.Tools, #Rules.Packs, Rules.validSavedBuilds, CameraConfig.validMode)
+end
+
+do
+	assert(CameraConfig.DefaultMode == "FirstPerson" and not CameraConfig.validMode({}))
+	local x, z = CameraConfig.clampAim(30, 40, 10)
+	assert(x and z and math.abs(x - 6) < 1e-9 and math.abs(z - 8) < 1e-9)
+	assert(CameraConfig.clampAim(0 / 0, 0, 10) == nil)
+	assert(CameraConfig.clampAim(math.huge, 0, 10) == nil)
+	local preference = SaveData.encode(0, 1, 1, "camera", 0, {}, "ThirdPerson")
+	assert(assert(decode(preference)).cameraMode == "ThirdPerson")
+	preference.cameraMode = "invalid"
+	assert(assert(decode(preference)).cameraMode == nil)
+	assert(assert(decode(nil)).cameraMode == nil)
+	print("Moon Sweepers camera preferences and aim limits: all assertions passed")
 end
 
 local defaults = assert(decode(nil), "A missing save should start a new profile")
