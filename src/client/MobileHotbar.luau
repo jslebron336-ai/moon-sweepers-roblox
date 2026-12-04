@@ -1,9 +1,13 @@
 local StarterGui = game:GetService("StarterGui")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local playerLocale = require(ReplicatedStorage:WaitForChild("MoonSweepers"):WaitForChild("PlayerLocale"))
+local HudTextFit = require(script.Parent.HudTextFit)
 local MobileHotbar = {}
 local active = Color3.fromRGB(112, 245, 223)
 local idle = Color3.fromRGB(54, 75, 103)
 
 function MobileHotbar.mount(player, viewport)
+	local T = playerLocale(player)
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
 	local container = Instance.new("Frame")
 	container.Name = "Mobile Hotbar"
@@ -32,7 +36,7 @@ function MobileHotbar.mount(player, viewport)
 			local tool = findTool(entry.attribute)
 			entry.button.Visible = tool ~= nil
 			if tool then
-				entry.button.Text = tool.Name
+				HudTextFit.apply(entry.button, T(tool.Name), 56, 48, 15)
 				entry.border.Color = if tool.Parent == player.Character then active else idle
 			end
 		end
@@ -44,7 +48,8 @@ function MobileHotbar.mount(player, viewport)
 		button.Size = UDim2.fromOffset(66, 58)
 		button.BackgroundColor3 = Color3.fromRGB(20, 35, 53)
 		button.BorderSizePixel = 0
-		button.TextWrapped = true
+		button.AutoLocalize = false
+		button:SetAttribute("Localized", true)
 		button.TextSize = 15
 		button.Font = Enum.Font.SourceSansBold
 		button.TextColor3 = Color3.new(1, 1, 1)
