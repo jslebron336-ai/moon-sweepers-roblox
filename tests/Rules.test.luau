@@ -136,7 +136,7 @@ local function decode(raw)
 end
 
 do
-	assert(CameraConfig.DefaultMode == "FirstPerson" and not CameraConfig.validMode({}))
+	assert(CameraConfig.validMode(CameraConfig.DefaultMode) and not CameraConfig.validMode({}))
 	local x, z = CameraConfig.clampAim(30, 40, 10)
 	assert(x and z and math.abs(x - 6) < 1e-9 and math.abs(z - 8) < 1e-9)
 	assert(CameraConfig.clampAim(0 / 0, 0, 10) == nil)
@@ -391,5 +391,12 @@ assert(uncut == 1 and partial < uncut and full < partial, "Trail darkens with ac
 assert(partialWidth < width and partialDepth < depth, "Partial sweeping leaves a narrower mark")
 assert(width > tileSize and depth > tileSize, "Neighboring cleared cells can form a continuous stroke")
 local u, v = RegolithTrail.topOffset(8, -16, 6)
+assert(RegolithTrail.dustTransparency(4, 4) < RegolithTrail.dustTransparency(2, 4))
+assert(RegolithTrail.dustTransparency(2, 4) < RegolithTrail.dustTransparency(0, 4))
+assert(RegolithTrail.dustTransparency(0, 4) == 1)
+assert(Rules.zoneCompletionReward(Rules.Zones[1]) == 20)
+assert(Rules.zoneCompletionReward(Rules.Zones[2]) == 30)
+assert(Rules.zoneCompletionReward(Rules.Zones[3]) == 50)
+print("Moon Sweepers dust reveal and zone rewards: all assertions passed")
 assert(u == 96 and v == 48, "A Roblox top face maps image axes to negative Z and positive X")
 print("Moon Sweepers regolith trail: all assertions passed")

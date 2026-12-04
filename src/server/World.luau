@@ -1,6 +1,7 @@
 local CollectionService = game:GetService("CollectionService")
 local shared = game:GetService("ReplicatedStorage"):WaitForChild("MoonSweepers")
 local Strings = require(shared.Strings)
+local CameraConfig = require(shared.CameraConfig)
 local translations = shared:WaitForChild("MoonTranslations")
 local Z = Strings.forLocale("zh-cn")
 local Landscape = require(script.Parent.Landscape)
@@ -12,12 +13,14 @@ local rng = Random.new(40721)
 
 local dark = Color3.fromRGB(67, 70, 73)
 local metal = Color3.fromRGB(147, 150, 151)
-local paintedMetal = Color3.fromRGB(178, 181, 180)
+local paintedMetal = Color3.fromRGB(232, 232, 235)
+local safetyOrange = Color3.fromRGB(226, 105, 39)
 local ice = Color3.fromRGB(92, 238, 227)
 local amber = Color3.fromRGB(255, 200, 102)
 local lilac = Color3.fromRGB(190, 162, 255)
 local lime = Color3.fromRGB(195, 249, 120)
-local trailColor = Color3.fromRGB(52, 49, 48)
+local dustColor = Color3.fromRGB(49, 44, 48)
+local trailColor = Color3.fromRGB(235, 228, 222)
 local pixelsPerStud = 6
 
 local function part(parent, name, size, position, color, material)
@@ -104,9 +107,18 @@ local function station(parent, x, title, action, accent, key, options)
 		accent:Lerp(paintedMetal, 0.35), Enum.Material.Neon)
 	guide.CanCollide = false
 	local console = part(parent, title, Vector3.new(5.5, 2.6, 3), Vector3.new(x, 1.8, z), paintedMetal, Enum.Material.Metal)
+	local isDepot = title == "01  DEPOT"
 	local fascia = part(parent, "Console fascia", Vector3.new(5.12, 1.27, 0.16),
-		Vector3.new(x, 2.34, z + 1.52), metal, Enum.Material.DiamondPlate)
+		Vector3.new(x, 2.34, z + 1.52), if isDepot then safetyOrange else metal, Enum.Material.DiamondPlate)
 	fascia.CanCollide = false
+	if isDepot then
+		for i = -4, 4 do
+			local hazard = part(parent, "Hazard stripe", Vector3.new(0.18, 0.46, 0.035),
+				Vector3.new(x + i * 0.51, 2.02, z + 1.625), dark, Enum.Material.Metal)
+			hazard.CFrame *= CFrame.Angles(0, 0, math.rad(-35))
+			hazard.CanCollide, hazard.CanTouch, hazard.CanQuery = false, false, false
+		end
+	end
 	local trim = part(parent, "Console light", Vector3.new(4.9, 0.08, 0.05),
 		Vector3.new(x, 2.86, z + 1.62), accent:Lerp(Color3.new(1, 1, 1), 0.38), Enum.Material.Neon)
 	trim.CanCollide = false
@@ -169,7 +181,7 @@ local function dustSurface(parent, definition, tileSize)
 	local width = (definition.columns + 1) * tileSize
 	local depth = (definition.rows + 1) * tileSize
 	local centerZ = definition.firstRowZ + (definition.rows - 1) * tileSize / 2
-	local position = Vector3.new(definition.centerX, 0.78, centerZ)
+	local position = Vector3.new(definition.centerX, CameraConfig.RegolithSurfaceY - 0.01, centerZ)
 	local surface = part(parent, "Regolith trail surface", Vector3.new(width, 0.02, depth), position, trailColor)
 	surface.Transparency = 1
 	surface.CastShadow = false
@@ -204,6 +216,7 @@ local function buildZone(moon, definition, tileSize)
 		minZ = minZ, maxZ = maxZ,
 		tiles = {},
 		cleaned = 0,
+		contributors = {},
 	}
 
 	Landscape.ground(field, zone, tileSize)
@@ -237,12 +250,21 @@ local function buildZone(moon, definition, tileSize)
 			stamp.Position = UDim2.new(0.5, u, 0.5, v)
 			stamp.BackgroundTransparency = 1
 			stamp.Image = "rbxasset://textures/glow.png"
-			stamp.ImageColor3 = trailColor:Lerp(accent, 0.05)
+			stamp.ImageColor3 = trailColor:Lerp(accent, 0.09)
+			stamp.ZIndex = 2
 			stamp.Visible = false
+			local dust = stamp:Clone()
+			dust.Name = "Surface dust"
+			dust.ZIndex = 1
+			dust.Size = UDim2.fromOffset(tileSize * pixelsPerStud * 1.7, tileSize * pixelsPerStud * 1.7)
+			dust.ImageColor3 = dustColor:Lerp(accent, 0.14)
+			dust.ImageTransparency = RegolithTrail.dustTransparency(quantity, quantity)
+			dust.Visible = true
+			dust.Parent = canvas
 			stamp.Parent = canvas
 			local tile = {
 				position = position, remaining = quantity, original = quantity,
-				tileSize = tileSize, variation = variation, stamp = stamp,
+				tileSize = tileSize, variation = variation, stamp = stamp, dust = dust,
 			}
 			table.insert(zone.tiles, tile)
 		end
@@ -324,6 +346,7 @@ end
 
 function World.paint(tile)
 	local stamp = tile.stamp
+	tile.dust.ImageTransparency = RegolithTrail.dustTransparency(tile.remaining, tile.original)
 	if tile.remaining == tile.original then
 		stamp.Visible = false
 		return

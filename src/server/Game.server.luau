@@ -35,9 +35,13 @@ shared:SetAttribute("GuideSweep", zones[1].tiles[math.ceil(Rules.Zones[1].column
 shared:SetAttribute("GuideSell", depot.Parent.Position + Vector3.new(0, 0, 2.4))
 shared:SetAttribute("GuideUpgrade", toolShop.Parent.Position + Vector3.new(0, 0, 2.4))
 local cleanedTiles = create("IntValue", "CleanedTiles", shared, 0)
+local zoneProgress = create("Folder", "ZoneProgress", shared)
 local totalTiles = 0
-for _, zone in zones do
+for index, zone in zones do
 	totalTiles += #zone.tiles
+	zone.index = index
+	zone.progress = create("IntValue", tostring(index), zoneProgress, 0)
+	zone.progress:SetAttribute("Total", #zone.tiles)
 end
 create("IntValue", "TotalTiles", shared, totalTiles)
 local players = {}
@@ -358,6 +362,7 @@ local function restartField(zone)
 	end
 	cleanedTiles.Value -= zone.cleaned
 	zone.cleaned = 0
+	zone.progress.Value = 0
 	broadcast("%s  /  FRESH DUST DETECTED", zone)
 end
 
@@ -376,9 +381,19 @@ end
 local function updateFieldProgress(zone, cleaned)
 	if cleaned > 0 then
 		zone.cleaned += cleaned
+		zone.progress.Value = zone.cleaned
 		cleanedTiles.Value += cleaned
 		if zone.cleaned == #zone.tiles then
 			broadcast("%s CLEAN  /  NEW DUST IN 12 SECONDS", zone)
+			local reward = Rules.zoneCompletionReward(zone.definition)
+			for player, state in players do
+				if not state.closing and zone.contributors[player.UserId] then
+					state.credits.Value += reward
+					local T = playerLocale(player)
+					notify:FireClient(player, T("%s cleaned  /  +%d CR", T(zone.definition.name:upper()), reward), "zone")
+				end
+			end
+			table.clear(zone.contributors)
 			task.delay(12, restartField, zone)
 		end
 	end
@@ -428,6 +443,7 @@ local function collectNearby(state, zone, flat, target, sweeper)
 	end
 	state.dust.Value = dust
 	if dust > startingDust then
+		zone.contributors[state.player.UserId] = true
 		missions.recordDust(state.player, dust - startingDust)
 	end
 	updateFieldProgress(zone, cleaned)
@@ -461,6 +477,7 @@ buildService = BuildService.start(shared, Rules, zones, getPilot, function(state
 	end
 	local amount = math.min(space, nearest.remaining)
 	nearest.remaining -= amount
+	zone.contributors[state.player.UserId] = true
 	World.paint(nearest)
 	updateFieldProgress(zone, nearest.remaining == 0 and 1 or 0)
 	missions.recordDust(state.player, amount)
@@ -599,14 +616,17 @@ local function settleSale(player, state, friendCount)
 	notify:FireClient(player, message, "sale", income, depot.Parent.Position, friendBonus, dailyBonus)
 end
 
-local function trySell(player, state, radius)
+local function trySell(player, state, radius, automatic)
 	return DepotSale.try(state, function()
 		local root, current = getPilot(player)
-		return current == state and root ~= nil and state.dust.Value > 0
+		return current == state and root ~= nil and state.dust.Value > 0 and (not automatic or not state.autoSold)
 			and (root.Position - depot.Parent.Position).Magnitude <= radius
 	end, function()
 		return FriendBonus.count(player)
 	end, function(friendCount)
+		if automatic then
+			state.autoSold = true
+		end
 		settleSale(player, state, friendCount)
 	end)
 end
@@ -623,11 +643,20 @@ task.spawn(function()
 	while not serverClosing do
 		task.wait(0.25)
 		for player, state in players do
-			if state.dust.Value > 0 and not state.checkingSale then
-				local root = getPilot(player)
-				if root and (root.Position - depot.Parent.Position).Magnitude <= Rules.DepotAutoSellRadius then
-					task.spawn(trySell, player, state, Rules.DepotAutoSellRadius)
+			local root = getPilot(player)
+			if root then
+				local zone = World.findZone(zones, root.Position)
+				local index = if zone then zone.index else 1
+				if player:GetAttribute("MoonZoneIndex") ~= index then
+					player:SetAttribute("MoonZoneIndex", index)
 				end
+				if (root.Position - depot.Parent.Position).Magnitude > Rules.DepotAutoSellRadius then
+					state.autoSold = false
+				elseif state.dust.Value > 0 and not state.checkingSale and not state.autoSold then
+					task.spawn(trySell, player, state, Rules.DepotAutoSellRadius, true)
+				end
+			else
+				state.autoSold = false
 			end
 		end
 	end

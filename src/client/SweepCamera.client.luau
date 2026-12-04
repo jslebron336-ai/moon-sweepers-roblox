@@ -155,11 +155,12 @@ RunService:BindToRenderStep("MoonSweepCamera", Enum.RenderPriority.Camera.Value 
 		end
 		local pos, direction = camera.CFrame.Position, camera.CFrame.LookVector
 		local reach = tool:GetAttribute("MoonSweepReach") or 9
-		local point = pos + direction * (if direction.Y < -0.03 then math.max(0, (0.1 - pos.Y) / direction.Y) else reach)
+		local surfaceY = config.RegolithSurfaceY
+		local point = pos + direction * (if direction.Y < -0.03 then math.max(0, (surfaceY - pos.Y) / direction.Y) else reach)
 		local x, z = config.clampAim(point.X - root.Position.X, point.Z - root.Position.Z, reach)
 		if x and z then
 			aim = Vector2.new(root.Position.X + x, root.Position.Z + z)
-			ring:PivotTo(CFrame.new(aim.X, 0.14, aim.Y))
+			ring:PivotTo(CFrame.new(aim.X, surfaceY + 0.06, aim.Y))
 			ring.Parent = visuals
 		end
 	end

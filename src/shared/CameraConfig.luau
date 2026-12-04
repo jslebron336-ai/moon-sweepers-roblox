@@ -1,5 +1,5 @@
 --!strict
-local CameraConfig = { DefaultMode = "FirstPerson" }
+local CameraConfig = { DefaultMode = "FirstPerson", RegolithSurfaceY = 0.79 }
 
 function CameraConfig.validMode(value: unknown): boolean
 	return value == "FirstPerson" or value == "ThirdPerson"

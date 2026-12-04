@@ -6,6 +6,10 @@ Rules.SweepInterval = 0.3
 Rules.RebirthBonus = 0.5
 Rules.DepotAutoSellRadius = 8
 
+function Rules.zoneCompletionReward(zone: { dustValue: number }): number
+	return 10 * zone.dustValue
+end
+
 Rules.Tools = {
 	{ name = "Toothbrush", cost = 0, tiles = 1, reach = 9 },
 	{ name = "Dust Broom", cost = 40, tiles = 3, reach = 13, pattern = "Fan", spread = 0.5 },

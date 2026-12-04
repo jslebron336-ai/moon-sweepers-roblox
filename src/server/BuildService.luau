@@ -108,14 +108,19 @@ function BuildService.start(shared, rules, zones, getPilot, takeDust, collectCar
 		model:SetAttribute("PadId", id)
 		model:SetAttribute("OwnerUserId", owner.player.UserId)
 		model:SetAttribute("BuildKind", build.kind)
-		local base = part(model, "Housing", vec(4.6, 0.8, 4.2), rgb(176, 180, 178), Enum.Material.Metal)
+		local base = part(model, "Housing", vec(4.6, 0.8, 4.2), rgb(231, 231, 235), Enum.Material.Metal)
 		model.PrimaryPart = base
 		local top = part(model, sweeper and "Brush shroud" or "Capsule receiver",
-			sweeper and vec(2.5, 1.2, 2.3) or vec(3, 2, 3), rgb(66, 78, 85), Enum.Material.Metal)
+			sweeper and vec(2.5, 1.2, 2.3) or vec(3, 2, 3), rgb(225, 101, 39), Enum.Material.Metal)
 		top.CFrame = base.CFrame * CFrame.new(0, sweeper and 0.95 or 1.25, -0.3)
 		local trim = part(model, "Status strip", vec(2.3, 0.12, 0.08),
 			sweeper and rgb(247, 176, 82) or rgb(107, 230, 221), Enum.Material.Neon)
 		trim.CFrame = base.CFrame * CFrame.new(0, 0.9, -1.85)
+		for i = -3, 3 do
+			local stripe = part(model, "Hazard stripe", vec(0.16, 0.43, 0.025), rgb(49, 47, 50), Enum.Material.Metal)
+			stripe.CFrame = top.CFrame * CFrame.new(i * 0.29, 0, -top.Size.Z / 2 - 0.015) * CFrame.Angles(0, 0, math.rad(-35))
+			stripe.CanQuery = false
+		end
 		model:PivotTo(CFrame.new(pad.part.Position + vec(0, 0.46, 0)) * CFrame.Angles(0, build.rotation * math.pi / 2, 0))
 		model.Parent = folder
 
@@ -172,13 +177,30 @@ function BuildService.start(shared, rules, zones, getPilot, takeDust, collectCar
 	local function capsule(source, target)
 		local from = source.model.PrimaryPart.Position + vec(0, 1.5, 0)
 		local to = target.model.PrimaryPart.Position + vec(0, 1.5, 0)
-		local shell = part(folder, "Dust capsule", vec(0.42, 0.42, 0.42), rgb(255, 189, 99), Enum.Material.Neon)
+		local shell = part(folder, "Dust capsule", vec(0.76, 0.76, 0.76), rgb(255, 189, 99), Enum.Material.Neon)
 		shell.Shape = Enum.PartType.Ball
 		shell.CanQuery = false
 		shell.CastShadow = false
 		shell.Position = from
-		TweenService:Create(shell, TweenInfo.new(0.45, Enum.EasingStyle.Linear), { Position = to }):Play()
-		Debris:AddItem(shell, 0.5)
+		local tail, head = Instance.new("Attachment"), Instance.new("Attachment")
+		tail.Position, head.Position = vec(0, -0.28, 0), vec(0, 0.28, 0)
+		tail.Parent, head.Parent = shell, shell
+		local trail = Instance.new("Trail")
+		trail.Attachment0, trail.Attachment1 = tail, head
+		trail.FaceCamera = true
+		trail.Lifetime = 0.3
+		trail.Color = ColorSequence.new(rgb(255, 235, 177), rgb(240, 113, 42))
+		trail.Transparency = NumberSequence.new(0.1, 1)
+		trail.Parent = shell
+		local peak = from:Lerp(to, 0.5) + vec(0, 3 + (to - from).Magnitude * 0.1, 0)
+		local rise = TweenService:Create(shell, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = peak })
+		rise.Completed:Once(function(playback)
+			if playback == Enum.PlaybackState.Completed and shell.Parent then
+				TweenService:Create(shell, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = to }):Play()
+			end
+		end)
+		rise:Play()
+		Debris:AddItem(shell, 0.83)
 	end
 
 	local function tickSweeper(machine)
