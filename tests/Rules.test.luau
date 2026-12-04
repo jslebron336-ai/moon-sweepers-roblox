@@ -12,6 +12,35 @@ local RegolithTrail = require("../src/server/RegolithTrail")
 local Strings = require("../src/shared/Strings")
 local Onboarding = require("../src/shared/Onboarding")
 local MoonSlots = require("../src/shared/MoonSlots")
+local StationLayout = require("../src/server/StationLayout")
+local MobileActionLayout = require("../src/client/MobileActionLayout")
+
+do
+	assert(StationLayout.inside(0, 0, 4))
+	assert(not StationLayout.inside(7.1, 0, 0), "No terminal activation through side walls")
+	assert(not StationLayout.inside(0, 0, -3), "No terminal activation through the rear wall")
+	assert(not StationLayout.inside(0, 0, 12.2), "No terminal activation outside the entrance")
+	assert(not StationLayout.inside(0, 5.6, 0), "No terminal activation from the roof")
+	print("Moon Sweepers indoor service boundaries: all assertions passed")
+end
+
+do
+	for _, viewport in {
+		{ 568, 280 }, { 800, 350 }, { 850, 365 }, { 1194, 810 }, { 320, 540 },
+		{ 375, 600 }, { 430, 850 },
+	} do
+		local width, height = viewport[1], viewport[2]
+		local jumpLeft = width - 163
+		local dockLeft = width - MobileActionLayout.dockRightInset - MobileActionLayout.dockWidth
+		local sweepRight, bottom, sweepSize, autoRight, autoSize = MobileActionLayout.fit(width, height, jumpLeft)
+		assert(sweepRight <= jumpLeft - 12 and sweepRight <= dockLeft - 12)
+		assert(sweepRight - sweepSize - autoRight == 32)
+		assert(autoRight - autoSize > 0 and math.min(sweepSize, autoSize) >= 42)
+		assert(bottom >= 8 + 58 + 8)
+		assert(math.round(9 + 316 * MobileActionLayout.statsScale(width, height, 9, 316)) <= dockLeft - 12)
+	end
+	print("Moon Sweepers mobile control spacing: all assertions passed")
+end
 
 do
 	local en, zh = Strings.forLocale("en-us"), Strings.forLocale("ZH-CN")
@@ -33,6 +62,7 @@ do
 		assert(Strings.chinese[zone.name:upper()], zone.name)
 	end
 	assert(zh("NEED %d MORE CR", 12) == "还差 12 信用点")
+	assert(en("MISSIONS") == "MISSIONS" and zh("MISSIONS") == "任务")
 	print("Moon Sweepers English and Chinese strings: all assertions passed")
 
 	local firstCost = Rules.Tools[2].cost
@@ -462,26 +492,38 @@ assert(OnboardingSteps.current(progress) == nil)
 print("Moon Sweepers onboarding milestone order: all assertions passed")
 
 local MissionLayout = require("../src/client/MissionLayout")
-assert(MissionLayout.dockTop(52, 52) == 8)
-assert(MissionLayout.dockTop(52, 36) + 36 == 60)
-assert(MissionLayout.dockTop(52, 60) == 8)
+local dockColumns, dockCell, dockContent, dockVisible = MissionLayout.dockGrid(156, true, 5)
+assert(dockColumns == 2 and dockCell == 44 and dockContent == 150 and dockVisible == dockContent)
+local _, _, _, scrollVisible = MissionLayout.dockGrid(139, true, 5)
+assert(scrollVisible == 10 + 2 * 44 + 4)
+local desktopColumns, desktopCell, desktopContent, desktopVisible = MissionLayout.dockGrid(400, false, 5)
+assert(desktopColumns == 1 and desktopCell == 44 and desktopContent == desktopVisible)
 for _, size in {{570, 260}, {677, 280}, {780, 320}, {850, 355}, {390, 740}} do
 	local width, height = size[1], size[2]
-	local scale = math.clamp(height / 360, 0.86, 1)
 	for _, jumpSize in {70, 120} do
 		local jump = {left = width - 190 - jumpSize / 2, right = width - 190 + jumpSize / 2,
 			top = height - jumpSize - 24, bottom = height - 24}
-		local right, bottom, autoRight, top = MissionLayout.touchControls(width, height, scale, jump)
+		local right, bottomInset, sweepSize, autoRight, autoSize = MobileActionLayout.fit(width, height, jump.left)
 		assert(right <= width - MissionLayout.DockWidth - MissionLayout.DockRight - MissionLayout.Margin)
-		assert(autoRight - 66 * scale >= MissionLayout.Margin and right - 92 * scale - autoRight == 9)
-		assert(bottom <= height - 76)
-		assert(bottom <= jump.top - 8 or top >= jump.bottom + 8 or right <= jump.left - 8 or autoRight - 66 * scale >= jump.right + 8)
+		assert(autoRight - autoSize >= MissionLayout.Margin - 1 and right - sweepSize - autoRight == 32)
+		assert(bottomInset >= 76)
+		assert(right <= jump.left - 8)
 	end
 end
 local galaxyX, galaxyBottom, galaxyWidth = MissionLayout.cargoPlacement(677, 280, 75, false, 237, 239, 474)
 assert(galaxyWidth == 206 and galaxyX - galaxyWidth / 2 >= 245 and galaxyX + galaxyWidth / 2 <= 466)
 assert(galaxyBottom < 280 - 66 and galaxyBottom - 27 >= 105)
 print("Moon Sweepers safe dock, jump and cargo layout: all assertions passed")
+
+local StationApproach = require("../src/client/StationApproach")
+assert(not StationApproach.inside(0, 10.85, 0, -4.6, 10, 4))
+assert(not StationApproach.inside(0, 10.85, 0, -4.6, 0, 10.85))
+assert(StationApproach.inside(0, 10.85, 0, -4.6, 0, 9))
+assert(StationApproach.inside(0, 10.85, 0, -4.6, 5, 0))
+assert(not StationApproach.inside(0, 10.85, 0, -4.6, 0, -9))
+assert(StationApproach.inside(10.85, 0, -4.6, 0, 9, 1))
+assert(StationApproach.inside(0, 0, 0, 0, 9, 1))
+print("Moon Sweepers station doorway approach: all assertions passed")
 
 local tileSize = Rules.TileSize
 local _, _, uncut = RegolithTrail.style(4, 4, tileSize, 0)

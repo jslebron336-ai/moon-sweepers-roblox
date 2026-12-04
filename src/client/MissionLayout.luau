@@ -4,24 +4,17 @@ Layout.Margin = 8
 Layout.DockWidth = 128
 Layout.DockRight = 10
 
-function Layout.dockTop(topInset, originY)
-	return math.max(0, topInset - originY) + Layout.Margin
-end
-
-function Layout.touchControls(width, height, scale, jump)
-	local sweepWidth, autoWidth = 92 * scale, 66 * scale
-	local rowWidth = sweepWidth + 9 + autoWidth
-	local right = width - Layout.DockWidth - Layout.DockRight - Layout.Margin
-	local bottom = height - 76
-	if jump and bottom > jump.top - Layout.Margin and bottom - sweepWidth < jump.bottom + Layout.Margin
-		and right > jump.left - Layout.Margin and right - rowWidth < jump.right + Layout.Margin then
-		if jump.left - Layout.Margin - rowWidth >= Layout.Margin then
-			right = jump.left - Layout.Margin
-		else
-			bottom = jump.top - Layout.Margin
-		end
-	end
-	return right, bottom, right - sweepWidth - 9, bottom - sweepWidth
+function Layout.dockGrid(available, touch, count)
+	local gap, padding = 4, 10
+	local normalHeight = if touch then 56 else 44
+	local single = padding + count * normalHeight + math.max(0, count - 1) * gap
+	local columns = if touch and single > available then 2 else 1
+	local cellHeight = if columns == 2 then 44 else normalHeight
+	local rows = math.ceil(count / columns)
+	local content = padding + rows * cellHeight + math.max(0, rows - 1) * gap
+	local visibleRows = math.max(0, math.floor((available - padding + gap) / (cellHeight + gap)))
+	local wholeRows = padding + visibleRows * cellHeight + math.max(0, visibleRows - 1) * gap
+	return columns, cellHeight, content, math.min(available, content, wholeRows)
 end
 
 function Layout.cargoPlacement(width, height, clearance, hasStation, hudRight, hudBottom, autoLeft)

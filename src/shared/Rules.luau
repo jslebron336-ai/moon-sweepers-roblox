@@ -41,12 +41,12 @@ Rules.Zones = {
 	},
 	{
 		name = "Glacier Rift", dustName = "Frost dust", requiredTool = 3, dustValue = 3,
-		centerX = -245, firstRowZ = 14, columns = 13, rows = 9, gateX = -42,
+		centerX = -245, firstRowZ = 14, columns = 13, rows = 9, gateX = -68,
 		accent = { 103, 203, 255 }, material = "Ice",
 	},
 	{
 		name = "Ember Basin", dustName = "Ember dust", requiredTool = 5, dustValue = 5,
-		centerX = 245, firstRowZ = 14, columns = 15, rows = 10, gateX = 42,
+		centerX = 245, firstRowZ = 14, columns = 15, rows = 10, gateX = 68,
 		accent = { 255, 139, 90 }, material = "Sandstone",
 	},
 }

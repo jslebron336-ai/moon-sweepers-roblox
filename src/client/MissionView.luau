@@ -3,6 +3,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local T = require(ReplicatedStorage:WaitForChild("MoonSweepers"):WaitForChild("PlayerLocale"))(Players.LocalPlayer)
 local Rules = require(ReplicatedStorage.MoonSweepers.Rules)
 local TweenService = game:GetService("TweenService")
+local MobileActionLayout = require(script.Parent.MobileActionLayout)
 
 local L = require(script.Parent.OnboardingText)
 local Layout = require(script.Parent.MissionLayout)
@@ -138,7 +139,8 @@ function View.create(playerGui, touch)
 		ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
 	})
 	local viewport = new("Frame", gui, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
-	local card = panel(viewport, 14, 12, 316, 175, navy, 15)
+	local cardWidth = 316
+	local card = panel(viewport, 14, 12, cardWidth, 175, navy, 15)
 	outline(card)
 	new("UIGradient", card, { Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 183, 224)), Rotation = 65 })
 	local hudScale = new("UIScale", card, { Scale = 1 })
@@ -206,10 +208,13 @@ function View.create(playerGui, touch)
 	local stepLabel = text(objective, 10, 36, 25, 17, "", 12, View.ice, Enum.Font.GothamBold)
 	stepLabel.TextXAlignment = Enum.TextXAlignment.Center
 	local objectiveTitle = text(objective, 45, 2, 213, 20, "", 17, white, Enum.Font.SourceSansBold)
-	local objectiveDetail = text(objective, 45, 21, 213, 20, "", 12, muted, Enum.Font.SourceSansSemibold)
+	local objectiveDetail = text(objective, 45, 20, 213, 24, "", 12, muted, Enum.Font.SourceSansSemibold)
 	objectiveDetail.TextWrapped = true
-	local objectiveCargo = text(objective, 45, 41, 94, 14, "", 12, muted, Enum.Font.SourceSansSemibold)
-	local objectiveDistance = text(objective, 143, 41, 113, 14, "", 12, View.ice, Enum.Font.SourceSansSemibold)
+	objectiveDetail.TextTruncate = Enum.TextTruncate.None
+	objectiveDetail.TextScaled = true
+	new("UITextSizeConstraint", objectiveDetail, { MinTextSize = 9, MaxTextSize = 12 })
+	local objectiveCargo = text(objective, 45, 44, 94, 14, "", 12, muted, Enum.Font.SourceSansSemibold)
+	local objectiveDistance = text(objective, 143, 44, 113, 14, "", 12, View.ice, Enum.Font.SourceSansSemibold)
 	local skip = new("TextButton", objective, {
 		Position = pos(266, 9), Size = pos(53, 44), Text = L.t("onboarding.skip"), TextSize = 15,
 		Font = Enum.Font.SourceSansBold, TextColor3 = white, BackgroundColor3 = tile, BorderSizePixel = 0,
@@ -228,18 +233,18 @@ function View.create(playerGui, touch)
 	local fullCaption = text(fullPill, 6, 0, 194, 27, "", 14, View.amber, Enum.Font.SourceSansBold)
 	fullCaption.TextXAlignment = Enum.TextXAlignment.Center
 
-	local function mobileButton(diameter, tint)
+	local function mobileButton(tint)
 		local button = new("TextButton", viewport, {
-			Size = pos(diameter, diameter), AnchorPoint = Vector2.new(1, 1), Text = "",
+			AnchorPoint = Vector2.new(1, 1), Text = "",
 			Font = Enum.Font.SourceSansBold, TextSize = 18, TextWrapped = true, TextColor3 = navy,
 			BorderSizePixel = 0, BackgroundColor3 = tint, Visible = false,
 		})
-		round(button, diameter / 2)
+		new("UICorner", button, { CornerRadius = UDim.new(0.5, 0) })
 		outline(button, white)
-		return button, new("UIScale", button, { Scale = 1 })
+		return button
 	end
-	local sweep, sweepScale = mobileButton(92, View.ice)
-	local auto, autoScale = mobileButton(66, View.lilac)
+	local sweep = mobileButton(View.ice)
+	local auto = mobileButton(View.lilac)
 
 	local action = new("TextButton", viewport, {
 		Size = pos(184, 42), AnchorPoint = Vector2.new(0.5, 1),
@@ -271,7 +276,8 @@ function View.create(playerGui, touch)
 	local mobileReady, mobileEquipped, mobileEnabled, mobileAuto = false, false, false, false
 	local function fit()
 		local size = viewport.AbsoluteSize
-		local factor = if touch then math.clamp(math.min(size.X / 480, size.Y / 420), 0.72, 1) else 1
+		local left = if touch then 9 else 14
+		local factor = if touch then MobileActionLayout.statsScale(size.X, size.Y, left, cardWidth) else 1
 		local dockLeft = size.X - Layout.DockWidth - Layout.DockRight - Layout.Margin
 		local bannerScale = math.clamp((dockLeft - 12) / 328, 0.1, 1)
 		local bannerCenter = math.min(size.X / 2, dockLeft - 164 * bannerScale)
@@ -280,19 +286,18 @@ function View.create(playerGui, touch)
 		compass.Position = pos(bannerCenter, 5)
 		objective.Position = pos(bannerCenter, 12 + 31 * bannerScale)
 		hudScale.Scale = factor
-		local left = if touch then 9 else 14
 		local navigationWidth = if objective.Visible then 328 else 288
-		local stack = (objective.Visible or compass.Visible) and bannerCenter - navigationWidth / 2 * bannerScale < left + 316 * factor + 8
+		local stack = (objective.Visible or compass.Visible) and bannerCenter - navigationWidth / 2 * bannerScale < left + cardWidth * factor + 8
 		local cardTop = if not stack then 8 elseif objective.Visible then 20 + 93 * bannerScale else 13 + 31 * bannerScale
 		card.Position = pos(left, cardTop)
 		restingScale = math.clamp(size.X / 335, 0.9, 1)
 		actionScale.Scale = restingScale
 		local clearance = if touch then 75 else 68
 		action.Position = UDim2.new(0.5, 0, 1, -clearance)
-		local mobileScale = math.clamp(size.Y / 360, 0.86, 1)
-		sweepScale.Scale, autoScale.Scale = mobileScale, mobileScale
-		local right, bottom, autoRight = Layout.touchControls(size.X, size.Y, mobileScale,
-			getJump and getJump(viewport.AbsolutePosition))
+		local jump = getJump and getJump(viewport.AbsolutePosition)
+		local right, bottomInset, sweepSize, autoRight, autoSize = MobileActionLayout.fit(size.X, size.Y, jump and jump.left)
+		local bottom = size.Y - bottomInset
+		sweep.Size, auto.Size = pos(sweepSize, sweepSize), pos(autoSize, autoSize)
 		local showControls = touch and mobileReady and not action.Visible
 		sweep.Visible = showControls and mobileEnabled
 		auto.Visible = showControls and mobileEquipped and (mobileEnabled or mobileAuto)
@@ -300,7 +305,7 @@ function View.create(playerGui, touch)
 		local toggleRight = if sweep.Visible then autoRight else right
 		auto.Position = pos(toggleRight, bottom)
 		local cargoX, cargoBottom, cargoWidth = Layout.cargoPlacement(size.X, size.Y, clearance, action.Visible,
-			left + 316 * factor, cardTop + 175 * factor, if auto.Visible then toggleRight - 66 * mobileScale else nil)
+			left + cardWidth * factor, cardTop + 175 * factor, if auto.Visible then toggleRight - autoSize else nil)
 		fullPill.Position, fullPill.Size = pos(cargoX, cargoBottom), pos(cargoWidth, 27)
 		fullCaption.Size = UDim2.new(1, -12, 1, 0)
 		toast.Position = pos(size.X / 2, if fullPill.Visible then cargoBottom - 35 else size.Y - clearance - 50)

@@ -50,9 +50,9 @@ TweenService:Create(arrow, TweenInfo.new(0.55, Enum.EasingStyle.Sine, Enum.Easin
 
 local origin, attachedRoot, attachedTarget
 local function update()
-	local step, target = Navigation.target(player)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local step, target = Navigation.target(player, root and root.Position)
 	if target and root then
 		caption.Text = T("%s · %d m", T(Navigation.labels[step]), Navigation.distance(root.Position, target))
 	end

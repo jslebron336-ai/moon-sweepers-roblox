@@ -202,17 +202,17 @@ local function updateObjective()
 		player:SetAttribute("MoonOnboarding", target)
 	end
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	local targetStep, targetPosition = Navigation.target(player)
+	local targetStep, targetPosition, final = Navigation.target(player, root and root.Position)
 	local distance = if root and targetPosition then T("%d m", Navigation.distance(root.Position, targetPosition)) else ""
 	hud.showObjective(number, if title then L.t("onboarding." .. title) else nil,
 		if detail then L.t("onboarding." .. detail, params) else nil, T("Cargo %d/%d", dust.Value, capacity), distance)
 
-	local depot = shared:GetAttribute("GuideSell")
+	local depot = Navigation.position("Sell", root and root.Position)
 	hud.showFull(if dust.Value < capacity then nil elseif root and depot
 		then T("%s · %d m", T("Cargo full"), Navigation.distance(root.Position, depot)) else T("Cargo full"))
 	local camera = workspace.CurrentCamera
 	if root and targetPosition and camera then
-		if player:GetAttribute("MoonShopWaypoint") and (targetPosition - root.Position).Magnitude < 6 then
+		if final and player:GetAttribute("MoonShopWaypoint") and (targetPosition - root.Position).Magnitude < 6 then
 			player:SetAttribute("MoonShopWaypoint", nil)
 		end
 		local delta = targetPosition - root.Position
