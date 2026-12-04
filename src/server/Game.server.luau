@@ -6,6 +6,7 @@ local World = require(script.Parent.World)
 local ProgressStore = require(script.Parent.ProgressStore)
 local FriendBonus = require(script.Parent.FriendBonus)
 local DroneService = require(script.Parent.DroneService)
+local MissionCalendar = require(script.Parent.MissionCalendar)
 
 local AUTOSAVE_INTERVAL = 60
 
@@ -21,6 +22,7 @@ end
 
 local sweep = create("RemoteEvent", "Sweep", shared)
 local notify = create("RemoteEvent", "Notify", shared)
+local missions = MissionCalendar.start(shared)
 local zones, depot, toolShop, packShop, rebirthStation, spawn, droneShop = World.build(Rules.TileSize, Rules.Zones, Rules.RebirthBonus)
 local cleanedTiles = create("IntValue", "CleanedTiles", shared, 0)
 local totalTiles = 0
@@ -198,6 +200,7 @@ local function addPlayer(player)
 	local stats = create("Folder", "leaderstats", player)
 	local inventory = create("Folder", "MoonInventory", player)
 	local state = {
+		player = player,
 		credits = create("IntValue", "Credits", stats, profile and profile.credits or 0),
 		dust = create("IntValue", "Dust", stats, 0),
 		rebirths = create("IntValue", "Rebirths", stats, profile and profile.rebirths or 0),
@@ -317,7 +320,8 @@ local function moveThroughAirlock(player, root, destination)
 end
 
 local function collectNearby(state, zone, flat, target, sweeper)
-	local dust = state.dust.Value
+	local startingDust = state.dust.Value
+	local dust = startingDust
 	local capacity = Rules.Packs[state.packLevel.Value].capacity
 	if dust >= capacity or zone.cleaned == #zone.tiles then
 		return
@@ -355,6 +359,9 @@ local function collectNearby(state, zone, flat, target, sweeper)
 		end
 	end
 	state.dust.Value = dust
+	if dust > startingDust then
+		missions.recordDust(state.player, dust - startingDust)
+	end
 	if cleaned > 0 then
 		zone.cleaned += cleaned
 		cleanedTiles.Value += cleaned
@@ -459,12 +466,17 @@ onStation(depot, function(player, state)
 	end
 	local friendBonus = Rules.friendBonusPercent(friendCount)
 	local income = Rules.salePayout(state.cargoValue, state.rebirths.Value, friendCount)
+	local dailyBonus = missions.saleBonus(player)
+	income += math.floor(income * dailyBonus / 100)
 	state.cargoValue = 0
 	state.dust.Value = 0
 	state.credits.Value += income
 	local message = string.format("SHIPMENT SENT  /  +%d CR", income)
 	if friendBonus > 0 then
 		message ..= string.format("  /  FRIEND BONUS +%d%%", friendBonus)
+	end
+	if dailyBonus > 0 then
+		message ..= string.format("  /  DAILY BONUS +%d%%", dailyBonus)
 	end
 	notify:FireClient(player, message)
 end)
