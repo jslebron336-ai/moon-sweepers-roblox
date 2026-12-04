@@ -1,5 +1,6 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterGui = game:GetService("StarterGui")
 local ActionDock = require(script.Parent.ActionDock)
 local Style = require(script.Parent.ButtonStyle)
 
@@ -24,6 +25,20 @@ local screen = make("ScreenGui", playerGui, {
 	Name = "Lunar Upgrade Shop", ResetOnSpawn = false, DisplayOrder = 9,
 	ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets, Enabled = false,
 })
+local backpackWasEnabled
+local function setOpen(open)
+	if screen.Enabled == open then
+		return
+	end
+	if open then
+		backpackWasEnabled = StarterGui:GetCoreGuiEnabled(Enum.CoreGuiType.Backpack)
+		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+	else
+		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, backpackWasEnabled)
+	end
+	screen.Enabled = open
+end
+
 local overlay = make("Frame", screen, {
 	Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(4, 8, 19), BackgroundTransparency = 0.25,
 	BorderSizePixel = 0, Active = true,
@@ -58,7 +73,7 @@ local close = text("TextButton", card, 314, 12, 48, 44, "×", 28, pale)
 close.TextXAlignment = Enum.TextXAlignment.Center
 close.Modal = true
 close.Activated:Connect(function()
-	screen.Enabled = false
+	setOpen(false)
 	player:SetAttribute("MoonUpgradeWaypoint", nil)
 end)
 
@@ -123,7 +138,7 @@ for index, config in {
 			remote:FireServer(config.id, level.Value)
 		else
 			player:SetAttribute("MoonUpgradeWaypoint", config.target)
-			screen.Enabled = false
+			setOpen(false)
 		end
 	end)
 	level.Changed:Connect(function()
@@ -153,7 +168,7 @@ credits.Changed:Connect(render)
 launcher.Activated:Connect(function()
 	refreshStations()
 	render()
-	screen.Enabled = true
+	setOpen(true)
 end)
 task.spawn(function()
 	while task.wait(0.1) do
@@ -163,6 +178,6 @@ task.spawn(function()
 	end
 end)
 player.CharacterAdded:Connect(function()
-	screen.Enabled = false
+	setOpen(false)
 	player:SetAttribute("MoonUpgradeWaypoint", nil)
 end)
