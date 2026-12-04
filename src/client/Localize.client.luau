@@ -1,5 +1,6 @@
 -- Local-only presentation adapter: keeps shared HUD and server gameplay unchanged.
 local Players = game:GetService("Players")
+local LocalizationService = game:GetService("LocalizationService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local L = require(ReplicatedStorage:WaitForChild("MoonSweepers"):WaitForChild("Localization"))
 local player = Players.LocalPlayer
@@ -14,18 +15,24 @@ local bound = setmetatable({}, { __mode = "k" })
 local function bind(object, property)
 	bound[object] = bound[object] or {}
 	if bound[object][property] then return end
-	bound[object][property] = true
+	local source = object[property]
+	local lastTranslation
 	local connection
 	local function refresh()
 		if object:GetAttribute("Localized") or object:GetAttribute("LocalizationSkip") then
 			return
 		end
-		local source = object[property]
+		local current = object[property]
+		-- Keep the authored text: our own property-change callback must not replace
+		-- it with Chinese, or a later locale change could not restore English.
+		if current ~= lastTranslation then source = current end
 		local translated = L.source(source)
-		if source ~= translated then
+		lastTranslation = translated
+		if current ~= translated then
 			object[property] = translated
 		end
 	end
+	bound[object][property] = refresh
 	-- AutoLocalize would otherwise apply a second, platform-provided translation.
 	if object:IsA("GuiObject") or object:IsA("ProximityPrompt") then
 		object.AutoLocalize = false
@@ -33,9 +40,18 @@ local function bind(object, property)
 	connection = object:GetPropertyChangedSignal(property):Connect(refresh)
 	object.Destroying:Once(function()
 		connection:Disconnect()
+		bound[object] = nil
 	end)
 	refresh()
 end
+
+-- Studio's language emulator (and app settings) can initialize after the GUI.
+-- A locale change itself does not trigger any Text/ActionText property signal.
+LocalizationService:GetPropertyChangedSignal("RobloxLocaleId"):Connect(function()
+	for _, properties in bound do
+		for _, refresh in properties do refresh() end
+	end
+end)
 
 local function text(object)
 	if object:IsA("TextLabel") or object:IsA("TextButton") then

@@ -42,8 +42,11 @@ and user-authored content `LocalizationSkip=true`; register new ScreenGui names
 in `src/client/Localize.client.luau`. Do not translate internal instance identifiers.
 
 Run `luau tests/Localization.test.luau` for language aliases, fallback, interpolation,
-and dynamic notification coverage. In Studio, select Chinese in the localization
-emulator and restart Play; check labels, sales/upgrades, both shops, daily rewards,
+and dynamic notification coverage. Run `python3 tests/Localize.test.py` for the
+runtime adapter's late locale initialization, language switching, and UI lifecycle
+regressions (requires the Luau CLI). In Studio, select Chinese in the localization
+emulator, restart Play, and confirm the client's `RobloxLocaleId` is `zh-cn`;
+check labels, sales/upgrades, both shops, daily rewards,
 respawned tools and world signs on desktop and phone viewports. Switch to English
 and an unsupported language to confirm fallback. Test onboarding with its feature
 branch too; the catalog includes the shared `onboarding.*` keys.
