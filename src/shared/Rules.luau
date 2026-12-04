@@ -16,7 +16,7 @@ Rules.Tools = {
 }
 
 Rules.Packs = {
-	{ capacity = 18, cost = 0 },
+	{ capacity = 22, cost = 0 },
 	{ capacity = 40, cost = 60 },
 	{ capacity = 90, cost = 180 },
 	{ capacity = 145, cost = 520 },
@@ -59,8 +59,12 @@ function Rules.rebirthMultiplier(rebirths: number): number
 	return 1 + rebirths * Rules.RebirthBonus
 end
 
-function Rules.rebirthPayout(cargoValue: number, rebirths: number): number
-	return math.floor(cargoValue * Rules.rebirthMultiplier(rebirths))
+function Rules.friendBonusPercent(friendCount: number): number
+	return math.clamp(friendCount, 0, 3) * 10
+end
+
+function Rules.salePayout(cargoValue: number, rebirths: number, friendCount: number): number
+	return math.floor(cargoValue * Rules.rebirthMultiplier(rebirths) * (100 + Rules.friendBonusPercent(friendCount)) / 100)
 end
 
 type RebirthReset = {

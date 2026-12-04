@@ -4,6 +4,7 @@ local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local Rules = require(shared.Rules)
 local World = require(script.Parent.World)
 local ProgressStore = require(script.Parent.ProgressStore)
+local FriendBonus = require(script.Parent.FriendBonus)
 
 local AUTOSAVE_INTERVAL = 60
 
@@ -395,11 +396,17 @@ onStation(depot, function(player, state)
 		notify:FireClient(player, "DEPOT  /  NO DUST TO SELL")
 		return
 	end
-	local income = Rules.rebirthPayout(state.cargoValue, state.rebirths.Value)
+	local friendCount = FriendBonus.count(player)
+	local friendBonus = Rules.friendBonusPercent(friendCount)
+	local income = Rules.salePayout(state.cargoValue, state.rebirths.Value, friendCount)
 	state.cargoValue = 0
 	state.dust.Value = 0
 	state.credits.Value += income
-	notify:FireClient(player, string.format("SHIPMENT SENT  /  +%d CR", income))
+	local message = string.format("SHIPMENT SENT  /  +%d CR", income)
+	if friendBonus > 0 then
+		message ..= string.format("  /  FRIEND BONUS +%d%%", friendBonus)
+	end
+	notify:FireClient(player, message)
 end)
 
 local function upgrade(player, state, level, upgrades, label)

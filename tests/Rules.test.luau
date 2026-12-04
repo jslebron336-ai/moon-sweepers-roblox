@@ -13,7 +13,7 @@ local function firstTrip()
 		local collected = Rules.collect(dust, capacity, tile)
 		dust += collected
 	end
-	assert(dust == 18)
+	assert(dust == 22)
 	assert(Rules.collect(dust, capacity, tile) == 0)
 	credits += Rules.sale(dust)
 	dust = 0
@@ -21,19 +21,19 @@ end
 
 assert(Rules.collect(17, 18, 4) == 1, "Partial collection leaves dust on a tile")
 assert(Rules.collect(5, 18, 2) == 2, "Collection cannot exceed a tile's dust")
-firstTrip()
-assert(credits == 36)
-local level, balance, reason = Rules.purchase(tool, credits, Rules.Tools)
+local level, balance, reason = Rules.purchase(tool, 36, Rules.Tools)
 assert(level == 1 and balance == 36 and reason == "NEED 4 MORE CR")
 
 firstTrip()
+assert(credits == 44, "A single full starter load buys the first upgraded tool")
 tool, credits, reason = Rules.purchase(tool, credits, Rules.Tools)
-assert(tool == 2 and credits == 32 and reason == nil)
+assert(tool == 2 and credits == 4 and reason == nil)
 assert(Rules.Tools[tool].tiles > Rules.Tools[1].tiles and Rules.Tools[tool].reach > Rules.Tools[1].reach)
 
 firstTrip()
+firstTrip()
 pack, credits, reason = Rules.purchase(pack, credits, Rules.Packs)
-assert(pack == 2 and credits == 8 and reason == nil)
+assert(pack == 2 and credits == 32 and reason == nil)
 assert(Rules.Packs[pack].capacity == 40)
 
 level, balance, reason = Rules.purchase(#Rules.Tools, 1_000, Rules.Tools)
@@ -50,7 +50,7 @@ assert(defaults.rebirths == 0)
 
 local snapshot = SaveData.encode(credits, tool, pack, "first-write")
 local loaded = assert(decode(snapshot), "A valid progress record should load")
-assert(loaded.credits == 8 and loaded.toolLevel == 2 and loaded.packLevel == 2)
+assert(loaded.credits == 32 and loaded.toolLevel == 2 and loaded.packLevel == 2)
 assert(loaded.revision == snapshot.revision)
 
 assert(decode(SaveData.encode(-1, 1, 1, "negative")) == nil)
@@ -98,7 +98,8 @@ for tier = 2, #Rules.Tools do
 	assert(nextPack.cost > previousPack.cost and nextPack.capacity > previousPack.capacity)
 
 	local delivery = Rules.sale(previousPack.capacity)
-	assert(math.ceil(nextTool.cost / delivery) >= 2 and math.ceil(nextPack.cost / delivery) >= 2)
+	local minimumToolTrips = tier == 2 and 1 or 2
+	assert(math.ceil(nextTool.cost / delivery) >= minimumToolTrips and math.ceil(nextPack.cost / delivery) >= 2)
 	toolTier, wallet = buyWithDeliveries(Rules.Tools, toolTier, previousPack.capacity, wallet)
 	packTier, wallet = buyWithDeliveries(Rules.Packs, packTier, previousPack.capacity, wallet)
 	assert(toolTier == tier and packTier == tier)
@@ -115,14 +116,14 @@ for i = 2, #Rules.Zones do
 	assert(zone.dustValue > previous.dustValue)
 end
 
-local starterDust, frostDust = 10, 6
+local starterDust, frostDust = 14, 6
 local emberDust = Rules.collect(starterDust + frostDust, Rules.Packs[1].capacity, 4)
 assert(emberDust == 2, "Rare dust still uses normal cargo capacity")
 local cargoUnits = starterDust + frostDust + emberDust
 local cargoValue = Rules.sale(starterDust, Rules.Zones[1].dustValue)
 	+ Rules.sale(frostDust, Rules.Zones[2].dustValue)
 	+ Rules.sale(emberDust, Rules.Zones[3].dustValue)
-assert(cargoUnits == 18 and cargoValue == 48 and cargoValue > Rules.sale(cargoUnits))
+assert(cargoUnits == 22 and cargoValue == 56 and cargoValue > Rules.sale(cargoUnits))
 print("Moon Sweepers zone access and mixed cargo: all assertions passed")
 
 assert(Rules.rebirth(#Rules.Tools - 1, 0) == nil, "Rebirth requires the best tool")
@@ -130,8 +131,8 @@ local reset = assert(Rules.rebirth(#Rules.Tools, 2))
 assert(reset.credits == 0 and reset.dust == 0 and reset.cargoValue == 0)
 assert(reset.toolLevel == 1 and reset.packLevel == 1 and reset.rebirths == 3)
 assert(Rules.rebirthMultiplier(0) == 1 and Rules.rebirthMultiplier(1) == 1.5 and Rules.rebirthMultiplier(3) == 2.5)
-assert(Rules.rebirthPayout(cargoValue, 0) == 48 and Rules.rebirthPayout(cargoValue, 1) == 72)
-assert(Rules.rebirthPayout(5, 1) == 7, "Round once when a mixed shipment is sold")
+assert(Rules.salePayout(cargoValue, 0, 0) == 56 and Rules.salePayout(cargoValue, 1, 0) == 84)
+assert(Rules.salePayout(5, 1, 0) == 7, "Round once when a mixed shipment is sold")
 
 local v1 = { version = 1, credits = 57, toolLevel = 3, packLevel = 2, revision = "v1-write" }
 local migrated = assert(decode(v1))
@@ -145,3 +146,11 @@ local missingRebirths = table.clone(v1)
 missingRebirths.version = 2
 assert(decode(missingRebirths) == nil, "Only v1 profiles may omit the counter")
 print("Moon Sweepers rebirth and v1 migration: all assertions passed")
+
+assert(Rules.friendBonusPercent(0) == 0 and Rules.friendBonusPercent(1) == 10)
+assert(Rules.friendBonusPercent(2) == 20 and Rules.friendBonusPercent(3) == 30)
+assert(Rules.friendBonusPercent(10) == 30, "Only the first three friends increase sales")
+assert(Rules.salePayout(100, 0, 0) == 100 and Rules.salePayout(100, 0, 1) == 110)
+assert(Rules.salePayout(100, 1, 4) == 195, "The friend bonus stacks with rebirth")
+assert(Rules.salePayout(5, 1, 2) == 9, "Apply both bonuses before rounding")
+print("Moon Sweepers first delivery and co-op bonus: all assertions passed")
