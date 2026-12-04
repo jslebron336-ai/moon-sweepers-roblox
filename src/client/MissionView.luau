@@ -10,6 +10,8 @@ local T = HudLocale.translate
 local L = require(script.Parent.OnboardingText)
 local Layout = require(script.Parent.MissionLayout)
 local TouchJump = require(script.Parent.TouchJump)
+local StationCard = require(script.Parent.StationCard)
+local StationView = require(script.Parent.StationView)
 local ToolPortrait = require(script.Parent.ToolPortrait)
 local View = {}
 
@@ -312,21 +314,9 @@ function View.create(playerGui, touch)
 	sweepCaption.Position, sweepCaption.Size = UDim2.fromScale(0.10, 0.58), UDim2.fromScale(0.80, 0.29)
 	autoCaption.Position, autoCaption.Size = UDim2.fromScale(0.09, 0.44), UDim2.fromScale(0.82, 0.42)
 
-	local action = new("TextButton", viewport, {
-		Size = pos(184, 42), AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -67), BackgroundColor3 = View.ice,
-		Text = "", BorderSizePixel = 0, Visible = false, AutoButtonColor = false,
-	})
-	round(action, 12)
-	outline(action, Color3.fromRGB(220, 250, 247))
-	local primary = text(action, 6, 3, 172, 20, "", 14, navy, Enum.Font.GothamBold)
-	local secondary = text(action, 6, 21, 172, 15, "", 11, navy, Enum.Font.GothamMedium)
-	primary.TextXAlignment, secondary.TextXAlignment = Enum.TextXAlignment.Center, Enum.TextXAlignment.Center
-	local holdBar = panel(action, 8, 37, 0, 3, navy, 2)
-	holdBar.BackgroundTransparency = 0.48
-	local actionScale = new("UIScale", action, { Scale = 1 })
-	local holdTween
-	local restingScale = 1
+	local stationView = StationView.create(viewport)
+	local stationVisible = false
+	local fullRequested = false
 
 	local toast = panel(viewport, 0, 0, 304, 50, navy, 12)
 	toast.AnchorPoint = Vector2.new(0.5, 1)
@@ -345,7 +335,9 @@ function View.create(playerGui, touch)
 		local left = if touch then 9 else 14
 		local factor = if touch then MobileActionLayout.statsScale(size.X, size.Y, left, cardWidth) else 1
 		local dockLeft = size.X - Layout.DockWidth - Layout.DockRight - Layout.Margin
-		local bannerScale = math.clamp((dockLeft - 12) / 328, 0.1, 1)
+		local clearance = if stationVisible then StationCard.clearance(touch) else (if touch then 75 else 68)
+		local maxBannerScale = if stationVisible then StationCard.bannerScale(size.Y, clearance) else 1
+		local bannerScale = math.clamp((dockLeft - 12) / 328, 0.1, maxBannerScale)
 		local bannerCenter = math.min(size.X / 2, dockLeft - 164 * bannerScale)
 		objectiveScale.Scale = bannerScale
 		compassScale.Scale = bannerScale
@@ -356,11 +348,13 @@ function View.create(playerGui, touch)
 		local stack = (objective.Visible or compass.Visible) and bannerCenter - navigationWidth / 2 * bannerScale < left + cardWidth * factor + 8
 		local cardTop = if not stack then 8 elseif objective.Visible then 20 + (62 + compassHeight) * bannerScale else 13 + compassHeight * bannerScale
 		card.Position = pos(left, cardTop)
-		restingScale = math.clamp(size.X / 335, 0.9, 1)
-		actionScale.Scale = restingScale
-		local clearance = if touch then 75 else 68
-		action.Position = UDim2.new(0.5, 0, 1, -clearance)
 		local jump = getJump and getJump(viewport.AbsolutePosition)
+		if stationVisible then
+			local x, bottom, width = StationCard.fit(size.X, size.Y, touch,
+				left + cardWidth * factor, cardTop + 175 * factor, dockLeft, jump)
+			stationView.position(x, bottom, width)
+		end
+		playerGui:SetAttribute("CompactStationCard", stationVisible and touch and size.X < 660)
 		local right, bottomInset, sweepSize, autoRight, autoSize = MobileActionLayout.fit(size.X, size.Y, jump and jump.left)
 		local bottom = size.Y - bottomInset
 		sweep.Size, auto.Size = pos(sweepSize, sweepSize), pos(autoSize, autoSize)
@@ -368,15 +362,22 @@ function View.create(playerGui, touch)
 			HudTextFit.apply(sweepCaption, T(if mobileEquipped then "HOLD TO SWEEP" else "EQUIP"), sweepSize * 0.8, sweepSize * 0.29, 16)
 			HudTextFit.apply(autoCaption, T(if mobileAuto then "AUTO ON" else "AUTO OFF"), autoSize * 0.82, autoSize * 0.42, 15)
 		end
-		local showControls = touch and mobileReady and not action.Visible
+		local showControls = touch and mobileReady and not stationVisible
+
 		sweep.Visible = showControls and mobileEnabled
 		auto.Visible = showControls and mobileEquipped and (mobileEnabled or mobileAuto)
 		glowAuto(auto.Visible and mobileAuto)
 		sweep.Position = pos(right, bottom)
 		local toggleRight = if sweep.Visible then autoRight else right
 		auto.Position = pos(toggleRight, bottom)
-		local cargoX, cargoBottom, cargoWidth = Layout.cargoPlacement(size.X, size.Y, clearance, action.Visible,
+		local cargoX, cargoBottom, cargoWidth = Layout.cargoPlacement(size.X, size.Y, clearance, false,
 			left + cardWidth * factor, cardTop + 175 * factor, if auto.Visible then toggleRight - autoSize else nil)
+		if stationVisible then
+			cargoBottom -= StationCard.Height + Layout.Margin
+		end
+		fullPill.Visible = fullRequested and cargoWidth > 0
+			and (not stationVisible or cargoBottom - 27 >= 20 + 93 * bannerScale)
+
 		fullPill.Position, fullPill.Size = pos(cargoX, cargoBottom), pos(cargoWidth, 27)
 		fullCaption.Size = UDim2.new(1, if fullDistance.Visible then -100 else -34, 1, 0)
 		toast.Position = pos(size.X / 2, if fullPill.Visible then cargoBottom - 35 else size.Y - clearance - 50)
@@ -399,7 +400,8 @@ function View.create(playerGui, touch)
 
 	return {
 		viewport = viewport,
-		action = action,
+		stationButton = stationView.button,
+		stationHold = stationView.hold,
 		skip = skip,
 		sweep = sweep,
 		auto = auto,
@@ -433,8 +435,8 @@ function View.create(playerGui, touch)
 		showFull = function(caption, distance)
 			local visible = caption ~= nil
 			local showDistance = distance ~= nil
-			local resize = fullPill.Visible ~= visible or fullDistance.Visible ~= showDistance
-			fullPill.Visible, fullDistance.Visible = visible, showDistance
+			local resize = fullRequested ~= visible or fullDistance.Visible ~= showDistance
+			fullRequested, fullDistance.Visible = visible, showDistance
 			if resize then
 				fit()
 			end
@@ -455,28 +457,14 @@ function View.create(playerGui, touch)
 				objectiveTitle.Text, objectiveCargo.Text, objectiveDistance.Text = title, cargo, distance
 			end
 		end,
-		showAction = function(title, subtitle, tint)
-			if action.Visible ~= (title ~= nil) then
-				action.Visible = title ~= nil
+		showStation = function(content, hint)
+			stationView.set(content, hint)
+			if stationVisible ~= (content ~= nil) then
+				stationVisible = content ~= nil
+				if stationVisible then
+					toast.Visible = false
+				end
 				fit()
-			end
-			if title then
-				primary.Text, secondary.Text = title, subtitle
-				primary.Position = pos(6, if subtitle == "" then 10 else 3)
-				action.BackgroundColor3 = tint
-			end
-		end,
-		hold = function(seconds)
-			if holdTween then
-				holdTween:Cancel()
-			end
-			holdBar.Size = pos(0, 3)
-			animate(actionScale, { Scale = if seconds then restingScale * 0.96 else restingScale }, 0.11)
-			if seconds and seconds > 0 then
-				holdTween = TweenService:Create(holdBar, TweenInfo.new(seconds, Enum.EasingStyle.Linear), {
-					Size = pos(168, 3),
-				})
-				holdTween:Play()
 			end
 		end,
 		update = function(credits, dust, capacity, cleaned, total, name, zoneName)
@@ -498,6 +486,9 @@ function View.create(playerGui, touch)
 			tool.Text = name
 		end,
 		toast = function(title, detail, tint, glyph)
+			if stationVisible then
+				return
+			end
 			sequence += 1
 			local id = sequence
 			toastTitle.Text, toastDetail.Text = title, detail

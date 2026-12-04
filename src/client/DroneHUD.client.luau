@@ -124,7 +124,8 @@ local function button(parent, x, y, w, h, text, color, textColor, size)
 	return object
 end
 
-local gui = make("ScreenGui", player:WaitForChild("PlayerGui"), {
+local playerGui = player:WaitForChild("PlayerGui")
+local gui = make("ScreenGui", playerGui, {
 	Name = "Lunar Drone Bay", ResetOnSpawn = false, DisplayOrder = 10,
 	ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
 })
@@ -202,6 +203,7 @@ local function updateStatusVisibility()
 			dockPosition.X, dockPosition.Y, dockSize.X, dockSize.Y)
 	end
 	status.Visible = player:GetAttribute("DroneDeployed") == true and not overlapsDock
+		and not playerGui:GetAttribute("CompactStationCard")
 end
 
 local function update()
@@ -240,6 +242,7 @@ for _, value in {credits, dust, pack} do
 	value.Changed:Connect(update)
 end
 player:GetAttributeChangedSignal("DroneDeployed"):Connect(update)
+playerGui:GetAttributeChangedSignal("CompactStationCard"):Connect(updateStatusVisibility)
 player.CharacterAdded:Connect(function()
 	setOpen(false)
 end)

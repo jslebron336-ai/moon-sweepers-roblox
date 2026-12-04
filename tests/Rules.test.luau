@@ -642,6 +642,57 @@ assert(StationApproach.inside(10.85, 0, -4.6, 0, 9, 1))
 assert(StationApproach.inside(0, 0, 0, 0, 9, 1))
 print("Moon Sweepers station doorway approach: all assertions passed")
 
+local StationCard = require("../src/client/StationCard")
+local toolPrompt = {KeyboardKeyCode = "F", GamepadKeyCode = "ButtonY"}
+local dronePrompt = {KeyboardKeyCode = "R", GamepadKeyCode = "ButtonL1"}
+assert(StationCard.holdKey(toolPrompt, false) == "F" and StationCard.holdKey(toolPrompt, true) == "ButtonY")
+assert(StationCard.holdKey(dronePrompt, false) == "R" and StationCard.holdKey(dronePrompt, true) == "ButtonL1")
+local function stationTranslate(source, ...)
+	return string.format(source, ...)
+end
+local function stationText(key, params)
+	if key == "hud.station.tool_details" then
+		return ("%s: %d"):format(params.name, params.tiles)
+	end
+	assert(key == "hud.station.capacity_details")
+	return ("%d → %d"):format(params.current, params.next)
+end
+local function station(id, cargo, tool, pack)
+	return StationCard.get(id, Rules, cargo, tool, pack, stationTranslate, stationText)
+end
+local toolUpgrade = station("tools", 0, 1, 1)
+assert(toolUpgrade.cost == ("%d CR"):format(Rules.Tools[2].cost))
+assert(toolUpgrade.detail == ("%s: %d"):format(Rules.Tools[2].name, Rules.Tools[2].tiles))
+local packUpgrade = station("storage", 0, 1, 1)
+assert(packUpgrade.cost == ("%d CR"):format(Rules.Packs[2].cost))
+assert(packUpgrade.detail == ("%d → %d"):format(Rules.Packs[1].capacity, Rules.Packs[2].capacity))
+local maxTool, maxPack = station("tools", 0, #Rules.Tools, 1), station("storage", 0, 1, #Rules.Packs)
+assert(maxTool.detail == "MAX LEVEL" and not maxTool.cost and maxPack.detail == "MAX LEVEL" and not maxPack.cost)
+assert(station("depot", 0, 1, 1).detail == "Cargo empty")
+assert(station("depot", 10, 1, 1).detail == "Convert cargo to credits" and not station("depot", 10, 1, 1).cost)
+assert(station("drone", 0, 1, 1).detail == "Kestrel Mk I" and not station("drone", 0, 1, 1).cost)
+for _, id in {"rebirth", "outfits", "dispatch"} do
+	assert(not StationCard.supports(id) and not station(id, 0, 1, 1))
+end
+for _, size in {{570, 260}, {677, 280}, {780, 320}, {850, 355}, {390, 740}, {1280, 720}} do
+	local width, height = size[1], size[2]
+	local touch = width ~= 1280
+	local scale = if touch then math.clamp(math.min(width / 480, height / 420), 0.72, 1) else 1
+	local clearance = StationCard.clearance(touch)
+	local dockLeft = width - MissionLayout.DockWidth - MissionLayout.DockRight - MissionLayout.Margin
+	local bannerBottom = 12 + 93 * StationCard.bannerScale(height, clearance)
+	local hudRight = (if touch then 9 else 14) + 316 * scale
+	local hudBottom = bannerBottom + 8 + 175 * scale
+	local jump = if touch then {left = width - 130, right = width - 60, top = height - 120, bottom = height - 50} else nil
+	local x, bottom, cardWidth = StationCard.fit(width, height, touch, hudRight, hudBottom, dockLeft, jump)
+	local top = bottom - StationCard.Height
+	assert(cardWidth >= 176 and cardWidth <= 316 and x >= 12 and x + cardWidth <= dockLeft)
+	assert(top >= bannerBottom + 8 - 0.001 and (top >= hudBottom + 8 or x >= hudRight + 8))
+	assert(not jump or x + cardWidth <= jump.left - 8 or top >= jump.bottom + 8 or bottom <= jump.top - 8)
+	assert(if touch then bottom <= height - 66 - 8 else bottom <= height - 100)
+end
+print("Moon Sweepers station card prices and safe layout: all assertions passed")
+
 local tileSize = Rules.TileSize
 local _, _, uncut = RegolithTrail.style(4, 4, tileSize, 0)
 local partialWidth, partialDepth, partial = RegolithTrail.style(3, 4, tileSize, 0)

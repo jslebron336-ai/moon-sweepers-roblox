@@ -11,6 +11,9 @@ local ActionDock = require(script.Parent.ActionDock)
 local MobileSweep = require(script.Parent.MobileSweep)
 local L = require(script.Parent.OnboardingText)
 local HudLocale = require(script.Parent.HudLocale)
+local StationCard = require(script.Parent.StationCard)
+local stationText = require(script.Parent.StationText)
+local hudText = require(script.Parent.HudText)
 local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local T = HudLocale.translate
@@ -58,6 +61,7 @@ local prompts = {}
 local station
 local pressedInput
 local pressedStation
+local promptHolding = false
 local sweepInput
 local autoSweep = MobileSweep.DefaultEnabled
 local autoEquipPending = true
@@ -100,7 +104,6 @@ local function stop(tool)
 	if activeTool and activeTool == tool then
 		activeTool = nil
 		sequence += 1
-		hud.hold(nil)
 		hud.showSweepActive(false)
 	end
 end
@@ -126,13 +129,19 @@ local function start(tool)
 end
 
 local function release()
-	if pressedStation then
-		pressedStation:InputHoldEnd()
-	else
-		stop(activeTool)
-	end
+	local prompt = pressedStation
 	pressedStation, pressedInput = nil, nil
-	hud.hold(nil)
+	if prompt then
+		prompt:InputHoldEnd()
+	end
+	hud.stationHold(nil)
+end
+
+local function beginStationHold(prompt, input)
+	if focused and prompt == station and prompt.Enabled and not pressedInput and not promptHolding then
+		pressedInput, pressedStation = input, prompt
+		prompt:InputHoldBegin()
+	end
 end
 
 local function action()
@@ -141,7 +150,7 @@ local function action()
 	if root then
 		for prompt in prompts do
 			local parent = prompt.Parent
-			if parent and parent:IsA("BasePart") and (prompt:GetAttribute("MissionStation") ~= "depot" or dust.Value > 0) then
+			if parent and parent:IsA("BasePart") then
 				local gap = (parent.Position - root.Position).Magnitude
 				if not distance or gap < distance then
 					nearest, distance = prompt, gap
@@ -149,32 +158,20 @@ local function action()
 			end
 		end
 	end
-	if station ~= nearest and pressedInput then
+	if station ~= nearest then
 		release()
+		promptHolding = false
 	end
 	station = nearest
 	if not station then
-		hud.showAction(nil)
+		hud.showStation(nil)
 		return
 	end
 
 	local id = station:GetAttribute("MissionStation")
-	local input = prompts[station]
-	local control = if touch then T("Hold to confirm")
-		elseif input == Enum.ProximityPromptInputType.Gamepad then T("Hold %s", station.GamepadKeyCode.Name:gsub("^Button", ""))
-		else T("Hold %s", station.KeyboardKeyCode.Name)
-	local title, info, tint
-	if id == "depot" then
-		title, info, tint = T("SELL DUST"), T("Convert cargo to credits"), View.ice
-	elseif id == "drone" then
-		title, info, tint = T("OPEN DRONE BAY"), T("Kestrel Mk I"), View.ice
-	else
-		local nextTier = if id == "tools" then Rules.Tools[toolLevel.Value + 1] else Rules.Packs[packLevel.Value + 1]
-		title = if id == "tools" then T("UPGRADE SWEEPER") else T("UPGRADE CARGO")
-		info, tint = if nextTier then T("%d CR", nextTier.cost) else T("MAX LEVEL"),
-			if id == "tools" then View.amber else View.lilac
-	end
-	hud.showAction(title, control .. "  ·  " .. info, tint)
+	local key = StationCard.holdKey(station, UserInputService.PreferredInput == Enum.PreferredInput.Gamepad)
+	local control = if usingTouch() then stationText("Hold to confirm") else stationText("Hold %s", key.Name:gsub("^Button", ""))
+	hud.showStation(StationCard.get(id, Rules, dust.Value, toolLevel.Value, packLevel.Value, stationText, hudText), control)
 end
 
 local function updateObjective()
@@ -297,6 +294,8 @@ local function watchCharacter(character)
 	end
 	table.clear(characterConnections)
 	release()
+	table.clear(prompts)
+	station, promptHolding = nil, false
 	stop(activeTool)
 	sweepInput, autoEquipPending = nil, true
 	equipped = nil
@@ -327,9 +326,9 @@ local function watchCharacter(character)
 	render()
 end
 
-ProximityPromptService.PromptShown:Connect(function(prompt, input)
-	if prompt:GetAttribute("MissionStation") then
-		prompts[prompt] = input
+ProximityPromptService.PromptShown:Connect(function(prompt)
+	if StationCard.supports(prompt:GetAttribute("MissionStation")) then
+		prompts[prompt] = true
 		action()
 	end
 end)
@@ -341,23 +340,38 @@ ProximityPromptService.PromptHidden:Connect(function(prompt)
 end)
 ProximityPromptService.PromptButtonHoldBegan:Connect(function(prompt, owner)
 	if prompt == station and owner == player then
-		hud.hold(prompt.HoldDuration)
+		promptHolding = true
+		hud.stationHold(prompt.HoldDuration)
 	end
 end)
 ProximityPromptService.PromptButtonHoldEnded:Connect(function(prompt, owner)
 	if prompt == station and owner == player then
-		hud.hold(nil)
+		promptHolding = false
+		hud.stationHold(nil)
 	end
 end)
 
-hud.action.InputBegan:Connect(function(input)
-	if pressedInput or (input.UserInputType ~= Enum.UserInputType.Touch and input.UserInputType ~= Enum.UserInputType.MouseButton1) then
+hud.stationButton.InputBegan:Connect(function(input)
+	if station and (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1) then
+		beginStationHold(station, input)
+	end
+end)
+
+UserInputService.InputBegan:Connect(function(input, processed)
+	local prompt = station
+	if processed or not prompt or UserInputService:GetFocusedTextBox() then
 		return
 	end
-	pressedInput = input
-	if station then
-		pressedStation = station
-		station:InputHoldBegin()
+	local kind = input.UserInputType
+	local gamepad = kind.Name:match("^Gamepad%d+$") ~= nil
+	if (kind == Enum.UserInputType.Keyboard or gamepad) and input.KeyCode == StationCard.holdKey(prompt, gamepad) then
+		-- Give the native prompt first chance to start the hold.
+		task.defer(function()
+			local state = input.UserInputState
+			if state ~= Enum.UserInputState.End and state ~= Enum.UserInputState.Cancel and not UserInputService:GetFocusedTextBox() then
+				beginStationHold(prompt, input)
+			end
+		end)
 	end
 end)
 
@@ -394,6 +408,7 @@ end)
 UserInputService.WindowFocusReleased:Connect(function()
 	focused = false
 	release()
+	promptHolding = false
 	sweepInput = nil
 	stop(activeTool)
 	updateMobile()
@@ -438,6 +453,12 @@ end
 player:GetAttributeChangedSignal("MoonZoneIndex"):Connect(render)
 player:GetAttributeChangedSignal("OnboardingProgress"):Connect(render)
 player:GetAttributeChangedSignal("MoonOnboardingSkipped"):Connect(render)
+player.CharacterRemoving:Connect(function()
+	release()
+	table.clear(prompts)
+	station, promptHolding = nil, false
+	hud.showStation(nil)
+end)
 player.CharacterAdded:Connect(watchCharacter)
 if player.Character then
 	watchCharacter(player.Character)

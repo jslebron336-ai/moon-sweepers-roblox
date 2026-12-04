@@ -13,6 +13,8 @@ local english = {
 	["hud.next.equip"] = "Equip your sweeper",
 	["hud.next.hold"] = "Hold to sweep the dust",
 	["hud.cargo.distance"] = "CARGO FULL · {distance} studs",
+	["hud.station.tool_details"] = "{name} · {tiles} tiles / sweep",
+	["hud.station.capacity_details"] = "Capacity: {current} → {next}",
 }
 
 return function(key, params)
