@@ -45,7 +45,8 @@ local function decode(raw)
 end
 
 local defaults = assert(decode(nil), "A missing save should start a new profile")
-assert(defaults.version == 1 and defaults.credits == 0 and defaults.toolLevel == 1 and defaults.packLevel == 1)
+assert(defaults.version == 2 and defaults.credits == 0 and defaults.toolLevel == 1 and defaults.packLevel == 1)
+assert(defaults.rebirths == 0)
 
 local snapshot = SaveData.encode(credits, tool, pack, "first-write")
 local loaded = assert(decode(snapshot), "A valid progress record should load")
@@ -59,7 +60,7 @@ assert(decode(SaveData.encode(10, 1, 0, "invalid-pack")) == nil)
 assert(decode(SaveData.encode(10, 1, 1, "")) == nil)
 assert(decode({ version = 1 }) == nil)
 local future = table.clone(snapshot)
-future.version = 2
+future.version = 3
 assert(decode(future) == nil, "A newer version must not load or overwrite")
 
 assert(SaveData.acceptsWrite(defaults, defaults, snapshot))
@@ -123,3 +124,24 @@ local cargoValue = Rules.sale(starterDust, Rules.Zones[1].dustValue)
 	+ Rules.sale(emberDust, Rules.Zones[3].dustValue)
 assert(cargoUnits == 18 and cargoValue == 48 and cargoValue > Rules.sale(cargoUnits))
 print("Moon Sweepers zone access and mixed cargo: all assertions passed")
+
+assert(Rules.rebirth(#Rules.Tools - 1, 0) == nil, "Rebirth requires the best tool")
+local reset = assert(Rules.rebirth(#Rules.Tools, 2))
+assert(reset.credits == 0 and reset.dust == 0 and reset.cargoValue == 0)
+assert(reset.toolLevel == 1 and reset.packLevel == 1 and reset.rebirths == 3)
+assert(Rules.rebirthMultiplier(0) == 1 and Rules.rebirthMultiplier(1) == 1.5 and Rules.rebirthMultiplier(3) == 2.5)
+assert(Rules.rebirthPayout(cargoValue, 0) == 48 and Rules.rebirthPayout(cargoValue, 1) == 72)
+assert(Rules.rebirthPayout(5, 1) == 7, "Round once when a mixed shipment is sold")
+
+local v1 = { version = 1, credits = 57, toolLevel = 3, packLevel = 2, revision = "v1-write" }
+local migrated = assert(decode(v1))
+assert(migrated.version == 2 and migrated.rebirths == 0 and migrated.revision == v1.revision)
+assert(migrated.credits == 57 and migrated.toolLevel == 3 and migrated.packLevel == 2)
+local v2 = SaveData.encode(reset.credits, reset.toolLevel, reset.packLevel, "v2-write", reset.rebirths)
+assert(SaveData.acceptsWrite(migrated, migrated, v2))
+assert(assert(decode(v2)).rebirths == 3)
+assert(decode(SaveData.encode(0, 1, 1, "invalid-rebirths", -1)) == nil)
+local missingRebirths = table.clone(v1)
+missingRebirths.version = 2
+assert(decode(missingRebirths) == nil, "Only v1 profiles may omit the counter")
+print("Moon Sweepers rebirth and v1 migration: all assertions passed")

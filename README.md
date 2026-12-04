@@ -1,8 +1,8 @@
 # Moon Sweepers · 月面清扫队
 
-A Roblox MVP inspired by the [Steam game Moon Sweepers](https://store.steampowered.com/app/5335510/Moon_Sweepers/), built with original, script-generated geometry. Field progress is shared within a live server. Credits, sweeper upgrades, and backpack upgrades persist between sessions when Roblox DataStores are available; unsold dust does not.
+A Roblox MVP inspired by the [Steam game Moon Sweepers](https://store.steampowered.com/app/5335510/Moon_Sweepers/), built with original, script-generated geometry. Field progress is shared within a live server. Credits, equipment upgrades, and rebirths persist between sessions when Roblox DataStores are available; unsold dust does not.
 
-这是受 Steam《Moon Sweepers》启发的 Roblox 首个可玩版本，场景与道具均由脚本生成。同一服务器的玩家共享清扫进度；Roblox DataStore 可用时，金币、清扫工具和背包升级会跨会话保存，未出售的月尘不会保存。
+这是受 Steam《Moon Sweepers》启发的 Roblox 首个可玩版本，场景与道具均由脚本生成。同一服务器的玩家共享清扫进度；Roblox DataStore 可用时，金币、装备升级和重生次数会跨会话保存，未出售的月尘不会保存。
 
 ## Play · 开始玩
 
@@ -14,6 +14,8 @@ A Roblox MVP inspired by the [Steam game Moon Sweepers](https://store.steampower
    回到青色 **01 DEPOT** 长按互动键出售月尘；到 **02 TOOLS** 升级清扫范围，或到 **03 STORAGE** 扩容。界面会显示下一档价格与全场清扫进度。清空场地后，月尘会在 12 秒后重新出现。
 4. Use the airlocks at either end of the outpost runway to reach **Glacier Rift** (tool level 3, 3 CR per unit) or **Ember Basin** (tool level 5, 5 CR per unit). Bring cargo back through the return airlock to sell it; each dust type pays its own rate, even in a mixed load.<br>
    使用基地跑道两端的气闸进入**冰川裂谷**（工具 3 级，每单位 3 金币）或**余烬盆地**（工具 5 级，每单位 5 金币）。通过返程气闸回到基地出售，混装月尘也会按各自的价格结算。
+5. With the highest-tier tool, hold the prompt at **04 REBIRTH** to return to starter gear and clear credits and cargo. Each rebirth adds 50% of the base payout to future sales. Your rebirth count appears on the leaderboard.<br>
+   清扫工具升到满级后，在 **04 REBIRTH** 长按互动键即可重生：装备回到初始等级，金币和背包中的月尘清零。每次重生都会让后续出售收入增加基础售价的 50%；排行榜会显示重生次数。
 
 ## Build · 构建
 

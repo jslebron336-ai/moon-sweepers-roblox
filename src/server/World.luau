@@ -8,6 +8,7 @@ local metal = Color3.fromRGB(63, 78, 94)
 local ice = Color3.fromRGB(92, 238, 227)
 local amber = Color3.fromRGB(255, 200, 102)
 local lilac = Color3.fromRGB(190, 162, 255)
+local lime = Color3.fromRGB(195, 249, 120)
 local clean = Color3.fromRGB(81, 104, 130)
 
 local function part(parent, name, size, position, color, material)
@@ -24,32 +25,44 @@ local function part(parent, name, size, position, color, material)
 	return p
 end
 
-local function sign(parent, title, accent, position, size, face)
+local function signLabel(surface, text, color, y, height, font)
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(0.92, height)
+	label.Position = UDim2.fromScale(0.04, y)
+	label.BackgroundTransparency = 1
+	label.Font = font
+	label.TextScaled = true
+	label.Text = text
+	label.TextColor3 = color
+	label.Parent = surface
+end
+
+local function sign(parent, title, accent, position, size, face, subtitle)
 	local board = part(parent, title, size, position, dark)
 	board.CanCollide = false
 	local surface = Instance.new("SurfaceGui")
 	surface.Face = face or Enum.NormalId.Back
-	surface.CanvasSize = Vector2.new(480, 112)
+	surface.CanvasSize = subtitle and Vector2.new(640, 160) or Vector2.new(480, 112)
 	surface.LightInfluence = 0
 	surface.Parent = board
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(0.94, 0.85)
-	label.Position = UDim2.fromScale(0.03, 0.075)
-	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamBold
-	label.TextScaled = true
-	label.Text = title
-	label.TextColor3 = accent
-	label.Parent = surface
+	signLabel(surface, title, accent, 0.075, subtitle and 0.5 or 0.85, Enum.Font.GothamBold)
+	if subtitle then
+		signLabel(surface, subtitle, Color3.fromRGB(222, 234, 246), 0.62, 0.27, Enum.Font.GothamMedium)
+	end
 end
 
-local function station(parent, x, title, action, accent, key)
+local function station(parent, x, title, action, accent, key, options)
 	local z = -19
 	part(parent, title .. " platform", Vector3.new(13, 0.55, 10), Vector3.new(x, 0.24, z), metal, Enum.Material.DiamondPlate)
 	part(parent, "Guide light", Vector3.new(13, 0.12, 0.35), Vector3.new(x, 0.57, z + 4.8), accent, Enum.Material.Neon)
 	local console = part(parent, title, Vector3.new(5.5, 2.6, 3), Vector3.new(x, 1.8, z), dark, Enum.Material.Metal)
 	part(parent, "Console light", Vector3.new(5.55, 0.2, 3.05), Vector3.new(x, 2.75, z), accent, Enum.Material.Neon)
-	sign(parent, title, accent, Vector3.new(x, 5.4, z), Vector3.new(11, 2.2, 0.3))
+	if options then
+		local panel = part(parent, "Rebirth console badge", Vector3.new(3.1, 0.32, 0.2), Vector3.new(x, 1.9, z + 1.52), accent, Enum.Material.Neon)
+		panel.CanCollide = false
+	end
+	sign(parent, title, accent, Vector3.new(x, 5.4, z), Vector3.new(options and 15 or 11, options and 3 or 2.2, 0.3),
+		nil, options and options.subtitle)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = action
 	prompt.ObjectText = title
@@ -57,19 +70,24 @@ local function station(parent, x, title, action, accent, key)
 	prompt.GamepadKeyCode = key == Enum.KeyCode.E and Enum.KeyCode.ButtonX or Enum.KeyCode.ButtonY
 	prompt.RequiresLineOfSight = false
 	prompt.MaxActivationDistance = 9
-	prompt.HoldDuration = 0.3
+	prompt.HoldDuration = options and options.holdDuration or 0.3
 	prompt.Parent = console
 	return prompt
 end
 
-local function airlock(parent, x, z, title, action, accent, face)
+local function airlock(parent, x, z, title, action, accent, face, subtitle)
+	local threshold = part(parent, "Airlock threshold", Vector3.new(8, 0.12, 3.6), Vector3.new(x, 0.26, z), dark, Enum.Material.DiamondPlate)
+	threshold.CanCollide = false
 	for _, side in { -1, 1 } do
 		part(parent, "Airlock pillar", Vector3.new(0.8, 6, 1.2), Vector3.new(x + side * 3, 2.9, z), metal, Enum.Material.Metal)
+		local guide = part(parent, "Airlock guide light", Vector3.new(0.22, 0.1, 3.6),
+			Vector3.new(x + side * 3.72, 0.36, z), accent, Enum.Material.Neon)
+		guide.CanCollide = false
 	end
 	part(parent, "Airlock lintel", Vector3.new(6.8, 0.55, 1.2), Vector3.new(x, 5.9, z), metal, Enum.Material.Metal)
 	local barrier = part(parent, title, Vector3.new(5.2, 5.6, 0.35), Vector3.new(x, 2.7, z), accent, Enum.Material.Neon)
-	barrier.Transparency = 0.55
-	sign(parent, title, accent, Vector3.new(x, 7.2, z), Vector3.new(16, 1.8, 0.3), face)
+	barrier.Transparency = 0.7
+	sign(parent, title, accent, Vector3.new(x, 7.55, z), Vector3.new(17, 2.7, 0.3), face, subtitle)
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ObjectText = title
@@ -110,9 +128,11 @@ local function buildZone(moon, definition, tileSize)
 	if not starter then
 		part(field, "Bedrock", Vector3.new(halfWidth * 2, 7, maxZ - minZ),
 			Vector3.new(centerX, -3.6, (minZ + maxZ) / 2), accent:Lerp(dark, 0.8), Enum.Material.Slate)
-		local title = string.format("%s  /  LV %d", definition.name:upper(), definition.requiredTool)
-		zone.entry = airlock(moon, definition.gateX, -3, title, "Enter zone", accent, Enum.NormalId.Front)
-		zone.exit = airlock(field, centerX, firstRowZ - 16, "OUTPOST 07", "Return to depot", accent, Enum.NormalId.Back)
+		local entryDetails = string.format("TOOL LV %d  /  %d CR PER UNIT", definition.requiredTool, definition.dustValue)
+		zone.entry = airlock(moon, definition.gateX, -3, definition.name:upper(),
+			string.format("Enter (Tool Lv %d)", definition.requiredTool), accent, Enum.NormalId.Front, entryDetails)
+		zone.exit = airlock(field, centerX, firstRowZ - 16, "OUTPOST 07", "Return to depot", accent,
+			Enum.NormalId.Back, "RETURN AIRLOCK  /  DEPOT & UPGRADES")
 		zone.arrival = landing(centerX, firstRowZ - 10, 1)
 		zone.returnPoint = landing(definition.gateX, -9, -1)
 		sign(field, string.format("%s  /  %d CR PER UNIT", definition.dustName:upper(), definition.dustValue),
@@ -133,7 +153,7 @@ local function buildZone(moon, definition, tileSize)
 	return zone
 end
 
-function World.build(tileSize, zoneDefinitions)
+function World.build(tileSize, zoneDefinitions, rebirthBonus)
 	Lighting.ClockTime = 0
 	Lighting.Brightness = 1.8
 	Lighting.Ambient = Color3.fromRGB(102, 111, 142)
@@ -168,9 +188,13 @@ function World.build(tileSize, zoneDefinitions)
 	spawn.Color = Color3.fromRGB(68, 94, 110)
 	spawn.Parent = moon
 
-	local sell = station(moon, -20, "01  DEPOT", "Sell lunar dust", ice, Enum.KeyCode.E)
-	local tool = station(moon, 0, "02  TOOLS", "Upgrade sweeper", amber, Enum.KeyCode.F)
-	local pack = station(moon, 20, "03  STORAGE", "Upgrade backpack", lilac, Enum.KeyCode.E)
+	local sell = station(moon, -27, "01  DEPOT", "Sell lunar dust", ice, Enum.KeyCode.E)
+	local tool = station(moon, -9, "02  TOOLS", "Upgrade sweeper", amber, Enum.KeyCode.F)
+	local pack = station(moon, 9, "03  STORAGE", "Upgrade backpack", lilac, Enum.KeyCode.E)
+	local rebirth = station(moon, 27, "04  REBIRTH", "Reset credits, gear & cargo", lime, Enum.KeyCode.E, {
+		subtitle = string.format("MAX TOOL REQUIRED  /  +%d%% BASE SALES", rebirthBonus * 100),
+		holdDuration = 1.5,
+	})
 
 	local planet = part(moon, "Blue planet", Vector3.one * 99, Vector3.new(130, 106, 440), Color3.fromRGB(62, 119, 212), Enum.Material.Neon)
 	planet.Shape = Enum.PartType.Ball
@@ -192,7 +216,7 @@ function World.build(tileSize, zoneDefinitions)
 		table.insert(zones, buildZone(moon, definition, tileSize))
 	end
 
-	return zones, sell, tool, pack, spawn
+	return zones, sell, tool, pack, rebirth, spawn
 end
 
 function World.findZone(zones, position)
