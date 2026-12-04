@@ -8,6 +8,7 @@ local View = require(script.Parent.MissionView)
 local Feedback = require(script.Parent.MissionFeedback)
 local MobileSweep = require(script.Parent.MobileSweep)
 local StationCard = require(script.Parent.StationCard)
+local stationText = require(script.Parent.StationText)
 local hudText = require(script.Parent.HudText)
 local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
@@ -150,12 +151,12 @@ local function action()
 
 	local id = station:GetAttribute("MissionStation")
 	local input = prompts[station]
-	local control = if usingTouch() then T("Hold to confirm")
+	local control = if usingTouch() then stationText("Hold to confirm")
 		elseif UserInputService.PreferredInput == Enum.PreferredInput.Gamepad or input == Enum.ProximityPromptInputType.Gamepad
-			then T("Hold %s", station.GamepadKeyCode.Name:gsub("^Button", ""))
-		else T("Hold %s", station.KeyboardKeyCode.Name)
+			then stationText("Hold %s", station.GamepadKeyCode.Name:gsub("^Button", ""))
+		else stationText("Hold %s", station.KeyboardKeyCode.Name)
 	hud.showAction(nil)
-	hud.showStation(StationCard.get(id, Rules, dust.Value, toolLevel.Value, packLevel.Value, T, hudText), control)
+	hud.showStation(StationCard.get(id, Rules, dust.Value, toolLevel.Value, packLevel.Value, stationText, hudText), control)
 	hud.showAutoSweep(usingTouch(), autoEnabled)
 end
 
