@@ -25,6 +25,8 @@ return {
 	{ "Equip your sweeper", "装备清扫工具", "裝備清掃工具", key = "hud.next.equip" },
 	{ "Hold to sweep the dust", "长按清扫月尘", "長按清掃月塵", key = "hud.next.hold" },
 	{ "CARGO FULL · {distance} studs", "背包已满 · {distance} 格", "背包已滿 · {distance} 格", key = "hud.cargo.distance" },
+	{ "{name} · {tiles} tiles / sweep", "{name} · 每次清扫 {tiles} 格", "{name} · 每次清掃 {tiles} 格", key = "hud.station.tool_details" },
+	{ "Capacity: {current} → {next}", "容量：{current} → {next}", "容量：{current} → {next}", key = "hud.station.capacity_details" },
 	{ "MOON SWEEPERS", "月面清扫队", "月面清掃隊" },
 	{ "OUTPOST 07   /   SURFACE OPERATIONS", "07 号基地 / 月面作业", "07 號基地 / 月面作業" },
 	{ "CREDITS", "金币", "金幣" },
