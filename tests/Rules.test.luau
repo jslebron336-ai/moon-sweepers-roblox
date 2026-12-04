@@ -223,3 +223,13 @@ assert(not cache.get(10)[30] and lookups == 3)
 now = 70
 assert(cache.get(10)[30] and lookups == 4, "Retry after a temporary lookup failure")
 print("Moon Sweepers friendship cache: all assertions passed")
+
+local MobileSweep = require("../src/client/MobileSweep")
+assert(MobileSweep.canSweep(true, true, true, true, false, false))
+assert(not MobileSweep.canSweep(false, true, true, true, false, false))
+assert(not MobileSweep.canSweep(true, false, true, true, false, false))
+assert(not MobileSweep.canSweep(true, true, false, true, false, false))
+assert(not MobileSweep.canSweep(true, true, true, false, false, false))
+assert(not MobileSweep.canSweep(true, true, true, true, true, false))
+assert(not MobileSweep.canSweep(true, true, true, true, false, true))
+print("Moon Sweepers move-to-sweep gates: all assertions passed")

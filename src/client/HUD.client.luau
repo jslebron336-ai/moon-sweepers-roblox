@@ -1,10 +1,12 @@
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local View = require(script.Parent.MissionView)
 local Feedback = require(script.Parent.MissionFeedback)
+local MobileSweep = require(script.Parent.MobileSweep)
 local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local Rules = require(shared:WaitForChild("Rules"))
@@ -40,6 +42,36 @@ local station
 local pressedInput
 local pressedStation
 local wasFull = false
+local autoEnabled = MobileSweep.DefaultEnabled
+local autoEquipPending = true
+local focused = true
+local nextSweep = 0
+local sweepPeriod = Rules.SweepInterval + 0.03
+
+local function usingTouch()
+	return touch and UserInputService.PreferredInput == Enum.PreferredInput.Touch
+end
+
+local function requestSweep()
+	local now = time()
+	if now >= nextSweep then
+		nextSweep = now + sweepPeriod
+		sweep:FireServer()
+	end
+end
+
+local function equipSweeper(humanoid)
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if not backpack then
+		return
+	end
+	for _, item in backpack:GetChildren() do
+		if item:IsA("Tool") and item:GetAttribute("MoonSweeper") then
+			humanoid:EquipTool(item)
+			return
+		end
+	end
+end
 
 local function stop(tool)
 	if activeTool and activeTool == tool then
@@ -58,8 +90,8 @@ local function start(tool)
 	local attempt = sequence
 	task.spawn(function()
 		while activeTool == tool and sequence == attempt do
-			sweep:FireServer()
-			task.wait(Rules.SweepInterval + 0.03)
+			requestSweep()
+			task.wait(sweepPeriod)
 		end
 	end)
 end
@@ -93,7 +125,7 @@ local function action()
 	end
 	station = nearest
 	if not station then
-		if touch then
+		if usingTouch() and not (equipped and autoEnabled) then
 			hud.showAction(
 				if equipped then "HOLD TO SWEEP" else "EQUIP SWEEPER",
 				if equipped then "Collect dust as you move" else "Tap to get your tool ready",
@@ -101,6 +133,7 @@ local function action()
 		else
 			hud.showAction(nil)
 		end
+		hud.showAutoSweep(usingTouch(), autoEnabled)
 		return
 	end
 
@@ -121,6 +154,7 @@ local function action()
 			if id == "tools" then View.amber else View.lilac
 	end
 	hud.showAction(title, control .. "  ·  " .. info, tint)
+	hud.showAutoSweep(usingTouch(), autoEnabled)
 end
 
 local function render()
@@ -129,6 +163,7 @@ local function render()
 	local instruction = if full then "02  /  Cargo full — return to the depot"
 		elseif credits.Value >= Rules.Tools[2].cost and toolLevel.Value == 1 then "03  /  Spend credits at the tools station"
 		elseif dust.Value > 0 then "01  /  Keep sweeping to fill your cargo"
+		elseif usingTouch() and autoEnabled then "01  /  Walk onto the dust to sweep"
 		elseif touch and not equipped then "01  /  Equip your sweeper and find dust"
 		elseif not equipped then "01  /  Equip your sweeper from the hotbar"
 		else "01  /  Hold your sweep action over dust"
@@ -170,10 +205,35 @@ local function watchCharacter(character)
 	table.clear(characterConnections)
 	release()
 	equipped = nil
+	autoEquipPending = true
+	local previousHumanoid
+	local function autoSweep()
+		local humanoid = previousHumanoid
+		if not humanoid or not humanoid.Parent then
+			humanoid = character:FindFirstChildOfClass("Humanoid")
+			previousHumanoid = humanoid
+		end
+		if not humanoid or humanoid.Health <= 0 or activeTool or pressedInput or time() < nextSweep then
+			return
+		end
+		if not MobileSweep.canSweep(autoEnabled, usingTouch(), focused, humanoid.MoveDirection.Magnitude > 0, station ~= nil, wasFull) then
+			return
+		end
+		if equipped then
+			requestSweep()
+		elseif autoEquipPending and not character:FindFirstChildOfClass("Tool") then
+			nextSweep = time() + sweepPeriod
+			equipSweeper(humanoid)
+		end
+	end
+	if touch then
+		table.insert(characterConnections, RunService.Heartbeat:Connect(autoSweep))
+	end
 	local function added(child)
 		bind(child)
 		if bindings[child] then
 			equipped = child
+			autoEquipPending = false
 			render()
 		end
 	end
@@ -228,14 +288,8 @@ hud.action.InputBegan:Connect(function(input)
 	else
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		local backpack = player:FindFirstChildOfClass("Backpack")
-		if humanoid and backpack then
-			for _, item in backpack:GetChildren() do
-				if item:IsA("Tool") and item:GetAttribute("MoonSweeper") then
-					humanoid:EquipTool(item)
-					break
-				end
-			end
+		if humanoid then
+			equipSweeper(humanoid)
 		end
 	end
 end)
@@ -245,7 +299,22 @@ UserInputService.InputEnded:Connect(function(input)
 		release()
 	end
 end)
-UserInputService.WindowFocusReleased:Connect(release)
+UserInputService.WindowFocusReleased:Connect(function()
+	focused = false
+	release()
+end)
+UserInputService.WindowFocused:Connect(function()
+	focused = true
+end)
+UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(render)
+hud.autoSweep.Activated:Connect(function()
+	autoEnabled = not autoEnabled
+	if autoEnabled then
+		autoEquipPending = true
+	end
+	release()
+	render()
+end)
 for _, value in { dust, credits, packLevel, toolLevel, cleanedTiles, totalTiles } do
 	value.Changed:Connect(render)
 end

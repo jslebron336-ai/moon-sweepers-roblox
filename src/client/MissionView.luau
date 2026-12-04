@@ -139,6 +139,14 @@ function View.create(playerGui, touch)
 	local actionScale = new("UIScale", action, { Scale = 1 })
 	local holdTween
 	local restingScale = 1
+	local autoSweep = new("TextButton", viewport, {
+		Size = pos(168, 44), AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -122), BackgroundColor3 = navy,
+		TextColor3 = white, TextSize = 13, Font = Enum.Font.GothamBold,
+		BorderSizePixel = 0, Visible = false,
+	})
+	round(autoSweep, 12)
+	outline(autoSweep)
 
 	local toast = panel(viewport, 0, 0, 304, 50, navy, 12)
 	toast.AnchorPoint = Vector2.new(0.5, 1)
@@ -178,6 +186,12 @@ function View.create(playerGui, touch)
 
 	return {
 		action = action,
+		autoSweep = autoSweep,
+		showAutoSweep = function(visible, enabled)
+			autoSweep.Visible = visible
+			autoSweep.Text = if enabled then "AUTO SWEEP: ON" else "AUTO SWEEP: OFF"
+			autoSweep.Position = UDim2.new(0.5, 0, 1, if action.Visible then -122 else -62)
+		end,
 		showAction = function(title, subtitle, tint)
 			action.Visible = title ~= nil
 			if title then
