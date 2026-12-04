@@ -5,6 +5,9 @@
     "Workspace": {
       "$properties": { "Gravity": 135, "FallenPartsDestroyHeight": -80 }
     },
+    "Lighting": {
+      "$properties": { "LightingStyle": "Realistic" }
+    },
     "ReplicatedStorage": {
       "MoonSweepers": { "$path": "src/shared" }
     },

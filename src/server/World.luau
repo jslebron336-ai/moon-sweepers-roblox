@@ -1,15 +1,15 @@
-local Lighting = game:GetService("Lighting")
+local Landscape = require(script.Parent.Landscape)
 
 local World = {}
 local rng = Random.new(40721)
 
-local dark = Color3.fromRGB(33, 39, 56)
-local metal = Color3.fromRGB(63, 78, 94)
+local dark = Color3.fromRGB(43, 45, 48)
+local metal = Color3.fromRGB(97, 101, 105)
 local ice = Color3.fromRGB(92, 238, 227)
 local amber = Color3.fromRGB(255, 200, 102)
 local lilac = Color3.fromRGB(190, 162, 255)
 local lime = Color3.fromRGB(195, 249, 120)
-local clean = Color3.fromRGB(81, 104, 130)
+local bareRegolith = Color3.fromRGB(111, 107, 103)
 
 local function part(parent, name, size, position, color, material)
 	local p = Instance.new("Part")
@@ -38,7 +38,7 @@ local function signLabel(surface, text, color, y, height, font)
 end
 
 local function sign(parent, title, accent, position, size, face, subtitle)
-	local board = part(parent, title, size, position, dark)
+	local board = part(parent, title, size, position, dark, Enum.Material.Metal)
 	board.CanCollide = false
 	local surface = Instance.new("SurfaceGui")
 	surface.Face = face or Enum.NormalId.Back
@@ -54,11 +54,18 @@ end
 local function station(parent, x, title, action, accent, key, options)
 	local z = -19
 	part(parent, title .. " platform", Vector3.new(13, 0.55, 10), Vector3.new(x, 0.24, z), metal, Enum.Material.DiamondPlate)
-	part(parent, "Guide light", Vector3.new(13, 0.12, 0.35), Vector3.new(x, 0.57, z + 4.8), accent, Enum.Material.Neon)
+	local guide = part(parent, "Guide light", Vector3.new(12, 0.05, 0.12), Vector3.new(x, 0.54, z + 4.8), accent, Enum.Material.Neon)
+	guide.CanCollide = false
 	local console = part(parent, title, Vector3.new(5.5, 2.6, 3), Vector3.new(x, 1.8, z), dark, Enum.Material.Metal)
-	part(parent, "Console light", Vector3.new(5.55, 0.2, 3.05), Vector3.new(x, 2.75, z), accent, Enum.Material.Neon)
+	local fascia = part(parent, "Console fascia", Vector3.new(5.12, 1.27, 0.16),
+		Vector3.new(x, 2.34, z + 1.52), metal, Enum.Material.DiamondPlate)
+	fascia.CanCollide = false
+	local trim = part(parent, "Console light", Vector3.new(4.9, 0.055, 0.05),
+		Vector3.new(x, 2.86, z + 1.62), accent, Enum.Material.Neon)
+	trim.CanCollide = false
 	if options then
-		local panel = part(parent, "Rebirth console badge", Vector3.new(3.1, 0.32, 0.2), Vector3.new(x, 1.9, z + 1.52), accent, Enum.Material.Neon)
+		local panel = part(parent, "Rebirth console badge", Vector3.new(3.1, 0.32, 0.06),
+			Vector3.new(x, 1.9, z + 1.63), accent:Lerp(metal, 0.55), Enum.Material.Metal)
 		panel.CanCollide = false
 	end
 	sign(parent, title, accent, Vector3.new(x, 5.4, z), Vector3.new(options and 15 or 11, options and 3 or 2.2, 0.3),
@@ -85,8 +92,8 @@ local function airlock(parent, x, z, title, action, accent, face, subtitle)
 		guide.CanCollide = false
 	end
 	part(parent, "Airlock lintel", Vector3.new(6.8, 0.55, 1.2), Vector3.new(x, 5.9, z), metal, Enum.Material.Metal)
-	local barrier = part(parent, title, Vector3.new(5.2, 5.6, 0.35), Vector3.new(x, 2.7, z), accent, Enum.Material.Neon)
-	barrier.Transparency = 0.7
+	local barrier = part(parent, title, Vector3.new(5.2, 5.6, 0.35), Vector3.new(x, 2.7, z), accent, Enum.Material.Glass)
+	barrier.Transparency = 0.76
 	sign(parent, title, accent, Vector3.new(x, 7.55, z), Vector3.new(17, 2.7, 0.3), face, subtitle)
 
 	local prompt = Instance.new("ProximityPrompt")
@@ -112,7 +119,8 @@ local function buildZone(moon, definition, tileSize)
 	field.Parent = moon
 	local starter = definition.requiredTool == 1
 	local accent = Color3.fromRGB(table.unpack(definition.accent))
-	local material = Enum.Material[definition.material]
+	local material = definition.material == "Ice" and Enum.Material.Ground or Enum.Material.Sand
+	local regolith = bareRegolith:Lerp(accent, starter and 0.38 or 0.32)
 	local centerX, firstRowZ = definition.centerX, definition.firstRowZ
 	local halfWidth = starter and 104 or definition.columns * tileSize / 2 + 8
 	local minZ = starter and -54 or firstRowZ - 20
@@ -125,9 +133,8 @@ local function buildZone(moon, definition, tileSize)
 		cleaned = 0,
 	}
 
+	Landscape.ground(field, zone, tileSize)
 	if not starter then
-		part(field, "Bedrock", Vector3.new(halfWidth * 2, 7, maxZ - minZ),
-			Vector3.new(centerX, -3.6, (minZ + maxZ) / 2), accent:Lerp(dark, 0.8), Enum.Material.Slate)
 		local entryDetails = string.format("TOOL LV %d  /  %d CR PER UNIT", definition.requiredTool, definition.dustValue)
 		zone.entry = airlock(moon, definition.gateX, -3, definition.name:upper(),
 			string.format("Enter (Tool Lv %d)", definition.requiredTool), accent, Enum.NormalId.Front, entryDetails)
@@ -143,38 +150,30 @@ local function buildZone(moon, definition, tileSize)
 		for column = 1, definition.columns do
 			local x = centerX + (column - (definition.columns + 1) / 2) * tileSize
 			local position = Vector3.new(x, 0.06, firstRowZ + row * tileSize)
-			local color = accent:Lerp(dark, rng:NextNumber(0, 0.27))
+			local color = regolith:Lerp(dark, rng:NextNumber(0, 0.1))
 			local quantity = rng:NextInteger(2, 4)
-			local p = part(field, definition.dustName, Vector3.new(tileSize - 0.13, 0.32, tileSize - 0.13), position, color, material)
+			local p = part(field, definition.dustName, Vector3.new(tileSize - 0.035, 0.20, tileSize - 0.035), position, color, material)
 			p.CanCollide = false
-			table.insert(zone.tiles, { part = p, remaining = quantity, original = quantity, dustyColor = color, dustyMaterial = material })
+			p.CastShadow = false
+			local tile = { part = p, remaining = quantity, original = quantity, dustyColor = color }
+			World.paint(tile)
+			table.insert(zone.tiles, tile)
 		end
 	end
 	return zone
 end
 
 function World.build(tileSize, zoneDefinitions, rebirthBonus)
-	Lighting.ClockTime = 0
-	Lighting.Brightness = 1.8
-	Lighting.Ambient = Color3.fromRGB(102, 111, 142)
-	Lighting.OutdoorAmbient = Color3.fromRGB(142, 151, 186)
-
-	local sky = Instance.new("Sky")
-	for _, face in {"Bk", "Dn", "Ft", "Lf", "Rt", "Up"} do
-		sky["Skybox" .. face] = ""
-	end
-	sky.StarCount = 5000
-	sky.SunAngularSize = 0
-	sky.MoonAngularSize = 0
-	sky.Parent = Lighting
+	Landscape.light()
 
 	local moon = Instance.new("Folder")
 	moon.Name = "Lunar Outpost 07"
 	moon.Parent = workspace
 
-	part(moon, "Bedrock", Vector3.new(208, 5, 166), Vector3.new(0, -2.6, 29), Color3.fromRGB(64, 68, 86), Enum.Material.Slate)
-	part(moon, "Outpost deck", Vector3.new(90, 0.4, 31), Vector3.new(0, 0.1, -19), dark, Enum.Material.Metal)
-	part(moon, "Runway stripe", Vector3.new(86, 0.12, 0.3), Vector3.new(0, 0.34, -4), ice, Enum.Material.Neon)
+	part(moon, "Outpost deck", Vector3.new(90, 0.4, 31), Vector3.new(0, 0.1, -19), dark, Enum.Material.DiamondPlate)
+	local stripe = part(moon, "Runway stripe", Vector3.new(86, 0.06, 0.22), Vector3.new(0, 0.33, -4),
+		ice:Lerp(metal, 0.65), Enum.Material.Metal)
+	stripe.CanCollide = false
 	sign(moon, "LUNAR OUTPOST  /  07", ice, Vector3.new(0, 9, -32), Vector3.new(27, 3.1, 0.35))
 
 	local spawn = Instance.new("SpawnLocation")
@@ -198,19 +197,11 @@ function World.build(tileSize, zoneDefinitions, rebirthBonus)
 	local drone = station(moon, 34, "05  DRONES", "Open drone bay", Color3.fromRGB(130, 227, 255), Enum.KeyCode.R)
 	drone.GamepadKeyCode = Enum.KeyCode.ButtonL1
 
-	local planet = part(moon, "Blue planet", Vector3.one * 99, Vector3.new(130, 106, 440), Color3.fromRGB(62, 119, 212), Enum.Material.Neon)
-	planet.Shape = Enum.PartType.Ball
-	planet.CanCollide = false
-	planet.CanQuery = false
-	for i = 1, 65 do
-		local rock = part(moon, "Basalt", Vector3.new(rng:NextNumber(2, 9), rng:NextNumber(1, 6), rng:NextNumber(3, 11)),
-			Vector3.new((i % 2 == 0 and -1 or 1) * rng:NextNumber(83, 106), 0.1, rng:NextNumber(-49, 111)),
-			Color3.fromRGB(76, 81, 100), Enum.Material.Slate)
-		rock.Orientation = Vector3.new(rng:NextNumber(-40, 40), rng:NextNumber(0, 180), rng:NextNumber(-40, 40))
-		rock.CanCollide = false
-	end
+	Landscape.earth(moon)
 	for x = -76, 76, 8 do
-		part(moon, "Field marker", Vector3.new(1, 0.15, 0.65), Vector3.new(x, 0.18, 1), amber, Enum.Material.Neon)
+		local marker = part(moon, "Field marker", Vector3.new(1, 0.15, 0.65), Vector3.new(x, 0.18, 1),
+			amber:Lerp(metal, 0.5), Enum.Material.Metal)
+		marker.CanCollide = false
 	end
 
 	local zones = {}
@@ -232,13 +223,9 @@ function World.findZone(zones, position)
 end
 
 function World.paint(tile)
-	if tile.remaining == 0 then
-		tile.part.Color = clean
-		tile.part.Material = Enum.Material.Slate
-	else
-		tile.part.Color = tile.dustyColor:Lerp(clean, (1 - tile.remaining / tile.original) * 0.5)
-		tile.part.Material = tile.dustyMaterial
-	end
+	local removed = 1 - tile.remaining / tile.original
+	tile.part.Color = tile.dustyColor:Lerp(bareRegolith, removed * 0.55)
+	tile.part.Transparency = tile.remaining == 0 and 1 or 0.12 + removed * 0.48
 end
 
 return World
