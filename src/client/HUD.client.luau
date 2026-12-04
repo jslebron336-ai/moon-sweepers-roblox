@@ -230,7 +230,7 @@ local function updateObjective()
 		local directions = { "N", "E", "S", "W" }
 		local heading = math.round(bearing / (math.pi / 2))
 		hud.showCompass({ T(directions[(heading - 1) % 4 + 1]), T(directions[heading % 4 + 1]),
-			T(directions[(heading + 1) % 4 + 1]) }, turn, Navigation.icons[targetStep], distance)
+			T(directions[(heading + 1) % 4 + 1]) }, turn, Navigation.icons[targetStep], distance, targetStep == "Sell")
 	else
 		hud.showCompass(nil)
 	end

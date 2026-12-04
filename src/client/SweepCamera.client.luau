@@ -134,7 +134,7 @@ local function setTool(tool)
 		end
 	end
 	viewmodel.WorldPivot = CFrame.identity
-	viewmodel:ScaleTo(0.47)
+	viewmodel:ScaleTo(if tool:GetAttribute("MoonBuildHammer") then 0.34 else 0.47)
 	local edge = Instance.new("Highlight")
 	edge.Adornee = viewmodel
 	edge.DepthMode = Enum.HighlightDepthMode.Occluded
@@ -210,8 +210,9 @@ RunService:BindToRenderStep("MoonSweepCamera", Enum.RenderPriority.Camera.Value 
 			source.LocalTransparencyModifier = 1
 		end
 		if viewmodel then
-			local pitch = if holdingHammer then 14 else -12
-			viewmodel:PivotTo(camera.CFrame * CFrame.new(0.47, -0.39, -1.14) * CFrame.Angles(math.rad(pitch), math.rad(-17), math.rad(10)))
+			local pose = if holdingHammer then CFrame.new(0.59, -0.50, -1.14) * CFrame.Angles(math.rad(14), math.rad(-17), math.rad(-18))
+				else CFrame.new(0.47, -0.39, -1.14) * CFrame.Angles(math.rad(-12), math.rad(-17), math.rad(10))
+			viewmodel:PivotTo(camera.CFrame * pose)
 		end
 	end
 	local aim
