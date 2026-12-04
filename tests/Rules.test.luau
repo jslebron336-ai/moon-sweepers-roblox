@@ -1,5 +1,7 @@
 local Rules = require("../src/shared/Rules")
 local SaveData = require("../src/server/SaveData")
+local CosmeticsConfig = require("../src/shared/CosmeticsConfig")
+local CosmeticsReceipts = require("../src/server/CosmeticsReceipts")
 local DroneConfig = require("../src/shared/DroneConfig")
 local FriendCache = require("../src/server/FriendCache")
 local RegolithTrail = require("../src/server/RegolithTrail")
@@ -155,6 +157,39 @@ local missingRebirths = table.clone(v1)
 missingRebirths.version = 2
 assert(decode(missingRebirths) == nil, "Only v1 profiles may omit the counter")
 print("Moon Sweepers rebirth and v1 migration: all assertions passed")
+
+do
+	assert(not CosmeticsConfig.configured(0) and not CosmeticsConfig.configured(1.5) and CosmeticsConfig.configured(20))
+	local product, duration = 20, 900
+	local receipt = { PlayerId = 10, ProductId = product, PurchaseId = "order-1" }
+	local ledger, fail = {}, false
+	local function save(userId, transform)
+		if fail then
+			return false
+		end
+		ledger[userId] = transform(ledger[userId])
+		return true, ledger[userId]
+	end
+	assert(not CosmeticsReceipts.process(receipt, 0, 100, duration, save) and next(ledger) == nil)
+	assert(not CosmeticsReceipts.process(receipt, 21, 100, duration, save) and next(ledger) == nil)
+	fail = true
+	assert(not CosmeticsReceipts.process(receipt, product, 100, duration, save), "An unpersisted receipt must retry")
+	fail = false
+	local granted, expires = CosmeticsReceipts.process(receipt, product, 100, duration, save)
+	assert(granted and expires == 1000)
+	granted, expires = CosmeticsReceipts.process(receipt, product, 101, duration, save)
+	assert(granted and expires == 1000, "A duplicate receipt never extends the effect")
+	receipt.PurchaseId = "order-2"
+	granted, expires = CosmeticsReceipts.process(receipt, product, 105, duration, save)
+	assert(granted and expires == 1900, "A distinct receipt stacks without replacing remaining time")
+	receipt.PurchaseId = "order-3"
+	granted, expires = CosmeticsReceipts.process(receipt, product, 2000, duration, save)
+	assert(granted and expires == 2900, "An expired effect restarts from the purchase time")
+	receipt.PurchaseId = "order-1"
+	granted, expires = CosmeticsReceipts.process(receipt, product, 3000, duration, save)
+	assert(granted and expires == 2900, "An old receipt remains idempotent after expiry")
+end
+print("Moon Sweepers cosmetic receipts: all assertions passed")
 
 assert(Rules.friendBonusPercent(0) == 0 and Rules.friendBonusPercent(1) == 10)
 assert(Rules.friendBonusPercent(2) == 20 and Rules.friendBonusPercent(3) == 30)
