@@ -33,6 +33,14 @@ Run the economy and save-format tests with the [Luau CLI](https://luau.org/): `l
 
 经济与存档格式测试：`luau tests/Rules.test.luau`。多人冒烟测试：在 Studio 用 **Server & Clients** 启动两个玩家，确认清扫进度共享，背包和升级各自独立。
 
+### Cosmetics shop · 外观商店
+
+**Outfits** offers a permanent Lunar Gold Trim game pass and a repeatable Stardust Wake developer product. Both are visual-only; Stardust runs for 15 real-time minutes per purchase, including time offline, and stacks with remaining time.
+
+The IDs in `src/shared/CosmeticsConfig.luau` are disabled placeholders. For a separate published test experience, create the pass and product there, set their IDs, and rebuild before testing Roblox purchase prompts, ownership after rejoining, and receipt persistence. In an unpublished Studio place, **Preview** applies the cosmetics only for that play session and never spends Robux.
+
+**Outfits** 提供永久金色装饰通行证和可重复购买的星尘特效，不影响清扫、载货或金币。每次购买星尘增加 15 分钟（离线也计时）。未发布的 Studio 场景只提供本局预览，不扣 Robux。请在独立发布的测试体验中创建商品并配置 ID，再验证 Roblox 购买弹窗和重进后的权益。
+
 ### Persistence smoke test · 存档验证
 
 Publish a separate test experience, then enable **Game Settings → Security → Enable Studio Access to API Services** there. Earn credits and buy a sweeper and a backpack upgrade, stop the playtest, then rejoin as the same player. Confirm that the credit balance and both upgrades are restored and dust starts at zero. With API access disabled, the game remains playable but progress lasts only for that session. Avoid enabling Studio API access on the live experience: Studio can write to the same DataStores as live players.
