@@ -3,7 +3,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
 local ActionDock = require(script.Parent.ActionDock)
 local MissionLayout = require(script.Parent.MissionLayout)
 
@@ -233,14 +232,12 @@ local function fit()
 end
 
 layout:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
-if UserInputService.TouchEnabled then
-	ActionDock.observeBounds(function(position, size)
-		dockPosition, dockSize = position, size
-		updateStatusVisibility()
-	end)
-	status:GetPropertyChangedSignal("AbsolutePosition"):Connect(updateStatusVisibility)
-	status:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateStatusVisibility)
-end
+ActionDock.observeBounds(function(position, size)
+	dockPosition, dockSize = position, size
+	updateStatusVisibility()
+end)
+status:GetPropertyChangedSignal("AbsolutePosition"):Connect(updateStatusVisibility)
+status:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateStatusVisibility)
 for _, value in {credits, dust, pack} do
 	value.Changed:Connect(update)
 end

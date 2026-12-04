@@ -1,10 +1,10 @@
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local T = require(ReplicatedStorage:WaitForChild("MoonSweepers"):WaitForChild("PlayerLocale"))(Players.LocalPlayer)
-local Rules = require(ReplicatedStorage.MoonSweepers.Rules)
+local Rules = require(ReplicatedStorage:WaitForChild("MoonSweepers"):WaitForChild("Rules"))
 local TweenService = game:GetService("TweenService")
 local MobileActionLayout = require(script.Parent.MobileActionLayout)
 local HudTextFit = require(script.Parent.HudTextFit)
+local HudLocale = require(script.Parent.HudLocale)
+local T = HudLocale.translate
 
 local L = require(script.Parent.OnboardingText)
 local Layout = require(script.Parent.MissionLayout)
@@ -196,7 +196,8 @@ function View.create(playerGui, touch)
 	local sectorBar = meter(card, 13, 137, 290, View.ice)
 	local tool = text(card, 13, 151, 290, 16, "", 12, white, Enum.Font.GothamBold)
 	fitText(tool, 12)
-	local compass = panel(viewport, 0, 0, 288, 31, navy, 7)
+	local compassWidth, targetWidth = 288, 132
+	local compass = panel(viewport, 0, 0, compassWidth, 31, navy, 7)
 	compass.AnchorPoint = Vector2.new(0.5, 0)
 	compass.Position = UDim2.new(0.5, 0, 0, 5)
 	compass.Visible = false
@@ -208,9 +209,10 @@ function View.create(playerGui, touch)
 		ticks[i].TextXAlignment = Enum.TextXAlignment.Center
 	end
 	meter(compass, 15, 14, 258, View.ice)
-	local targetMark = text(compass, 0, 16, 57, 15, "", 12, View.ice, Enum.Font.SourceSansBold)
+	local targetMark = text(compass, 0, 16, targetWidth, 15, "", 12, View.ice, Enum.Font.SourceSansBold)
 	targetMark.AnchorPoint = Vector2.new(0.5, 0)
 	targetMark.TextXAlignment = Enum.TextXAlignment.Center
+	fitText(targetMark, 12)
 
 	local objective = panel(viewport, 0, 0, 328, 62, navy, 11)
 	objective.AnchorPoint = Vector2.new(0.5, 0)
@@ -335,6 +337,13 @@ function View.create(playerGui, touch)
 		viewport:GetPropertyChangedSignal("AbsolutePosition"):Connect(fit)
 	end
 	viewport:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	HudLocale.changed:Connect(function()
+		outpostHeading.Text = T("OUTPOST 07   /   SURFACE OPERATIONS")
+		missionHeading.Text = T("MOON SWEEPERS")
+		creditHeading.Text = T("CREDITS")
+		skip.Text = L.t("onboarding.skip")
+		fit()
+	end)
 	fit()
 
 	return {
@@ -362,7 +371,7 @@ function View.create(playerGui, touch)
 				for i, tick in ticks do
 					tick.Text = captions[i]
 				end
-				targetMark.Position = pos(144 + math.clamp(angle / 85, -1, 1) * 110, 16)
+				targetMark.Position = pos(Layout.compassCenter(compassWidth, targetWidth, angle), 16)
 				targetMark.Text = target
 			end
 		end,
