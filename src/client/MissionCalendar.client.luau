@@ -1,4 +1,5 @@
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
@@ -166,7 +167,7 @@ remote.OnClientEvent:Connect(function(nextReward, ranks, dust, isPreview)
 	render()
 end)
 
-launcher.Activated:Connect(function()
+local function openDispatch()
 	if screen.Enabled then
 		return
 	end
@@ -178,6 +179,12 @@ launcher.Activated:Connect(function()
 		Position = UDim2.fromScale(0.5, 0.5),
 	}):Play()
 	send("open")
+end
+launcher.Activated:Connect(openDispatch)
+ProximityPromptService.PromptTriggered:Connect(function(prompt, owner)
+	if owner == player and prompt:GetAttribute("StationMenu") == "dispatch" then
+		openDispatch()
+	end
 end)
 close.Activated:Connect(function()
 	backdrop.Enabled, screen.Enabled = false, false

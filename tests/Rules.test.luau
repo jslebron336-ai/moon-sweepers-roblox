@@ -14,6 +14,7 @@ local Onboarding = require("../src/shared/Onboarding")
 local MoonSlots = require("../src/shared/MoonSlots")
 local StationLayout = require("../src/server/StationLayout")
 local MobileActionLayout = require("../src/client/MobileActionLayout")
+local StationOcclusion = require("../src/client/StationOcclusionGeometry")
 
 do
 	assert(StationLayout.inside(0, 0, 4))
@@ -22,6 +23,30 @@ do
 	assert(not StationLayout.inside(0, 0, 12.2), "No terminal activation outside the entrance")
 	assert(not StationLayout.inside(0, 5.6, 0), "No terminal activation from the roof")
 	print("Moon Sweepers indoor service boundaries: all assertions passed")
+end
+
+do
+	local bay = StationLayout.outpost
+	assert(bay.wallHeight >= 14 and bay.front + bay.rear >= 19.8 and bay.width >= 13.4)
+	assert(bay.openingWidth >= 12 and bay.openingHeight >= 12 and bay.wallHeight > bay.openingHeight)
+	assert(bay.doorOffset > 0 and bay.doorOffset < 2 and bay.rampRun >= 4)
+	assert((Rules.PlayableGroundY + 0.22 - bay.deckTop) / bay.rampRun < 0.5, "Entry ramp too steep")
+	assert(bay.front + bay.doorOffset > StationLayout.halfDepth, "Door waypoint must be outside the service area")
+
+	local function point(x, y, z)
+		return { X = x, Y = y, Z = z }
+	end
+	local panel = point(0.25, 7.75, 10)
+	assert(StationOcclusion.crosses(point(-4, 3, 2), point(4, 3, 2), panel))
+	assert(not StationOcclusion.crosses(point(-4, 10, 2), point(4, 10, 2), panel))
+	assert(not StationOcclusion.crosses(point(-4, 3, 2), point(-2, 3, 2), panel), "Segment stops before wall")
+	assert(not StationOcclusion.crosses(point(-4, 3, 12), point(4, 3, 12), panel), "Ray passes open end")
+	local deck = point(bay.width, 0.3, bay.front - bay.rampRun + bay.rear)
+	local front = deck.Z / 2 + bay.rampRun
+	assert(StationOcclusion.insideBay(point(0, 3, front - 0.1), deck, bay.wallHeight, front), "Ramp counts as indoors")
+	assert(not StationOcclusion.insideBay(point(0, 3, front + bay.doorOffset), deck, bay.wallHeight, front))
+	assert(not StationOcclusion.insideBay(point(0, 20, 0), deck, bay.wallHeight, front))
+	print("Moon Sweepers full-size station geometry and camera sightlines: all assertions passed")
 end
 
 do
