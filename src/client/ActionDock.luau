@@ -1,10 +1,8 @@
-local touch = game:GetService("UserInputService").TouchEnabled
 local TweenService = game:GetService("TweenService")
 local MobileActionLayout = require(script.Parent.MobileActionLayout)
 local Style = require(script.Parent.ButtonStyle)
 local Dock = {}
-local column
-local width, height = if touch then MobileActionLayout.dockWidth else 118, if touch then 56 else 44
+local panel
 local make = Style.make
 
 local function drawIcon(parent, kind)
@@ -54,48 +52,39 @@ local function drawIcon(parent, kind)
 end
 
 function Dock.add(playerGui, order, kind, title, tint)
-	if not column then
+	if not panel then
 		local screen = make("ScreenGui", playerGui, {
 			Name = "Lunar Action Dock", ResetOnSpawn = false, DisplayOrder = 7,
 			ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
 		})
-		column = make("Frame", screen, {
-			AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -MobileActionLayout.dockRightInset, 0, 8),
-			Size = UDim2.fromOffset(width, 0), AutomaticSize = Enum.AutomaticSize.Y,
-			BackgroundTransparency = 1,
-		})
-		local scale = make("UIScale", column, { Scale = 1 })
-		local function fit()
-			local size = screen.AbsoluteSize
-			local narrow = size.X < 540 and size.Y > size.X
-			scale.Scale = if touch then math.clamp((size.Y - 164) / (height * 5 + 16), 0.79, 1)
-				else math.clamp(size.Y / 430, 0.67, 1)
-			column.Position = UDim2.new(1, -MobileActionLayout.dockRightInset, if narrow then 0.29 else 0, if touch then 3 else 8)
-		end
-		screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
-		fit()
-		make("UIListLayout", column, {
-			Padding = UDim.new(0, if touch then 4 else 6), SortOrder = Enum.SortOrder.LayoutOrder,
-			HorizontalAlignment = Enum.HorizontalAlignment.Right,
-		})
+		panel = make("Frame", screen, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
 	end
 
-	local buttonWidth = if kind == "camera" then height else width
-	local button = make("TextButton", column, {
-		Name = title, LayoutOrder = order, Size = UDim2.fromOffset(buttonWidth, height),
+	local isShop = kind == "shop"
+	local button = make("TextButton", panel, {
+		Name = title, LayoutOrder = order,
 		Text = "", BorderSizePixel = 0, BackgroundColor3 = tint,
 	})
+	local function fit()
+		local columns, size, top = MobileActionLayout.launcher(panel.AbsoluteSize.X)
+		button.Size = if isShop then UDim2.fromOffset(112, 44) else UDim2.fromOffset(size, size)
+		button.Position = if isShop then UDim2.fromOffset(10, top)
+			else UDim2.fromOffset(10 + (order - 1) % columns * (size + 5), top + 49 + math.floor((order - 1) / columns) * (size + 5))
+	end
+	panel:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	fit()
 	local body = Style.face(button, UDim.new(0, 10), false, true)
 	local icon = make("Frame", body, {
-		Position = UDim2.fromOffset(if kind == "camera" then (buttonWidth - 34) / 2 else 5, (height - 39) / 2),
+		AnchorPoint = if isShop then Vector2.new(0, 0.5) else Vector2.new(0.5, 0.5),
+		Position = UDim2.new(if isShop then 0 else 0.5, if isShop then 6 else 0, 0.5, -2),
 		Size = UDim2.fromOffset(34, 34), BackgroundColor3 = Style.ink, BorderSizePixel = 0,
 	})
 	make("UICorner", icon, { CornerRadius = UDim.new(0, 8) })
 	drawIcon(icon, kind)
-	if kind ~= "camera" then
+	if isShop then
 		make("TextLabel", body, {
-			Position = UDim2.fromOffset(43, 0), Size = UDim2.fromOffset(width - 48, height - 5),
-			Text = title, TextColor3 = Style.ink, TextSize = if touch then 17 else 16,
+			Position = UDim2.fromOffset(45, 0), Size = UDim2.fromOffset(62, 39),
+			Text = title, TextColor3 = Style.ink, TextSize = 17,
 			Font = Enum.Font.SourceSansBold, BackgroundTransparency = 1, TextXAlignment = Enum.TextXAlignment.Left,
 		})
 	end

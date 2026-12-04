@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local ActionDock = require(script.Parent.ActionDock)
+local ToolPreview = require(script.Parent.ToolPreview)
 
 local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
@@ -116,26 +117,15 @@ local function setTool(tool)
 	end
 	table.clear(sourceParts)
 	connectedTool = tool
-	local handle = tool and tool:FindFirstChild("Handle")
-	if not handle then
-		return
-	end
-	viewmodel = Instance.new("Model")
-	for _, source in tool:GetChildren() do
-		if source:IsA("BasePart") then
-			sourceParts[source] = source.LocalTransparencyModifier
-			local part = source:Clone()
-			part:ClearAllChildren()
-			part.Anchored = true
-			part.CanCollide, part.CanTouch, part.CanQuery = false, false, false
-			part.CastShadow = false
-			part.LocalTransparencyModifier = 0
-			part.CFrame = handle.CFrame:ToObjectSpace(source.CFrame)
-			part.Parent = viewmodel
-		end
-	end
-	viewmodel.WorldPivot = CFrame.identity
-	viewmodel:ScaleTo(0.35)
+	viewmodel = ToolPreview.model(tool, sourceParts)
+	if not viewmodel then return end
+	viewmodel:ScaleTo(0.48)
+	local outline = Instance.new("Highlight")
+	outline.FillTransparency = 1
+	outline.OutlineColor = Color3.fromRGB(255, 207, 137)
+	outline.OutlineTransparency = 0.4
+	outline.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	outline.Parent = viewmodel
 	viewmodel.Parent = visuals
 end
 
@@ -195,17 +185,23 @@ RunService:BindToRenderStep("MoonSweepCamera", Enum.RenderPriority.Camera.Value 
 	local tool = character and character:FindFirstChildOfClass("Tool")
 	local camera = workspace.CurrentCamera
 	protectCamera(camera, character, root)
-	local sweeping = mode == "FirstPerson" and camera and root and tool and tool:GetAttribute("MoonSweeper")
+	local firstPerson = mode == "FirstPerson" and camera and root and tool
+	local sweeping = firstPerson and tool:GetAttribute("MoonSweeper")
 	crosshair.Visible = sweeping == true
-	setTool(if sweeping then tool else nil)
+	setTool(if firstPerson and (sweeping or tool:GetAttribute("MoonBuildHammer")) then tool else nil)
 	local aim
-	if sweeping then
+	if viewmodel then
 		for source in sourceParts do
 			source.LocalTransparencyModifier = 1
 		end
-		if viewmodel then
-			viewmodel:PivotTo(camera.CFrame * CFrame.new(0.51, -0.45, -1.05) * CFrame.Angles(math.rad(-12), math.rad(-17), math.rad(10)))
-		end
+		local now = os.clock()
+		local swing = if player:GetAttribute("MoonLocalSweeping") then math.sin(now * 13) else 0
+		local bob = math.sin(now * 3.8) * 0.026
+		local inset = if UserInputService.TouchEnabled then 0.91 else 0.77
+		viewmodel:PivotTo(camera.CFrame * CFrame.new(inset + swing * 0.07, -0.56 + bob, -1.35)
+			* CFrame.Angles(math.rad(-27 + swing * 7), math.rad(-38 + swing * 10), math.rad(-12)))
+	end
+	if sweeping then
 		local pos, direction = camera.CFrame.Position, camera.CFrame.LookVector
 		local reach = tool:GetAttribute("MoonSweepReach") or 9
 		local surfaceY = Rules.PlayableGroundY + 0.06

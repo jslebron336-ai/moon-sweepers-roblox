@@ -1,9 +1,22 @@
 --!strict
 local Onboarding = {}
+Onboarding.BuiltSweeper = 1
+Onboarding.DeployedDrone = 2
+Onboarding.ReachedGlacier = 4
 
-function Onboarding.step(toolLevel: number, rebirths: number, credits: number, dust: number, firstUpgradeCost: number): string
-	if toolLevel > 1 or rebirths > 0 then
+function Onboarding.step(toolLevel: number, rebirths: number, credits: number, dust: number, firstUpgradeCost: number,
+	packLevel: number?, builtSweeper: boolean?, droneDeployed: boolean?, reachedGlacier: boolean?): string
+	if rebirths > 0 then
 		return "Done"
+	elseif toolLevel > 1 then
+		if (packLevel or 1) < 2 then
+			return "Backpack"
+		elseif not builtSweeper then
+			return "Build"
+		elseif not droneDeployed then
+			return "Drone"
+		end
+		return if reachedGlacier then "Done" else "Glacier"
 	elseif credits >= firstUpgradeCost then
 		return "Upgrade"
 	elseif dust > 0 then
@@ -19,6 +32,14 @@ function Onboarding.objective(step: unknown, equipped: boolean, full: boolean): 
 		return 2, if full then "Walk to 01 Depot to sell" else "Fill your pack, then go to 01 Depot"
 	elseif step == "Upgrade" then
 		return 3, "Upgrade at 02 Tools"
+	elseif step == "Backpack" then
+		return 4, "Upgrade cargo at 03 Backpack"
+	elseif step == "Build" then
+		return 5, "Equip your hammer and build an Auto-Sweeper"
+	elseif step == "Drone" then
+		return 6, "Deploy a drone at 05 Drones"
+	elseif step == "Glacier" then
+		return 7, "Get a Level 3 sweeper and enter Glacier Rift"
 	end
 	return nil, nil
 end

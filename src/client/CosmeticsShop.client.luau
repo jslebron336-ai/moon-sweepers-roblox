@@ -61,6 +61,7 @@ local screen = make("ScreenGui", playerGui, {
 })
 local layout = make("Frame", screen, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
 local launcher = ActionDock.add(playerGui, 2, "outfits", T("OUTFITS"), violet)
+local shop = ActionDock.add(playerGui, 0, "shop", T("SHOP"), gold)
 
 local overlay = make("Frame", layout, {
 	Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(4, 8, 19),
@@ -96,9 +97,12 @@ local function item(y, icon, tint, name, detail)
 	round(chip, 8)
 	local mark = label(chip, 0, 0, 43, 50, icon, 19, tint, true)
 	mark.TextXAlignment = Enum.TextXAlignment.Center
-	label(tile, 62, 12, 171, 27, name, 17, tint, true)
-	local description = label(tile, 62, 39, 171, 27, detail, 12, white, false)
-	return button(tile, 234, 15, 103, 50, ""), description
+	local title = label(tile, 62, 9, 164, 29, name, 17, tint, true)
+	title.TextScaled = true
+	make("UITextSizeConstraint", title, { MaxTextSize = 17 })
+	local description = label(tile, 62, 41, 164, 30, detail, 12, white, false)
+	description.TextWrapped = true
+	return button(tile, 238, 15, 99, 50, ""), description
 end
 local goldButton, goldDetail = item(78, "AU", gold, T("Lunar Gold Trim"), T("Permanent suit glow"))
 local dustButton, dustDetail = item(168, "SD", violet, T("Stardust Wake"), T("%d min • visual trail", Config.StardustMinutes))
@@ -146,7 +150,7 @@ local function render()
 		control.BackgroundColor3 = if control.Interactable then color else slate
 		control.TextColor3 = if control.Interactable then navy else white
 	end
-	info.Text = if hint ~= "" then hint elseif preview and left <= 0 then "Studio preview • cosmetic only • no Robux"
+	info.Text = if hint ~= "" then hint elseif preview and left <= 0 then T("Studio preview • cosmetic only • no Robux")
 		elseif left > 0 then T("Stardust active • %d:%02d remaining", math.floor(left / 60), left % 60)
 		elseif not goldAvailable and not dustAvailable then T("Not configured • no purchases available")
 		else T("Cosmetic only • no changes to sweep, cargo or credits")
@@ -238,6 +242,9 @@ MarketplaceService.PromptProductPurchaseFinished:Connect(function(userId, id, pu
 end)
 
 launcher.Activated:Connect(function()
+	setOpen(true)
+end)
+shop.Activated:Connect(function()
 	setOpen(true)
 end)
 ProximityPromptService.PromptTriggered:Connect(function(prompt, who)

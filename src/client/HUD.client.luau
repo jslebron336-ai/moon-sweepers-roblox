@@ -6,7 +6,6 @@ local UserInputService = game:GetService("UserInputService")
 local View = require(script.Parent.MissionView)
 local Feedback = require(script.Parent.MissionFeedback)
 local Navigation = require(script.Parent.Navigation)
-local ActionDock = require(script.Parent.ActionDock)
 local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local T = require(shared:WaitForChild("PlayerLocale"))(player)
@@ -33,15 +32,10 @@ local packLevel = inventory:WaitForChild("PackLevel")
 
 local touch = UserInputService.TouchEnabled
 local playerGui = player:WaitForChild("PlayerGui")
-local hud = View.create(playerGui, touch)
+local hud = View.create(playerGui, touch, player)
 if touch then
 	task.spawn(require(script.Parent.MobileHotbar).mount, player, hud.viewport)
 end
-local shop = ActionDock.add(playerGui, 0, "shop", T("SHOP"), View.amber)
-local stationPicker = View.stationPicker(playerGui, function(step)
-	player:SetAttribute("MoonShopWaypoint", step)
-end)
-shop.Activated:Connect(stationPicker)
 hud.skip.Activated:Connect(function()
 	skipOnboarding:FireServer()
 end)
@@ -62,6 +56,7 @@ local wasFull = false
 local function stop(tool)
 	if activeTool and activeTool == tool then
 		activeTool = nil
+		player:SetAttribute("MoonLocalSweeping", false)
 		sequence += 1
 		hud.hold(nil)
 	end
@@ -72,6 +67,7 @@ local function start(tool)
 		return
 	end
 	activeTool = tool
+	player:SetAttribute("MoonLocalSweeping", true)
 	sequence += 1
 	local attempt = sequence
 	task.spawn(function()
@@ -144,19 +140,16 @@ local function updateObjective()
 	local capacity = Rules.Packs[packLevel.Value].capacity
 	local number, instruction = Onboarding.objective(step, equipped ~= nil, dust.Value >= capacity)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	local objectiveTarget = if number then shared:GetAttribute("Guide" .. step) else nil
+	local targetStep, target = Navigation.target(player)
+	local objectiveTarget = if number then target else nil
 	local distance = if root and objectiveTarget then T("%d m", Navigation.distance(root.Position, objectiveTarget)) else ""
 	hud.showObjective(number, if instruction then T(instruction) else nil, T("Cargo %d/%d", dust.Value, capacity), distance)
 
 	local depot = shared:GetAttribute("GuideSell")
 	hud.showFull(if dust.Value < capacity then nil elseif root and depot
 		then T("%s · %d m", T("Cargo full"), Navigation.distance(root.Position, depot)) else T("Cargo full"))
-	local targetStep, target = Navigation.target(player)
 	local camera = workspace.CurrentCamera
 	if root and target and camera then
-		if player:GetAttribute("MoonShopWaypoint") and (target - root.Position).Magnitude < 6 then
-			player:SetAttribute("MoonShopWaypoint", nil)
-		end
 		local delta = target - root.Position
 		local forward = camera.CFrame.LookVector
 		local bearing = math.atan2(forward.X, -forward.Z)
@@ -174,8 +167,19 @@ end
 local function updateMobile()
 	local character = player.Character
 	local tool = character and character:FindFirstChildOfClass("Tool")
+	local previewTool = equipped
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if touch and not previewTool and backpack then
+		for _, item in backpack:GetChildren() do
+			if item:GetAttribute("MoonSweeper") then
+				previewTool = item
+				break
+			end
+		end
+	end
 	local hasRoom = dust.Value < Rules.Packs[packLevel.Value].capacity
-	hud.showMobile(character ~= nil and (not tool or equipped ~= nil), equipped ~= nil, hasRoom, autoSweep)
+	hud.showMobile(character ~= nil and (not tool or equipped ~= nil), equipped ~= nil, hasRoom, autoSweep,
+		tool ~= nil and tool:GetAttribute("MoonBuildHammer") == true, previewTool)
 end
 
 local function render()
@@ -187,7 +191,7 @@ local function render()
 	local progress = zoneProgress:FindFirstChild(tostring(index))
 	hud.update(credits.Value, dust.Value, capacity, progress and progress.Value or 0,
 		progress and progress:GetAttribute("Total") or zone.columns * zone.rows,
-		T("%s  ·  PACK %02d", T(Rules.Tools[toolLevel.Value].name), packLevel.Value), T(zone.name:upper()))
+		T("%s  ·  PACK %02d", T(Rules.Tools[toolLevel.Value].name), packLevel.Value))
 	if full and not wasFull then
 		fx.sound("full")
 	end

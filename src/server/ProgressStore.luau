@@ -44,20 +44,21 @@ function ProgressStore.load(userId, slot)
 	return { key = key, saved = profile }
 end
 
-local function sameProgress(profile, credits, toolLevel, packLevel, rebirths, builds, cameraMode, onboardingSkipped)
+local function sameProgress(profile, credits, toolLevel, packLevel, rebirths, builds, cameraMode, onboardingSkipped, onboardingMilestones)
 	return profile.credits == credits and profile.toolLevel == toolLevel and profile.packLevel == packLevel and profile.rebirths == rebirths
 		and SaveData.sameBuilds(profile.builds, builds)
 		and profile.cameraMode == cameraMode
 		and profile.onboardingSkipped == onboardingSkipped
+		and profile.onboardingMilestones == onboardingMilestones
 end
 
-function ProgressStore.save(session, credits, toolLevel, packLevel, rebirths, builds, cameraMode, onboardingSkipped)
+function ProgressStore.save(session, credits, toolLevel, packLevel, rebirths, builds, cameraMode, onboardingSkipped, onboardingMilestones)
 	local saved = session.saved
 	if not session.pending then
-		if sameProgress(saved, credits, toolLevel, packLevel, rebirths, builds, cameraMode, onboardingSkipped) then
+		if sameProgress(saved, credits, toolLevel, packLevel, rebirths, builds, cameraMode, onboardingSkipped, onboardingMilestones) then
 			return "saved"
 		end
-		session.pending = SaveData.encode(credits, toolLevel, packLevel, HttpService:GenerateGUID(false), rebirths, builds, cameraMode, onboardingSkipped)
+		session.pending = SaveData.encode(credits, toolLevel, packLevel, HttpService:GenerateGUID(false), rebirths, builds, cameraMode, onboardingSkipped, onboardingMilestones)
 	end
 
 	local pending = session.pending
@@ -81,7 +82,7 @@ function ProgressStore.save(session, credits, toolLevel, packLevel, rebirths, bu
 
 	session.saved = pending
 	session.pending = nil
-	if not sameProgress(pending, credits, toolLevel, packLevel, rebirths, builds, cameraMode, onboardingSkipped) then
+	if not sameProgress(pending, credits, toolLevel, packLevel, rebirths, builds, cameraMode, onboardingSkipped, onboardingMilestones) then
 		return "behind"
 	end
 	return "saved"

@@ -1,5 +1,6 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterGui = game:GetService("StarterGui")
 local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local T = require(shared:WaitForChild("PlayerLocale"))(player)
@@ -58,6 +59,7 @@ end
 local title = control("TextLabel", 16, 8, 290, 31, T("MOON SLOTS & PARTIES"), 24)
 title.TextXAlignment = Enum.TextXAlignment.Left
 local close = control("TextButton", 329, 8, 44, 44, "×", 24, tile)
+close.Modal = true
 local current = control("TextLabel", 16, 41, 300, 22, "", 17)
 current.TextXAlignment, current.TextColor3 = Enum.TextXAlignment.Left, ice
 control("TextLabel", 16, 111, 356, 23, T("Moon 1 keeps your original save."), 16)
@@ -106,10 +108,22 @@ join.Activated:Connect(function() send("Join") end)
 create.Activated:Connect(function() send("Create") end)
 public.Activated:Connect(function() send("Public") end)
 feedback.OnClientEvent:Connect(function(message) status.Text = message end)
+local backpackWasEnabled
+local function setOpen(open)
+	if gui.Enabled == open then return end
+	if open then
+		backpackWasEnabled = StarterGui:GetCoreGuiEnabled(Enum.CoreGuiType.Backpack)
+		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+	else
+		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, backpackWasEnabled)
+	end
+	gui.Enabled = open
+end
 launch.Activated:Connect(function()
 	selected = player:GetAttribute("MoonSlot") or 1
 	refresh()
-	gui.Enabled = true
+	setOpen(true)
 	fit()
 end)
-close.Activated:Connect(function() gui.Enabled = false end)
+close.Activated:Connect(function() setOpen(false) end)
+player.CharacterAdded:Connect(function() setOpen(false) end)
