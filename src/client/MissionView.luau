@@ -133,10 +133,15 @@ function View.create(playerGui, touch, player)
 	local drone = text(card, 1, 126, 149, 22, "", 11, View.ice, Enum.Font.SourceSansBold)
 	drone.TextWrapped = true
 	drone.TextStrokeTransparency = 0.3
+	local cargoFull = false
 	local function updateDrone()
 		drone.Visible = player:GetAttribute("DroneDeployed") == true
+		drone.Text = if cargoFull then T("CARGO FULL • SELL AT DEPOT")
+			elseif player:GetAttribute("DroneWorking") then T("DRONE SWEEPING") else T("DRONE STANDING BY")
+		drone.TextColor3 = if cargoFull then View.amber else View.ice
 	end
 	player:GetAttributeChangedSignal("DroneDeployed"):Connect(updateDrone)
+	player:GetAttributeChangedSignal("DroneWorking"):Connect(updateDrone)
 	updateDrone()
 	local compass = panel(viewport, 0, 0, 288, 31, navy, 7)
 	compass.AnchorPoint = Vector2.new(0.5, 0)
@@ -373,8 +378,8 @@ function View.create(playerGui, touch, player)
 			setCargo(dust, capacity)
 			cargoHeading.Text = if dust >= capacity then T("CARGO FULL") else T("DUST CARGO")
 			cargoHeading.TextColor3 = if dust >= capacity then View.amber else muted
-			drone.Text = if dust >= capacity then T("CARGO FULL • SELL AT DEPOT") else T("AUTO SWEEP ONLINE")
-			drone.TextColor3 = if dust >= capacity then View.amber else View.ice
+			cargoFull = dust >= capacity
+			updateDrone()
 			local cargoRatio = math.clamp(dust / capacity, 0, 1)
 			animate(tankFill, { Size = UDim2.new(1, -4, 0, math.round(cargoRatio * 44)) })
 			local ratio = math.clamp(cleaned / math.max(1, total), 0, 1)

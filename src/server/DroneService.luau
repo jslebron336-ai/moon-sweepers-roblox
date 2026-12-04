@@ -2,6 +2,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local DroneConfig = require(game:GetService("ReplicatedStorage").MoonSweepers.DroneConfig)
+local Rules = require(game:GetService("ReplicatedStorage").MoonSweepers.Rules)
 local DroneModel = require(script.Parent.DroneModel)
 local World = require(script.Parent.World)
 local DroneService = {}
@@ -43,6 +44,8 @@ function DroneService.start(shared, prompt, getPilot, collect)
 		deployed[player] = {nextSweep = 0, hitUntil = 0}
 		player:SetAttribute("DroneDeployed", true)
 		state.credits.Value = balance
+		state.robotPurchased("Drone", DroneConfig.Price)
+		player:SetAttribute("DroneWorking", false)
 		shop:FireClient(player, "DEPLOYED")
 	end)
 
@@ -60,6 +63,7 @@ function DroneService.start(shared, prompt, getPilot, collect)
 			hide(drone)
 			deployed[player] = nil
 			player:SetAttribute("DroneDeployed", false)
+			player:SetAttribute("DroneWorking", nil)
 		end
 	end
 	Players.PlayerRemoving:Connect(recall)
@@ -78,6 +82,7 @@ function DroneService.start(shared, prompt, getPilot, collect)
 			local root, state = getPilot(player)
 			if not root then
 				hide(drone)
+				player:SetAttribute("DroneWorking", false)
 				continue
 			end
 
@@ -92,10 +97,12 @@ function DroneService.start(shared, prompt, getPilot, collect)
 
 			local previous = drone.visual.model:GetPivot()
 			local pose = if (previous.Position - position).Magnitude > 24 then desired else previous:Lerp(desired, alpha)
-			if now >= drone.nextSweep and math.abs(root.Position.Y) <= 9 then
+			if now >= drone.nextSweep then
 				drone.nextSweep = now + DroneConfig.SweepInterval
 				local flat = Vector3.new(pose.X, 0, pose.Z)
-				drone.hit = collect(state, flat, flat, DroneConfig, root)
+				local hasRoom = state.dust.Value < Rules.Packs[state.packLevel.Value].capacity
+				drone.hit = if hasRoom and math.abs(root.Position.Y) <= 9 then collect(state, flat, flat, DroneConfig, root) else nil
+				player:SetAttribute("DroneWorking", drone.hit ~= nil)
 				drone.hitUntil = now + 0.34
 			end
 			DroneModel.update(drone.visual, pose, if now < drone.hitUntil then drone.hit else nil)
