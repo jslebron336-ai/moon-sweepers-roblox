@@ -7,6 +7,7 @@ local ProgressStore = require(script.Parent.ProgressStore)
 local FriendBonus = require(script.Parent.FriendBonus)
 local DroneService = require(script.Parent.DroneService)
 local MissionCalendar = require(script.Parent.MissionCalendar)
+local BuildService = require(script.Parent.BuildService)
 
 local AUTOSAVE_INTERVAL = 60
 
@@ -33,6 +34,7 @@ create("IntValue", "TotalTiles", shared, totalTiles)
 local players = {}
 local loading = {}
 local serverClosing = false
+local buildService
 
 local vec = Vector3.new
 local rgb = Color3.fromRGB
@@ -197,6 +199,12 @@ local function addPlayer(player)
 	end
 
 	local profile = session and session.saved
+	local builds = {}
+	if profile then
+		for _, build in profile.builds do
+			table.insert(builds, table.clone(build))
+		end
+	end
 	local stats = create("Folder", "leaderstats", player)
 	local inventory = create("Folder", "MoonInventory", player)
 	local state = {
@@ -205,24 +213,28 @@ local function addPlayer(player)
 		dust = create("IntValue", "Dust", stats, 0),
 		rebirths = create("IntValue", "Rebirths", stats, profile and profile.rebirths or 0),
 		cargoValue = 0,
+		builds = builds,
 		toolLevel = create("IntValue", "ToolLevel", inventory, profile and profile.toolLevel or 1),
 		packLevel = create("IntValue", "PackLevel", inventory, profile and profile.packLevel or 1),
 		lastSweep = -math.huge,
 		session = session,
 	}
 	players[player] = state
-	player.CharacterAdded:Connect(function(character)
+	buildService.attach(state)
+	local function onCharacter(character)
 		giveSweeper(player, state, character)
-	end)
+		BuildService.giveHammer(state, character)
+	end
+	player.CharacterAdded:Connect(onCharacter)
 	if player.Character then
-		giveSweeper(player, state, player.Character)
+		onCharacter(player.Character)
 	end
 end
 
 local function saveProgress(state)
 	state.saving = true
 	local function saveSnapshot()
-		return ProgressStore.save(state.session, state.credits.Value, state.toolLevel.Value, state.packLevel.Value, state.rebirths.Value)
+		return ProgressStore.save(state.session, state.credits.Value, state.toolLevel.Value, state.packLevel.Value, state.rebirths.Value, state.builds)
 	end
 	local result = saveSnapshot()
 	if result == "behind" then
@@ -241,6 +253,7 @@ local function closePlayer(player)
 		return
 	end
 	state.closing = true
+	buildService.detach(state)
 	while state.saving do
 		task.wait()
 	end
@@ -258,12 +271,6 @@ local function livingRoot(player)
 		return root
 	end
 	return nil
-end
-
-Players.PlayerAdded:Connect(addPlayer)
-Players.PlayerRemoving:Connect(closePlayer)
-for _, player in Players:GetPlayers() do
-	task.spawn(addPlayer, player)
 end
 
 task.spawn(function()
@@ -319,6 +326,17 @@ local function moveThroughAirlock(player, root, destination)
 	root.AssemblyAngularVelocity = Vector3.zero
 end
 
+local function updateFieldProgress(zone, cleaned)
+	if cleaned > 0 then
+		zone.cleaned += cleaned
+		cleanedTiles.Value += cleaned
+		if zone.cleaned == #zone.tiles then
+			broadcast(zone.definition.name:upper() .. " CLEAN  /  NEW DUST IN 12 SECONDS")
+			task.delay(12, restartField, zone)
+		end
+	end
+end
+
 local function collectNearby(state, zone, flat, target, sweeper)
 	local startingDust = state.dust.Value
 	local dust = startingDust
@@ -362,14 +380,7 @@ local function collectNearby(state, zone, flat, target, sweeper)
 	if dust > startingDust then
 		missions.recordDust(state.player, dust - startingDust)
 	end
-	if cleaned > 0 then
-		zone.cleaned += cleaned
-		cleanedTiles.Value += cleaned
-		if zone.cleaned == #zone.tiles then
-			broadcast(zone.definition.name:upper() .. " CLEAN  /  NEW DUST IN 12 SECONDS")
-			task.delay(12, restartField, zone)
-		end
-	end
+	updateFieldProgress(zone, cleaned)
 	return firstHit
 end
 
@@ -380,6 +391,40 @@ local function getPilot(player)
 	end
 	return nil, nil
 end
+
+buildService = BuildService.start(shared, Rules, zones, getPilot, function(state, zone, origin, space, reach)
+	if space <= 0 or zone.cleaned == #zone.tiles then
+		return 0
+	end
+	local nearest, distance = nil, reach
+	local flat = Vector3.new(origin.X, 0.06, origin.Z)
+	for _, tile in zone.tiles do
+		if tile.remaining > 0 then
+			local gap = (tile.position - flat).Magnitude
+			if gap <= distance then
+				nearest, distance = tile, gap
+			end
+		end
+	end
+	if not nearest then
+		return 0
+	end
+	local amount = math.min(space, nearest.remaining)
+	nearest.remaining -= amount
+	World.paint(nearest)
+	updateFieldProgress(zone, nearest.remaining == 0 and 1 or 0)
+	missions.recordDust(state.player, amount)
+	return amount
+end, function(state, zone, stored)
+	local capacity = Rules.Packs[state.packLevel.Value].capacity
+	local left, cargo, amount = Rules.transferDust(stored, state.dust.Value, capacity)
+	if amount <= 0 then
+		return stored, stored > 0 and "Your backpack is full." or "No dust has arrived yet."
+	end
+	state.dust.Value = cargo
+	state.cargoValue += Rules.sale(amount, zone.definition.dustValue)
+	return left, string.format("Collected %d dust from the catcher.", amount)
+end)
 
 sweep.OnServerEvent:Connect(function(player)
 	local root, state = getPilot(player)
@@ -519,8 +564,15 @@ onStation(rebirthStation, function(player, state)
 	state.toolLevel.Value = reset.toolLevel
 	state.packLevel.Value = reset.packLevel
 	state.rebirths.Value = reset.rebirths
+	buildService.reset(state)
 	recallDrone(player)
 	giveSweeper(player, state, player.Character)
 	local bonus = (Rules.rebirthMultiplier(reset.rebirths) - 1) * 100
 	notify:FireClient(player, string.format("REBIRTH %d COMPLETE  /  +%d%% BASE SALES", reset.rebirths, bonus))
 end)
+
+Players.PlayerAdded:Connect(addPlayer)
+Players.PlayerRemoving:Connect(closePlayer)
+for _, player in Players:GetPlayers() do
+	task.spawn(addPlayer, player)
+end

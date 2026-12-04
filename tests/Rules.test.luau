@@ -53,11 +53,11 @@ assert(level == #Rules.Tools and balance == 1_000 and reason == "MAX LEVEL")
 print("Moon Sweepers economy: all assertions passed")
 
 local function decode(raw)
-	return SaveData.decode(raw, #Rules.Tools, #Rules.Packs)
+	return SaveData.decode(raw, #Rules.Tools, #Rules.Packs, Rules.validSavedBuilds)
 end
 
 local defaults = assert(decode(nil), "A missing save should start a new profile")
-assert(defaults.version == 2 and defaults.credits == 0 and defaults.toolLevel == 1 and defaults.packLevel == 1)
+assert(defaults.version == 3 and defaults.credits == 0 and defaults.toolLevel == 1 and defaults.packLevel == 1)
 assert(defaults.rebirths == 0)
 
 local snapshot = SaveData.encode(credits, tool, pack, "first-write")
@@ -72,7 +72,7 @@ assert(decode(SaveData.encode(10, 1, 0, "invalid-pack")) == nil)
 assert(decode(SaveData.encode(10, 1, 1, "")) == nil)
 assert(decode({ version = 1 }) == nil)
 local future = table.clone(snapshot)
-future.version = 3
+future.version = 4
 assert(decode(future) == nil, "A newer version must not load or overwrite")
 
 assert(SaveData.acceptsWrite(defaults, defaults, snapshot))
@@ -148,16 +148,54 @@ assert(Rules.salePayout(5, 1, 0) == 7, "Round once when a mixed shipment is sold
 
 local v1 = { version = 1, credits = 57, toolLevel = 3, packLevel = 2, revision = "v1-write" }
 local migrated = assert(decode(v1))
-assert(migrated.version == 2 and migrated.rebirths == 0 and migrated.revision == v1.revision)
+assert(migrated.version == 3 and migrated.rebirths == 0 and migrated.revision == v1.revision)
 assert(migrated.credits == 57 and migrated.toolLevel == 3 and migrated.packLevel == 2)
-local v2 = SaveData.encode(reset.credits, reset.toolLevel, reset.packLevel, "v2-write", reset.rebirths)
-assert(SaveData.acceptsWrite(migrated, migrated, v2))
-assert(assert(decode(v2)).rebirths == 3)
+local v2 = { version = 2, credits = 0, toolLevel = 1, packLevel = 1, revision = "v2-write", rebirths = 3 }
+local migratedV2 = assert(decode(v2))
+assert(SaveData.acceptsWrite(migrated, migrated, migratedV2))
+assert(migratedV2.rebirths == 3 and #migratedV2.builds == 0)
 assert(decode(SaveData.encode(0, 1, 1, "invalid-rebirths", -1)) == nil)
 local missingRebirths = table.clone(v1)
 missingRebirths.version = 2
 assert(decode(missingRebirths) == nil, "Only v1 profiles may omit the counter")
 print("Moon Sweepers rebirth and v1 migration: all assertions passed")
+
+do
+	local sweeper = { kind = "Sweeper", zone = 1, column = 7, row = 2, rotation = 1 }
+	local catcher = { kind = "Catcher", zone = 1, column = 7, row = 0, rotation = 0 }
+	assert(Rules.buildCost(sweeper, 1, 24, 0, false) == 24)
+	assert(Rules.buildCost(catcher, 1, 14, 1, false) == 14)
+	assert(Rules.buildCost(sweeper, 1, 23, 0, false) == nil)
+	assert(Rules.buildCost(sweeper, 1, 24, 0, true) == nil)
+	assert(Rules.buildCost(sweeper, 1, 24, Rules.BuildLimit, false) == nil)
+	local tampered = table.clone(sweeper)
+	tampered.column = 8
+	assert(Rules.buildCost(tampered, 1, 100, 0, false) == nil, "Only preset sockets are valid")
+	tampered.column = 4
+	tampered.zone = 2
+	assert(Rules.buildCost(tampered, 1, 100, 0, false) == nil, "Locked zones reject purchases")
+	assert(Rules.buildCost(tampered, 3, 100, 0, false) == 24)
+	tampered.rotation = 4
+	assert(not Rules.validBuild(tampered))
+	assert(not Rules.validSavedBuilds({ sweeper, sweeper }))
+
+	local original = { sweeper, catcher }
+	local saved = SaveData.encode(6, 1, 1, "built", 1, original)
+	sweeper.rotation = 2
+	local loadedBuild = assert(decode(saved))
+	assert(loadedBuild.builds[1].rotation == 1 and loadedBuild.credits == 6)
+	assert(not SaveData.sameBuilds(loadedBuild.builds, original))
+	assert(SaveData.sameBuilds(loadedBuild.builds, saved.builds))
+	assert(not decode({ version = 3, credits = 1, toolLevel = 1, packLevel = 1, rebirths = 0, revision = "missing" }))
+
+	local bin, stored, fired = Rules.transferDust(8, 30, 32)
+	assert(bin == 6 and stored == 32 and fired == 2)
+	local waiting, stillFull, stalled = Rules.transferDust(bin, stored, 32)
+	assert(waiting == bin and stillFull == stored and stalled == 0)
+	local left, cargo, collected = Rules.transferDust(stored, 20, 22)
+	assert(left == 30 and cargo == 22 and Rules.sale(collected, Rules.Zones[2].dustValue) == 6)
+	print("Moon Sweepers build pads, v3 saves, and capsule accounting: all assertions passed")
+end
 
 do
 	assert(not CosmeticsConfig.configured(0) and not CosmeticsConfig.configured(1.5) and CosmeticsConfig.configured(20))

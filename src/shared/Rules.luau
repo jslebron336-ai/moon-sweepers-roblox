@@ -47,6 +47,96 @@ function Rules.canEnterZone(toolLevel: number, zone: { requiredTool: number }): 
 	return toolLevel >= zone.requiredTool
 end
 
+Rules.Buildables = {
+	Sweeper = { name = "Auto-Sweeper", price = 24, capacity = 8, reach = 20 },
+	Catcher = { name = "Capsule Catcher", price = 14, capacity = 32, reach = 0 },
+}
+Rules.BuildOrder = { "Sweeper", "Catcher" }
+Rules.BuildLimit = 12
+Rules.BuildReach = 24
+Rules.CapsuleReach = 48
+
+export type Build = { kind: string, zone: number, column: number, row: number, rotation: number }
+
+local function integerIn(value: unknown, min: number, max: number): boolean
+	return type(value) == "number" and value >= min and value <= max and value % 1 == 0
+end
+
+function Rules.buildPosition(zoneIndex: number, column: number, row: number): (number?, number?)
+	local zone = Rules.Zones[zoneIndex]
+	if not zone or not integerIn(column, 1, zone.columns) or not integerIn(row, 0, zone.rows) then
+		return nil, nil
+	end
+	return zone.centerX + (column - (zone.columns + 1) / 2) * Rules.TileSize, zone.firstRowZ + (row - 1) * Rules.TileSize
+end
+
+function Rules.buildKey(zone: number, column: number, row: number): string
+	return string.format("%d:%d:%d", zone, column, row)
+end
+
+Rules.BuildPads = {} :: { [string]: { zone: number, column: number, row: number } }
+for index, zone in Rules.Zones do
+	local center = math.ceil(zone.columns / 2)
+	for _, row in { 0, 2, 5, 8 } do
+		for _, offset in { -3, 3 } do
+			local column = center + offset
+			Rules.BuildPads[Rules.buildKey(index, column, row)] = { zone = index, column = column, row = row }
+		end
+	end
+end
+
+function Rules.validBuild(build: any): boolean
+	return type(build) == "table" and type(build.kind) == "string" and Rules.Buildables[build.kind] ~= nil
+		and integerIn(build.zone, 1, #Rules.Zones) and integerIn(build.column, 1, Rules.Zones[build.zone].columns)
+		and integerIn(build.row, 0, Rules.Zones[build.zone].rows) and integerIn(build.rotation, 0, 3)
+		and Rules.BuildPads[Rules.buildKey(build.zone, build.column, build.row)] ~= nil
+end
+
+function Rules.validSavedBuilds(builds: any): boolean
+	if type(builds) ~= "table" or #builds > Rules.BuildLimit then
+		return false
+	end
+	local seen = {}
+	for index, build in builds do
+		if not integerIn(index, 1, #builds) or not Rules.validBuild(build) then
+			return false
+		end
+		local key = Rules.buildKey(build.zone, build.column, build.row)
+		if seen[key] then
+			return false
+		end
+		seen[key] = true
+	end
+	for index = 1, #builds do
+		if builds[index] == nil then
+			return false
+		end
+	end
+	return true
+end
+
+function Rules.buildCost(build: any, toolLevel: number, credits: number, count: number, occupied: boolean): (number?, string?)
+	if not Rules.validBuild(build) then
+		return nil, "Invalid build cell or rotation."
+	elseif not Rules.canEnterZone(toolLevel, Rules.Zones[build.zone]) then
+		return nil, "Unlock this zone before building."
+	elseif occupied then
+		return nil, "This cell already has a machine."
+	elseif count >= Rules.BuildLimit then
+		return nil, "Machine limit reached."
+	end
+	local price = Rules.Buildables[build.kind].price
+	if credits < price then
+		return nil, string.format("You need %d CR.", price)
+	end
+	return price, nil
+end
+
+function Rules.transferDust(source: number, target: number, capacity: number): (number, number, number)
+	local moved = math.min(source, math.max(0, capacity - target))
+	return source - moved, target + moved, moved
+end
+
 function Rules.collect(dust: number, capacity: number, tileDust: number): number
 	return math.max(0, math.min(tileDust, capacity - dust))
 end

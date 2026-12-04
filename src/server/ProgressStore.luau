@@ -8,7 +8,7 @@ local MAX_ATTEMPTS = 3
 local ProgressStore = {}
 
 local function decode(raw)
-	return SaveData.decode(raw, #Rules.Tools, #Rules.Packs)
+	return SaveData.decode(raw, #Rules.Tools, #Rules.Packs, Rules.validSavedBuilds)
 end
 
 local function retry(operation)
@@ -41,17 +41,18 @@ function ProgressStore.load(userId)
 	return { key = key, saved = profile }
 end
 
-local function sameProgress(profile, credits, toolLevel, packLevel, rebirths)
+local function sameProgress(profile, credits, toolLevel, packLevel, rebirths, builds)
 	return profile.credits == credits and profile.toolLevel == toolLevel and profile.packLevel == packLevel and profile.rebirths == rebirths
+		and SaveData.sameBuilds(profile.builds, builds)
 end
 
-function ProgressStore.save(session, credits, toolLevel, packLevel, rebirths)
+function ProgressStore.save(session, credits, toolLevel, packLevel, rebirths, builds)
 	local saved = session.saved
 	if not session.pending then
-		if sameProgress(saved, credits, toolLevel, packLevel, rebirths) then
+		if sameProgress(saved, credits, toolLevel, packLevel, rebirths, builds) then
 			return "saved"
 		end
-		session.pending = SaveData.encode(credits, toolLevel, packLevel, HttpService:GenerateGUID(false), rebirths)
+		session.pending = SaveData.encode(credits, toolLevel, packLevel, HttpService:GenerateGUID(false), rebirths, builds)
 	end
 
 	local pending = session.pending
@@ -75,7 +76,7 @@ function ProgressStore.save(session, credits, toolLevel, packLevel, rebirths)
 
 	session.saved = pending
 	session.pending = nil
-	if not sameProgress(pending, credits, toolLevel, packLevel, rebirths) then
+	if not sameProgress(pending, credits, toolLevel, packLevel, rebirths, builds) then
 		return "behind"
 	end
 	return "saved"
