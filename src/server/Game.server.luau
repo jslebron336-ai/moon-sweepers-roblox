@@ -379,12 +379,15 @@ local recallDrone = DroneService.start(shared, droneShop, getPilot, function(sta
 	end
 end)
 
+local function nearPrompt(root, prompt)
+	return (root.Position - prompt.Parent.Position).Magnitude <= prompt.MaxActivationDistance + 1
+end
+
 local function onStation(prompt, action)
 	prompt.Triggered:Connect(function(player)
 		local state = players[player]
 		local root = livingRoot(player)
-		if not serverClosing and state and not state.closing and root
-			and (root.Position - prompt.Parent.Position).Magnitude <= prompt.MaxActivationDistance + 1 then
+		if not serverClosing and state and not state.closing and root and nearPrompt(root, prompt) then
 			action(player, state, root)
 		end
 	end)
@@ -406,11 +409,20 @@ for _, zone in zones do
 end
 
 onStation(depot, function(player, state)
+	if state.checkingSale then
+		return
+	end
 	if state.dust.Value == 0 then
 		notify:FireClient(player, "DEPOT  /  NO DUST TO SELL")
 		return
 	end
+	state.checkingSale = true
 	local friendCount = FriendBonus.count(player)
+	state.checkingSale = false
+	local root, currentState = getPilot(player)
+	if currentState ~= state or not root or not nearPrompt(root, depot) or state.dust.Value == 0 then
+		return
+	end
 	local friendBonus = Rules.friendBonusPercent(friendCount)
 	local income = Rules.salePayout(state.cargoValue, state.rebirths.Value, friendCount)
 	state.cargoValue = 0

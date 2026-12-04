@@ -1,46 +1,43 @@
 local Players = game:GetService("Players")
+local FriendCache = require(script.Parent.FriendCache)
 local FriendBonus = {}
 local activePlayers = {}
 
-local function addPlayer(player)
-	if activePlayers[player] or player.UserId <= 0 then
-		return
-	end
-
+local cache = FriendCache.new(os.clock, function(player)
+	local pages = Players:GetFriendsAsync(player.UserId)
 	local friends = {}
-	for other, otherFriends in activePlayers do
-		task.defer(function()
-			local ok, isFriend = pcall(function()
-				return player:IsFriendsWith(other.UserId)
-			end)
-			if ok and isFriend and activePlayers[player] == friends and activePlayers[other] == otherFriends then
-				friends[other] = true
-				otherFriends[player] = true
-			end
-		end)
+	while true do
+		for _, friend in pages:GetCurrentPage() do
+			friends[friend.Id] = true
+		end
+		if pages.IsFinished then
+			return friends
+		end
+		pages:AdvanceToNextPageAsync()
 	end
-	activePlayers[player] = friends
+end)
+
+local function addPlayer(player)
+	activePlayers[player] = true
 end
 
 Players.PlayerAdded:Connect(addPlayer)
 Players.PlayerRemoving:Connect(function(player)
-	local friends = activePlayers[player]
-	if friends then
-		for other in friends do
-			activePlayers[other][player] = nil
-		end
-		activePlayers[player] = nil
-	end
+	activePlayers[player] = nil
+	cache.forget(player)
 end)
 for _, player in Players:GetPlayers() do
 	addPlayer(player)
 end
 
 function FriendBonus.count(player)
+	if not activePlayers[player] or player.UserId <= 0 then
+		return 0
+	end
+	local friends = cache.get(player)
 	local count = 0
-	local friends = activePlayers[player]
-	if friends then
-		for _ in friends do
+	for other in activePlayers do
+		if other ~= player and friends[other.UserId] then
 			count += 1
 		end
 	end

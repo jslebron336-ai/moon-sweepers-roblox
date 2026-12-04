@@ -1,6 +1,7 @@
 local Rules = require("../src/shared/Rules")
 local SaveData = require("../src/server/SaveData")
 local DroneConfig = require("../src/shared/DroneConfig")
+local FriendCache = require("../src/server/FriendCache")
 
 local dust = 0
 local credits = 0
@@ -161,3 +162,29 @@ assert(Rules.salePayout(100, 0, 0) == 100 and Rules.salePayout(100, 0, 1) == 110
 assert(Rules.salePayout(100, 1, 4) == 195, "The friend bonus stacks with rebirth")
 assert(Rules.salePayout(5, 1, 2) == 9, "Apply both bonuses before rounding")
 print("Moon Sweepers first delivery and co-op bonus: all assertions passed")
+
+local now, lookups = 0, 0
+local friendList = { [20] = true }
+local lookupFailed = false
+local cache = FriendCache.new(function()
+	return now
+end, function()
+	lookups += 1
+	assert(not lookupFailed)
+	return friendList
+end)
+assert(cache.get(10)[20] and lookups == 1)
+friendList = { [30] = true }
+now = 59
+assert(cache.get(10)[20] and not cache.get(10)[30] and lookups == 1)
+now = 60
+assert(not cache.get(10)[20] and cache.get(10)[30] and lookups == 2, "Refresh friendships and unfriending")
+cache.forget(10)
+lookupFailed = true
+assert(not cache.get(10)[30] and lookups == 3, "Leave clears cached results; lookup errors remove bonuses")
+lookupFailed = false
+now = 69
+assert(not cache.get(10)[30] and lookups == 3)
+now = 70
+assert(cache.get(10)[30] and lookups == 4, "Retry after a temporary lookup failure")
+print("Moon Sweepers friendship cache: all assertions passed")
