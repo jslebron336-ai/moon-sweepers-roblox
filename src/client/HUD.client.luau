@@ -7,6 +7,7 @@ local UserInputService = game:GetService("UserInputService")
 local View = require(script.Parent.MissionView)
 local Feedback = require(script.Parent.MissionFeedback)
 local MobileSweep = require(script.Parent.MobileSweep)
+local StationCard = require(script.Parent.StationCard)
 local hudText = require(script.Parent.HudText)
 local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
@@ -99,13 +100,15 @@ local function start(tool)
 end
 
 local function release()
-	if pressedStation then
-		pressedStation:InputHoldEnd()
+	local prompt = pressedStation
+	pressedStation, pressedInput = nil, nil
+	if prompt then
+		prompt:InputHoldEnd()
 	else
 		stop(activeTool)
 	end
-	pressedStation, pressedInput = nil, nil
 	hud.hold(nil)
+	hud.stationHold(nil)
 end
 
 local function action()
@@ -122,11 +125,16 @@ local function action()
 			end
 		end
 	end
-	if station ~= nearest and pressedInput then
-		release()
+	if station ~= nearest then
+		if pressedInput then
+			release()
+		else
+			hud.stationHold(nil)
+		end
 	end
 	station = nearest
 	if not station then
+		hud.showStation(nil)
 		if usingTouch() and not (equipped and autoEnabled) then
 			hud.showAction(
 				if equipped then T("HOLD TO SWEEP") else T("EQUIP SWEEPER"),
@@ -142,21 +150,12 @@ local function action()
 
 	local id = station:GetAttribute("MissionStation")
 	local input = prompts[station]
-	local control = if touch then T("Hold to confirm")
-		elseif input == Enum.ProximityPromptInputType.Gamepad then T("Hold %s", station.GamepadKeyCode.Name:gsub("^Button", ""))
+	local control = if usingTouch() then T("Hold to confirm")
+		elseif UserInputService.PreferredInput == Enum.PreferredInput.Gamepad or input == Enum.ProximityPromptInputType.Gamepad
+			then T("Hold %s", station.GamepadKeyCode.Name:gsub("^Button", ""))
 		else T("Hold %s", station.KeyboardKeyCode.Name)
-	local title, info, tint
-	if id == "depot" then
-		title, info, tint = T("SELL DUST"), if dust.Value > 0 then T("Convert cargo to credits") else T("Cargo empty"), View.ice
-	elseif id == "drone" then
-		title, info, tint = T("OPEN DRONE BAY"), T("Kestrel Mk I"), View.ice
-	else
-		local nextTier = if id == "tools" then Rules.Tools[toolLevel.Value + 1] else Rules.Packs[packLevel.Value + 1]
-		title = if id == "tools" then T("UPGRADE SWEEPER") else T("UPGRADE CARGO")
-		info, tint = if nextTier then T("%d CR", nextTier.cost) else T("MAX LEVEL"),
-			if id == "tools" then View.amber else View.lilac
-	end
-	hud.showAction(title, control .. "  ·  " .. info, tint)
+	hud.showAction(nil)
+	hud.showStation(StationCard.get(id, Rules, dust.Value, toolLevel.Value, packLevel.Value, T, hudText), control)
 	hud.showAutoSweep(usingTouch(), autoEnabled)
 end
 
@@ -235,6 +234,8 @@ local function watchCharacter(character)
 	end
 	table.clear(characterConnections)
 	release()
+	table.clear(prompts)
+	station = nil
 	equipped = nil
 	autoEquipPending = true
 	local previousHumanoid
@@ -283,7 +284,8 @@ local function watchCharacter(character)
 end
 
 ProximityPromptService.PromptShown:Connect(function(prompt, input)
-	if prompt:GetAttribute("MissionStation") then
+	local id = prompt:GetAttribute("MissionStation")
+	if StationCard.supports(id) then
 		prompts[prompt] = input
 		action()
 	end
@@ -296,24 +298,21 @@ ProximityPromptService.PromptHidden:Connect(function(prompt)
 end)
 ProximityPromptService.PromptButtonHoldBegan:Connect(function(prompt, owner)
 	if prompt == station and owner == player then
-		hud.hold(prompt.HoldDuration)
+		hud.stationHold(prompt.HoldDuration)
 	end
 end)
 ProximityPromptService.PromptButtonHoldEnded:Connect(function(prompt, owner)
 	if prompt == station and owner == player then
-		hud.hold(nil)
+		hud.stationHold(nil)
 	end
 end)
 
 hud.action.InputBegan:Connect(function(input)
-	if pressedInput or (input.UserInputType ~= Enum.UserInputType.Touch and input.UserInputType ~= Enum.UserInputType.MouseButton1) then
+	if station or pressedInput or (input.UserInputType ~= Enum.UserInputType.Touch and input.UserInputType ~= Enum.UserInputType.MouseButton1) then
 		return
 	end
 	pressedInput = input
-	if station then
-		pressedStation = station
-		station:InputHoldBegin()
-	elseif equipped then
+	if equipped then
 		hud.hold(0)
 		start(equipped)
 	else
@@ -323,6 +322,14 @@ hud.action.InputBegan:Connect(function(input)
 			equipSweeper(humanoid)
 		end
 	end
+end)
+
+hud.stationButton.InputBegan:Connect(function(input)
+	if not station or pressedInput or (input.UserInputType ~= Enum.UserInputType.Touch and input.UserInputType ~= Enum.UserInputType.MouseButton1) then
+		return
+	end
+	pressedInput, pressedStation = input, station
+	pressedStation:InputHoldBegin()
 end)
 
 UserInputService.InputEnded:Connect(function(input)
@@ -363,6 +370,12 @@ for _, value in zoneProgress:GetChildren() do
 	watchProgress(value)
 end
 player:GetAttributeChangedSignal("MoonZoneIndex"):Connect(render)
+player.CharacterRemoving:Connect(function()
+	release()
+	table.clear(prompts)
+	station = nil
+	hud.showStation(nil)
+end)
 player.CharacterAdded:Connect(watchCharacter)
 if player.Character then
 	watchCharacter(player.Character)

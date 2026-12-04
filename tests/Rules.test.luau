@@ -480,6 +480,54 @@ local narrowSplit, narrowOffset = DispatchLayout.mobileStatus(340, 720, 0.71, tr
 assert(not narrowSplit and narrowOffset >= 122 + 44 + 8)
 print("Moon Sweepers dispatch and mobile status layout: all assertions passed")
 
+local StationCard = require("../src/client/StationCard")
+local function stationTranslate(source, ...)
+	return string.format(source, ...)
+end
+local function stationText(key, params)
+	if key == "hud.station.tool_details" then
+		return ("%s: %d"):format(params.name, params.tiles)
+	end
+	assert(key == "hud.station.capacity_details")
+	return ("%d → %d"):format(params.current, params.next)
+end
+local function station(id, cargo, tool, pack)
+	return StationCard.get(id, Rules, cargo, tool, pack, stationTranslate, stationText)
+end
+local toolUpgrade = station("tools", 0, 1, 1)
+assert(toolUpgrade.cost == ("%d CR"):format(Rules.Tools[2].cost))
+assert(toolUpgrade.detail == ("%s: %d"):format(Rules.Tools[2].name, Rules.Tools[2].tiles))
+local packUpgrade = station("storage", 0, 1, 1)
+assert(packUpgrade.cost == ("%d CR"):format(Rules.Packs[2].cost))
+assert(packUpgrade.detail == ("%d → %d"):format(Rules.Packs[1].capacity, Rules.Packs[2].capacity))
+local maxTool, maxPack = station("tools", 0, #Rules.Tools, 1), station("storage", 0, 1, #Rules.Packs)
+assert(maxTool.detail == "MAX LEVEL" and not maxTool.cost and maxPack.detail == "MAX LEVEL" and not maxPack.cost)
+assert(station("depot", 0, 1, 1).detail == "Cargo empty")
+assert(station("depot", 10, 1, 1).detail == "Convert cargo to credits" and not station("depot", 10, 1, 1).cost)
+assert(station("drone", 0, 1, 1).detail == "Kestrel Mk I" and not station("drone", 0, 1, 1).cost)
+for _, id in {"rebirth", "outfits", "dispatch"} do
+	assert(not StationCard.supports(id) and not station(id, 0, 1, 1))
+end
+for _, size in {{570, 260}, {780, 320}, {850, 355}, {390, 740}, {1280, 720}} do
+	local width, height = size[1], size[2]
+	local touch = width < 1000
+	local scale = math.clamp(math.min(width / 520, height / 470), 0.71, 1)
+	local hudRight = if touch then 9 + 316 * scale else 330
+	local hudBottom = if touch then DispatchLayout.mobileHudBottom(scale) else 207
+	local x, bottom, cardWidth, autoX, autoBottom, autoFits = StationCard.fit(width, height, touch, hudRight, hudBottom)
+	local top = bottom - StationCard.Height
+	local bannerX, bannerY, bannerWidth, bannerHeight = OnboardingLayout.fit(width, height, touch, hudBottom)
+	assert(cardWidth >= 190 and cardWidth <= 316 and x >= 12 and x + cardWidth <= width - 12)
+	assert(bottom <= height - 62 and (top >= hudBottom + 8 or x >= hudRight + 8))
+	assert(top >= bannerY + bannerHeight or x + cardWidth <= bannerX or x >= bannerX + bannerWidth)
+	assert(not touch or top >= DispatchLayout.buttonTop(true) + DispatchLayout.ButtonHeight)
+	if touch then
+		assert(autoFits)
+		assert(autoBottom <= top - 8 or autoX + 56 <= x - 8 or autoX - 56 >= x + cardWidth + 8)
+	end
+end
+print("Moon Sweepers station card prices and safe layout: all assertions passed")
+
 local tileSize = Rules.TileSize
 local _, _, uncut = RegolithTrail.style(4, 4, tileSize, 0)
 local partialWidth, partialDepth, partial = RegolithTrail.style(3, 4, tileSize, 0)

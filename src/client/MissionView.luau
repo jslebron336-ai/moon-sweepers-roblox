@@ -4,6 +4,8 @@ local T = require(ReplicatedStorage:WaitForChild("MoonSweepers"):WaitForChild("P
 local TweenService = game:GetService("TweenService")
 
 local DispatchLayout = require(script.Parent.DispatchLayout)
+local StationCard = require(script.Parent.StationCard)
+local StationView = require(script.Parent.StationView)
 local View = {}
 
 View.ice = Color3.fromRGB(112, 245, 223)
@@ -97,6 +99,7 @@ function View.create(playerGui, touch)
 		ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
 	})
 	local viewport = new("Frame", gui, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
+	local stationView = StationView.create(viewport)
 	local card = panel(viewport, 14, 12, 316, 195, navy, 15)
 	outline(card)
 	new("UIGradient", card, { Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 183, 224)), Rotation = 65 })
@@ -193,6 +196,8 @@ function View.create(playerGui, touch)
 	local sequence = 0
 	local roundAction = false
 	local statusText
+	local stationContent
+	local autoRequested = false
 	local function fitControls()
 		local size = viewport.AbsoluteSize
 		local split, statusOffset, statusFits = DispatchLayout.mobileStatus(size.X, size.Y, hudScale.Scale, action.Visible, touch and roundAction)
@@ -212,6 +217,30 @@ function View.create(playerGui, touch)
 			if split then -78 elseif action.Visible then -122 else -62)
 		cargoStatus.Position = UDim2.new(0.5, 0, 1, -statusOffset)
 		cargoStatus.Visible = statusText ~= nil and statusFits
+		autoSweep.Visible = autoRequested
+		playerGui:SetAttribute("CompactStationCard", stationContent ~= nil and touch and size.X < 660)
+		if not touch then
+			toast.Position = UDim2.new(0.5, 0, 1, if stationContent then -(68 + StationCard.Height + 8) else -132)
+		end
+		if stationContent then
+			local hudRight = if touch then 9 + 316 * hudScale.Scale else 330
+			local hudBottom = if touch then DispatchLayout.mobileHudBottom(hudScale.Scale) else 207
+			local x, bottom, width, autoX, autoBottom, autoFits = StationCard.fit(size.X, size.Y, touch, hudRight, hudBottom)
+			stationView.position(x, bottom, width)
+			autoSweep.Size = pos(112, 44)
+			autoSweep.Position = pos(autoX, autoBottom)
+			autoSweep.Visible = autoRequested and autoFits
+			local cargoBottom = bottom - StationCard.Height - 8
+			if autoSweep.Visible and math.abs(autoX - size.X / 2) < 147 then
+				cargoBottom = math.min(cargoBottom, autoBottom - 52)
+			end
+			cargoStatus.Position = pos(size.X / 2, cargoBottom)
+			cargoStatus.Visible = statusText ~= nil and cargoBottom >= 112
+				and (size.X / 2 - 83 >= hudRight + 8 or cargoBottom >= hudBottom + 36)
+			if touch then
+				toast.Visible = false
+			end
+		end
 	end
 	local function fit()
 		local size = viewport.AbsoluteSize
@@ -231,8 +260,6 @@ function View.create(playerGui, touch)
 				toast.Visible = false
 			end
 			toastMotion.Scale = toastScale
-		else
-			toast.Position = UDim2.new(0.5, 0, 1, -132)
 		end
 	end
 	viewport:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
@@ -247,15 +274,23 @@ function View.create(playerGui, touch)
 		gui = gui,
 		action = action,
 		autoSweep = autoSweep,
+		stationButton = stationView.button,
+		stationHold = stationView.hold,
+		showStation = function(content, hint)
+			stationContent = content
+			stationView.set(content, hint)
+			fitControls()
+		end,
 		cargoStatus = function(content)
 			statusText = content
 			cargoStatus.Text = content or ""
 			fitControls()
 		end,
 		showAutoSweep = function(visible, enabled)
-			autoSweep.Visible = visible
+			autoRequested = visible
 			autoSweep.Text = if enabled then "AUTO SWEEP: ON" else "AUTO SWEEP: OFF"
 			autoSweep.BackgroundColor3 = if enabled then Color3.fromRGB(39, 77, 71) else navy
+			fitControls()
 		end,
 		showAction = function(title, subtitle, tint, isSweep)
 			action.Visible = title ~= nil
@@ -306,7 +341,7 @@ function View.create(playerGui, touch)
 			end
 		end,
 		toast = function(title, detail, tint, glyph)
-			if not toastFits or (touch and gui:GetAttribute("OnboardingOwnsObjective")) then
+			if not toastFits or (touch and (stationContent or gui:GetAttribute("OnboardingOwnsObjective"))) then
 				return
 			end
 			sequence += 1

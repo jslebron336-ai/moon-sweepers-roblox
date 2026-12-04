@@ -122,7 +122,8 @@ local function button(parent, x, y, w, h, text, color, textColor, size)
 	return object
 end
 
-local gui = make("ScreenGui", player:WaitForChild("PlayerGui"), {
+local playerGui = player:WaitForChild("PlayerGui")
+local gui = make("ScreenGui", playerGui, {
 	Name = "Lunar Drone Bay", ResetOnSpawn = false, DisplayOrder = 10,
 	ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
 })
@@ -194,7 +195,7 @@ end
 local function update()
 	local owned = player:GetAttribute("DroneDeployed") == true
 	local hasFunds = credits.Value >= DroneConfig.Price
-	status.Visible = owned
+	status.Visible = owned and not playerGui:GetAttribute("CompactStationCard")
 	local full = dust.Value >= Rules.Packs[pack.Value].capacity
 	state.Text = if full then T("CARGO FULL • SELL AT DEPOT") else T("AUTO SWEEP ONLINE")
 	state.TextColor3 = if full then amber else ice
@@ -221,6 +222,7 @@ for _, value in {credits, dust, pack} do
 	value.Changed:Connect(update)
 end
 player:GetAttributeChangedSignal("DroneDeployed"):Connect(update)
+playerGui:GetAttributeChangedSignal("CompactStationCard"):Connect(update)
 player.CharacterAdded:Connect(function()
 	setOpen(false)
 end)
