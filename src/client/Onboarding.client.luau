@@ -28,7 +28,7 @@ local pack = inventory:WaitForChild("PackLevel")
 local tool = inventory:WaitForChild("ToolLevel")
 
 local view = View.create(gui, L)
-local stationNames = {Depot = "01 Depot", Tools = "02 Tools", Drones = "05 Drones"}
+local stationIds = {Depot = "depot", Tools = "tools", Drones = "drone"}
 local targetKey
 local stationPresentation
 local connections = {}
@@ -72,7 +72,7 @@ local function render()
 		params = {level = Rules.Zones[2].requiredTool}
 	end
 	view.update(step, #Steps.Order, L.t("onboarding." .. title), L.t("onboarding." .. detail, params))
-	player:SetAttribute("ObjectiveTarget", stationNames[targetKey])
+	player:SetAttribute("ObjectiveTarget", stationIds[targetKey])
 end
 
 for _, value in {dust, credits, pack, tool} do
@@ -83,9 +83,10 @@ table.insert(connections, gui:GetAttributeChangedSignal("MoveToSweep"):Connect(r
 table.insert(connections, UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(render))
 table.insert(connections, view.dismiss:Connect(finish))
 table.insert(connections, RunService.RenderStepped:Connect(function()
-	local stationName = stationNames[targetKey]
+	local stationId = stationIds[targetKey]
 	local target = targetKey and shared:GetAttribute("Onboarding" .. targetKey)
-	if stationName then
+	local stationMarkerActive = false
+	if stationId then
 		if not stationPresentation then
 			local module = script.Parent:FindFirstChild("StationPresentation") or shared:FindFirstChild("StationPresentation")
 			if module and module:IsA("ModuleScript") then
@@ -93,12 +94,13 @@ table.insert(connections, RunService.RenderStepped:Connect(function()
 			end
 		end
 		if stationPresentation and type(stationPresentation.waypointFor) == "function" then
-			local stationPosition = stationPresentation.waypointFor(stationName)
+			local stationPosition = stationPresentation.waypointFor(stationId)
 			if typeof(stationPosition) == "Vector3" then
 				target = stationPosition
+				stationMarkerActive = player:GetAttribute("MoonStationMarkerActive") == true
 			end
 		end
 	end
-	view.point(target, stationName ~= nil)
+	view.point(target, stationMarkerActive)
 end))
 render()

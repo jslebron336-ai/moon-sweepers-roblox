@@ -101,14 +101,14 @@ function View.create(gui, L)
 			header.Text = ("%s  ·  %d/%d"):format(L.t("onboarding.title"), step, total)
 			title.Text, detail.Text = objective, hint
 		end,
-		point = function(target, edgeOnly)
+		point = function(target, stationMarkerActive)
 			local camera = workspace.CurrentCamera
 			local size = root.AbsoluteSize
 			if not target or not camera or size.X < 90 or size.Y < 160 then
 				arrow.Visible = false
 				return
 			end
-			local point = camera:WorldToViewportPoint(target + Vector3.new(0, 2.6, 0))
+			local point, visible = camera:WorldToViewportPoint(target + Vector3.new(0, 2.6, 0))
 			local screen = Vector2.new(point.X, point.Y) - root.AbsolutePosition
 			local center = size / 2
 			local direction = (screen - center) * (if point.Z < 0 then -1 else 1)
@@ -123,7 +123,7 @@ function View.create(gui, L)
 			end
 			local onScreen = point.Z > 0 and screen.X >= 24 and screen.X <= size.X - 24
 				and screen.Y >= minY and screen.Y <= maxY
-			if onScreen and edgeOnly then
+			if visible and stationMarkerActive then
 				arrow.Visible = false
 				return
 			end
