@@ -6,7 +6,7 @@ local rgb = Color3.fromRGB
 local vec = Vector3.new
 local resolution = 4
 local rockMaterial = Enum.Material.Basalt
-local soilMaterial = Enum.Material.Ground
+local soilMaterial = Enum.Material.Snow
 local slateMaterial = Enum.Material.Slate
 
 function Landscape.light()
@@ -15,9 +15,9 @@ function Landscape.light()
 	Lighting.Brightness = 2.6
 	Lighting.GlobalShadows = true
 	Lighting.ShadowSoftness = 0.24
-	Lighting.Ambient = rgb(100, 98, 97)
-	Lighting.OutdoorAmbient = rgb(128, 125, 122)
-	Lighting.EnvironmentDiffuseScale = 0.22
+	Lighting.Ambient = rgb(126, 123, 124)
+	Lighting.OutdoorAmbient = rgb(163, 160, 163)
+	Lighting.EnvironmentDiffuseScale = 0.35
 	Lighting.EnvironmentSpecularScale = 0.30
 	Lighting.FogEnd = 100000
 
@@ -45,15 +45,15 @@ local function scenicBall(parent, name, size, frame, color, material)
 	p.Anchored = true
 	p.CanCollide = false
 	p.CanTouch = false
-	p.CanQuery = false
+	p:AddTag("MoonCameraObstruction")
 	p.Parent = parent
 	return p
 end
 
 function Landscape.ground(parent, zone, tileSize)
-	terrain:SetMaterialColor(rockMaterial, rgb(113, 110, 106))
-	terrain:SetMaterialColor(slateMaterial, rgb(143, 139, 134))
-	terrain:SetMaterialColor(soilMaterial, rgb(163, 158, 152))
+	terrain:SetMaterialColor(rockMaterial, rgb(139, 137, 140))
+	terrain:SetMaterialColor(slateMaterial, rgb(204, 202, 207))
+	terrain:SetMaterialColor(soilMaterial, rgb(236, 235, 238))
 
 	local definition = zone.definition
 	local centerX = definition.centerX

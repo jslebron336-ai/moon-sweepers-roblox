@@ -3,11 +3,13 @@ local RunService = game:GetService("RunService")
 
 local DroneConfig = require(game:GetService("ReplicatedStorage").MoonSweepers.DroneConfig)
 local DroneModel = require(script.Parent.DroneModel)
+local World = require(script.Parent.World)
 local DroneService = {}
 
 local STEP = 1 / 20
 
 function DroneService.start(shared, prompt, getPilot, collect)
+	local playerLocale = require(shared.PlayerLocale)
 	local shop = Instance.new("RemoteEvent")
 	shop.Name = "DroneShop"
 	local folder = Instance.new("Folder")
@@ -16,7 +18,7 @@ function DroneService.start(shared, prompt, getPilot, collect)
 	local deployed = {}
 
 	local function canVisit(root)
-		return (root.Position - prompt.Parent.Position).Magnitude <= prompt.MaxActivationDistance + 1
+		return World.nearTerminal(prompt, root.Position, prompt.MaxActivationDistance + 1)
 	end
 
 	prompt.Triggered:Connect(function(player)
@@ -28,11 +30,12 @@ function DroneService.start(shared, prompt, getPilot, collect)
 
 	shop.OnServerEvent:Connect(function(player)
 		local root, state = getPilot(player)
+		local T = playerLocale(player)
 		if not root or not canVisit(root) then
-			shop:FireClient(player, "ERROR", "RETURN TO THE DRONE BAY")
+			shop:FireClient(player, "ERROR", T("RETURN TO THE DRONE BAY"))
 			return
 		end
-		local balance, message = DroneConfig.purchase(state.credits.Value, deployed[player] ~= nil)
+		local balance, message = DroneConfig.purchase(state.credits.Value, deployed[player] ~= nil, T)
 		if message then
 			shop:FireClient(player, "ERROR", message)
 			return

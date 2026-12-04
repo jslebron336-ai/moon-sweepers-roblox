@@ -2,9 +2,12 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
+local ActionDock = require(script.Parent.ActionDock)
 
 local player = Players.LocalPlayer
-local remote = ReplicatedStorage:WaitForChild("MoonSweepers"):WaitForChild("MissionCalendar")
+local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
+local T = require(shared:WaitForChild("PlayerLocale"))(player)
+local remote = shared:WaitForChild("MissionCalendar")
 local rgb = Color3.fromRGB
 local navy, blue = rgb(18, 26, 43), rgb(35, 55, 77)
 local cyan, pale, muted = rgb(131, 232, 255), rgb(237, 247, 255), rgb(166, 192, 212)
@@ -40,20 +43,22 @@ local function button(parent, x, y, w, h, text)
 	return object
 end
 
-local screen = make("ScreenGui", player:WaitForChild("PlayerGui"), {
-	Name = "Lunar Dispatch", ResetOnSpawn = false, DisplayOrder = 8, ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
+local playerGui = player:WaitForChild("PlayerGui")
+local launcher, _, badge = ActionDock.add(playerGui, 1, "≡", T("MISSIONS"), cyan)
+local backdrop = make("ScreenGui", playerGui, {
+	Name = "Dispatch Backdrop", ResetOnSpawn = false, DisplayOrder = 10,
+	IgnoreGuiInset = true, ScreenInsets = Enum.ScreenInsets.None, ClipToDeviceSafeArea = false, Enabled = false,
+})
+make("Frame", backdrop, {
+	Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(4, 8, 19), BackgroundTransparency = 0.24,
+	BorderSizePixel = 0, Active = true,
+})
+local screen = make("ScreenGui", playerGui, {
+	Name = "Lunar Dispatch", ResetOnSpawn = false, DisplayOrder = 11,
+	ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets, Enabled = false,
 })
 local layout = make("Frame", screen, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
-local badge = button(layout, 0, 0, 110, 48, "DISPATCH")
-badge.AnchorPoint = Vector2.new(0.5, 0)
-badge.Position = UDim2.new(0.5, 0, 0, 8)
-make("UIStroke", badge, { Color = cyan, Transparency = 0.5 })
-
-local overlay = make("Frame", layout, {
-	Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(4, 8, 19), BackgroundTransparency = 0.24,
-	BorderSizePixel = 0, Active = true, Visible = false,
-})
-local card = make("Frame", overlay, {
+local card = make("Frame", layout, {
 	Size = UDim2.fromOffset(372, 302), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5),
 	BackgroundColor3 = navy, BorderSizePixel = 0,
 })
@@ -63,26 +68,26 @@ make("UIGradient", card, { Color = ColorSequence.new(pale, rgb(164, 195, 228)), 
 local scale = make("UIScale", card, { Scale = 1 })
 local function fit()
 	local view = layout.AbsoluteSize
-	scale.Scale = math.clamp(math.min((view.X - 20) / 372, (view.Y - 12) / 302), 0.5, 1)
+	scale.Scale = math.clamp(math.min((view.X - 20) / 372, (view.Y - 20) / 302), 0.25, 1)
 end
 layout:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 fit()
 
-label(card, 16, 9, 266, 20, "LUNAR OUTPOST / MISSION CONTROL", 11, cyan, true)
-label(card, 16, 28, 266, 32, "Lunar Dispatch", 25, pale, true)
+label(card, 16, 9, 266, 20, T("LUNAR OUTPOST / MISSION CONTROL"), 11, cyan, true)
+label(card, 16, 28, 266, 32, T("Lunar Dispatch"), 25, pale, true)
 local close = button(card, 306, 12, 52, 48, "×")
 close.TextSize = 24
-local dailyTab = button(card, 16, 68, 166, 44, "DAILY REWARD")
-local rankTab = button(card, 190, 68, 166, 44, "GLOBAL RANKS")
+local dailyTab = button(card, 16, 68, 166, 44, T("DAILY REWARD"))
+local rankTab = button(card, 190, 68, 166, 44, T("GLOBAL RANKS"))
 local daily = make("Frame", card, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
 local ranking = make("Frame", card, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false })
 
-local title = label(daily, 16, 120, 340, 34, "Connecting to Mission Control…", 19, pale, true)
+local title = label(daily, 16, 120, 340, 34, T("Connecting to Mission Control…"), 19, pale, true)
 local streak = label(daily, 16, 154, 340, 25, "", 13, gold, true)
 local detail = label(daily, 16, 181, 340, 27, "", 13, muted, false)
-local claim = button(daily, 16, 219, 340, 52, "LOADING")
-local countdown = label(daily, 16, 276, 340, 20, "Resets daily at 00:00 UTC", 11, muted, false)
-local boardTitle = label(ranking, 16, 116, 340, 27, "Lifetime lunar dust swept", 16, pale, true)
+local claim = button(daily, 16, 219, 340, 52, T("LOADING"))
+local countdown = label(daily, 16, 276, 340, 20, T("Resets daily at 00:00 UTC"), 11, muted, false)
+local boardTitle = label(ranking, 16, 116, 340, 27, T("Lifetime lunar dust swept"), 16, pale, true)
 local rows = {}
 for i = 1, 5 do
 	local y = 146 + (i - 1) * 25
@@ -93,7 +98,7 @@ for i = 1, 5 do
 	dust.TextXAlignment = Enum.TextXAlignment.Right
 	rows[i] = { name = name, dust = dust }
 end
-local lifetime = label(ranking, 16, 275, 340, 22, "Ranks refresh about once a minute", 11, muted, false)
+local lifetime = label(ranking, 16, 275, 340, 22, T("Ranks refresh about once a minute"), 11, muted, false)
 
 local reward, board, total
 local preview = false
@@ -109,35 +114,35 @@ end
 
 local function render()
 	local available = reward and not reward.claimed
-	badge.TextColor3 = if available then cyan else pale
+	badge.Visible = available == true
 	claim.Active = available == true and not waiting
 	claim.Interactable = claim.Active
 	claim.BackgroundColor3 = if claim.Active then cyan else blue
 	claim.TextColor3 = if claim.Active then navy else pale
 	if reward then
-		title.Text = if reward.claimed then ("+%d%% sale bonus active"):format(reward.bonus)
-			else ("Claim +%d%% on dust sales"):format(reward.bonus)
-		streak.Text = if reward.streak == 1 then "1 DAY STREAK" else ("%d DAY STREAK"):format(reward.streak)
-		detail.Text = if reward.claimed then "Sweep and sell before the daily reset."
-			else "Claim daily to build a streak and boost sales."
+		title.Text = if reward.claimed then T("+%d%% sale bonus active", reward.bonus)
+			else T("Claim +%d%% on dust sales", reward.bonus)
+		streak.Text = if reward.streak == 1 then T("1 DAY STREAK") else T("%d DAY STREAK", reward.streak)
+		detail.Text = if reward.claimed then T("Sweep and sell before the daily reset.")
+			else T("Claim daily to build a streak and boost sales.")
 	else
-		title.Text = if initialized then "Daily reward unavailable" else "Connecting to Mission Control…"
+		title.Text = if initialized then T("Daily reward unavailable") else T("Connecting to Mission Control…")
 		streak.Text = ""
-		detail.Text = if initialized then "Reopen Dispatch to retry." else ""
+		detail.Text = if initialized then T("Reopen Dispatch to retry.") else ""
 	end
-	claim.Text = if waiting then "CONTACTING OUTPOST…" elseif available then "CLAIM DAILY BONUS"
-		elseif reward then "CLAIMED TODAY" elseif initialized then "UNAVAILABLE" else "LOADING"
-	countdown.Text = if preview then "Studio preview • resets when this session ends" else "Resets daily at 00:00 UTC"
+	claim.Text = if waiting then T("CONTACTING OUTPOST…") elseif available then T("CLAIM DAILY BONUS")
+		elseif reward then T("CLAIMED TODAY") elseif initialized then T("UNAVAILABLE") else T("LOADING")
+	countdown.Text = if preview then T("Studio preview • resets when this session ends") else T("Resets daily at 00:00 UTC")
 
-	boardTitle.Text = if not board then "Global ranks unavailable"
-		elseif #board == 0 then "No pilots ranked yet" else "Lifetime lunar dust swept"
+	boardTitle.Text = if not board then T("Global ranks unavailable")
+		elseif #board == 0 then T("No pilots ranked yet") else T("Lifetime lunar dust swept")
 	for i, row in rows do
 		local entry = board and board[i]
-		row.name.Text = if entry then entry.name else "—"
+		row.name.Text = if not entry then "—" elseif entry.name then entry.name else T("Pilot %s", tostring(entry.id))
 		row.dust.Text = if entry then tostring(entry.dust) else ""
 	end
-	lifetime.Text = if preview then ("Studio preview • your dust: %d"):format(total or 0)
-		else ("Your dust: %d  /  refreshes about once a minute"):format(total or 0)
+	lifetime.Text = if preview then T("Studio preview • your dust: %d", total or 0)
+		else T("Your dust: %d  /  refreshes about once a minute", total or 0)
 end
 
 local request = 0
@@ -162,13 +167,13 @@ remote.OnClientEvent:Connect(function(nextReward, ranks, dust, isPreview)
 	render()
 end)
 
-badge.Activated:Connect(function()
-	if overlay.Visible then
+launcher.Activated:Connect(function()
+	if screen.Enabled then
 		return
 	end
 	backpackWasEnabled = StarterGui:GetCoreGuiEnabled(Enum.CoreGuiType.Backpack)
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
-	overlay.Visible = true
+	backdrop.Enabled, screen.Enabled = true, true
 	card.Position = UDim2.new(0.5, 0, 0.5, 7)
 	TweenService:Create(card, TweenInfo.new(0.17, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 		Position = UDim2.fromScale(0.5, 0.5),
@@ -176,7 +181,7 @@ badge.Activated:Connect(function()
 	send("open")
 end)
 close.Activated:Connect(function()
-	overlay.Visible = false
+	backdrop.Enabled, screen.Enabled = false, false
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, backpackWasEnabled)
 end)
 dailyTab.Activated:Connect(function()

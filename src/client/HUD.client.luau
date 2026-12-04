@@ -5,13 +5,17 @@ local UserInputService = game:GetService("UserInputService")
 
 local View = require(script.Parent.MissionView)
 local Feedback = require(script.Parent.MissionFeedback)
+local Navigation = require(script.Parent.Navigation)
+local ActionDock = require(script.Parent.ActionDock)
 local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
+local T = require(shared:WaitForChild("PlayerLocale"))(player)
 local Rules = require(shared:WaitForChild("Rules"))
+local Onboarding = require(shared:WaitForChild("Onboarding"))
 local sweep = shared:WaitForChild("Sweep")
+local skipOnboarding = shared:WaitForChild("SkipOnboarding")
 local notify = shared:WaitForChild("Notify")
-local totalTiles = shared:WaitForChild("TotalTiles")
-local cleanedTiles = shared:WaitForChild("CleanedTiles")
+local zoneProgress = shared:WaitForChild("ZoneProgress")
 local stats = player:WaitForChild("leaderstats", 30)
 if not stats then
 	warn("Moon Sweepers: HUD could not find leaderstats.")
@@ -28,7 +32,19 @@ local toolLevel = inventory:WaitForChild("ToolLevel")
 local packLevel = inventory:WaitForChild("PackLevel")
 
 local touch = UserInputService.TouchEnabled
-local hud = View.create(player:WaitForChild("PlayerGui"), touch)
+local playerGui = player:WaitForChild("PlayerGui")
+local hud = View.create(playerGui, touch)
+if touch then
+	task.spawn(require(script.Parent.MobileHotbar).mount, player, hud.viewport)
+end
+local shop = ActionDock.add(playerGui, 0, "¤", T("SHOP"), View.amber)
+local stationPicker = View.stationPicker(playerGui, function(step)
+	player:SetAttribute("MoonShopWaypoint", step)
+end)
+shop.Activated:Connect(stationPicker)
+hud.skip.Activated:Connect(function()
+	skipOnboarding:FireServer()
+end)
 local fx = Feedback.create()
 local equipped
 local activeTool
@@ -39,6 +55,8 @@ local prompts = {}
 local station
 local pressedInput
 local pressedStation
+local sweepInput
+local autoSweep = false
 local wasFull = false
 
 local function stop(tool)
@@ -58,7 +76,12 @@ local function start(tool)
 	local attempt = sequence
 	task.spawn(function()
 		while activeTool == tool and sequence == attempt do
-			sweep:FireServer()
+			if dust.Value >= Rules.Packs[packLevel.Value].capacity then
+				stop(tool)
+				break
+			end
+			local aim = player:GetAttribute("MoonLocalSweepAim")
+			sweep:FireServer(aim)
 			task.wait(Rules.SweepInterval + 0.03)
 		end
 	end)
@@ -80,7 +103,7 @@ local function action()
 	if root then
 		for prompt in prompts do
 			local parent = prompt.Parent
-			if parent and parent:IsA("BasePart") then
+			if parent and parent:IsA("BasePart") and (prompt:GetAttribute("MissionStation") ~= "depot" or dust.Value > 0) then
 				local gap = (parent.Position - root.Position).Magnitude
 				if not distance or gap < distance then
 					nearest, distance = prompt, gap
@@ -93,52 +116,89 @@ local function action()
 	end
 	station = nearest
 	if not station then
-		if touch then
-			hud.showAction(
-				if equipped then "HOLD TO SWEEP" else "EQUIP SWEEPER",
-				if equipped then "Collect dust as you move" else "Tap to get your tool ready",
-				View.ice)
-		else
-			hud.showAction(nil)
-		end
+		hud.showAction(nil)
 		return
 	end
 
 	local id = station:GetAttribute("MissionStation")
 	local input = prompts[station]
-	local control = if touch then "Hold to confirm"
-		elseif input == Enum.ProximityPromptInputType.Gamepad then "Hold " .. station.GamepadKeyCode.Name:gsub("^Button", "")
-		else "Hold " .. station.KeyboardKeyCode.Name
+	local control = if touch then T("Hold to confirm")
+		elseif input == Enum.ProximityPromptInputType.Gamepad then T("Hold %s", station.GamepadKeyCode.Name:gsub("^Button", ""))
+		else T("Hold %s", station.KeyboardKeyCode.Name)
 	local title, info, tint
 	if id == "depot" then
-		title, info, tint = "SELL DUST", if dust.Value > 0 then "Convert cargo to credits" else "Cargo empty", View.ice
+		title, info, tint = T("SELL DUST"), T("Convert cargo to credits"), View.ice
 	elseif id == "drone" then
-		title, info, tint = "OPEN DRONE BAY", "Kestrel Mk I", View.ice
+		title, info, tint = T("OPEN DRONE BAY"), T("Kestrel Mk I"), View.ice
 	else
 		local nextTier = if id == "tools" then Rules.Tools[toolLevel.Value + 1] else Rules.Packs[packLevel.Value + 1]
-		title = if id == "tools" then "UPGRADE SWEEPER" else "UPGRADE CARGO"
-		info, tint = if nextTier then ("%d CR"):format(nextTier.cost) else "MAX LEVEL",
+		title = if id == "tools" then T("UPGRADE SWEEPER") else T("UPGRADE CARGO")
+		info, tint = if nextTier then T("%d CR", nextTier.cost) else T("MAX LEVEL"),
 			if id == "tools" then View.amber else View.lilac
 	end
 	hud.showAction(title, control .. "  ·  " .. info, tint)
 end
 
+local function updateObjective()
+	local step = player:GetAttribute("MoonOnboarding")
+	local capacity = Rules.Packs[packLevel.Value].capacity
+	local number, instruction = Onboarding.objective(step, equipped ~= nil, dust.Value >= capacity)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local objectiveTarget = if number then shared:GetAttribute("Guide" .. step) else nil
+	local distance = if root and objectiveTarget then T("%d m", Navigation.distance(root.Position, objectiveTarget)) else ""
+	hud.showObjective(number, if instruction then T(instruction) else nil, T("Cargo %d/%d", dust.Value, capacity), distance)
+
+	local depot = shared:GetAttribute("GuideSell")
+	hud.showFull(if dust.Value < capacity then nil elseif root and depot
+		then T("%s · %d m", T("Cargo full"), Navigation.distance(root.Position, depot)) else T("Cargo full"))
+	local targetStep, target = Navigation.target(player)
+	local camera = workspace.CurrentCamera
+	if root and target and camera then
+		if player:GetAttribute("MoonShopWaypoint") and (target - root.Position).Magnitude < 6 then
+			player:SetAttribute("MoonShopWaypoint", nil)
+		end
+		local delta = target - root.Position
+		local forward = camera.CFrame.LookVector
+		local bearing = math.atan2(forward.X, -forward.Z)
+		local targetBearing = math.atan2(delta.X, -delta.Z)
+		local turn = math.deg((targetBearing - bearing + math.pi) % (2 * math.pi) - math.pi)
+		local directions = { "N", "E", "S", "W" }
+		local heading = math.round(bearing / (math.pi / 2))
+		hud.showCompass({ T(directions[(heading - 1) % 4 + 1]), T(directions[heading % 4 + 1]),
+			T(directions[(heading + 1) % 4 + 1]) }, turn, Navigation.icons[targetStep] .. " " .. T("%d m", Navigation.distance(root.Position, target)))
+	else
+		hud.showCompass(nil)
+	end
+end
+
+local function updateMobile()
+	local character = player.Character
+	local tool = character and character:FindFirstChildOfClass("Tool")
+	local hasRoom = dust.Value < Rules.Packs[packLevel.Value].capacity
+	hud.showMobile(character ~= nil and (not tool or equipped ~= nil), equipped ~= nil, hasRoom, autoSweep)
+end
+
 local function render()
 	local capacity = Rules.Packs[packLevel.Value].capacity
 	local full = dust.Value >= capacity
-	local instruction = if full then "02  /  Cargo full — return to the depot"
-		elseif credits.Value >= Rules.Tools[2].cost and toolLevel.Value == 1 then "03  /  Spend credits at the tools station"
-		elseif dust.Value > 0 then "01  /  Keep sweeping to fill your cargo"
-		elseif touch and not equipped then "01  /  Equip your sweeper and find dust"
-		elseif not equipped then "01  /  Equip your sweeper from the hotbar"
-		else "01  /  Hold your sweep action over dust"
-	hud.update(credits.Value, dust.Value, capacity, cleanedTiles.Value, totalTiles.Value,
-		Rules.Tools[toolLevel.Value].name .. ("  ·  PACK %02d"):format(packLevel.Value), instruction)
+	player:SetAttribute("MoonCargoFull", full)
+	local index = player:GetAttribute("MoonZoneIndex") or 1
+	local zone = Rules.Zones[index]
+	local progress = zoneProgress:FindFirstChild(tostring(index))
+	hud.update(credits.Value, dust.Value, capacity, progress and progress.Value or 0,
+		progress and progress:GetAttribute("Total") or zone.columns * zone.rows,
+		T("%s  ·  PACK %02d", T(Rules.Tools[toolLevel.Value].name), packLevel.Value), T(zone.name:upper()))
 	if full and not wasFull then
 		fx.sound("full")
-		hud.toast("Cargo full", "Return to 01 Depot to turn dust into credits.", View.amber, "!")
 	end
 	wasFull = full
+	if full then
+		stop(activeTool)
+	elseif autoSweep or sweepInput then
+		start(equipped)
+	end
+	updateObjective()
+	updateMobile()
 	action()
 end
 
@@ -151,7 +211,9 @@ local function bind(tool)
 			start(tool)
 		end),
 		tool.Deactivated:Connect(function()
-			stop(tool)
+			if not autoSweep and not sweepInput then
+				stop(tool)
+			end
 		end),
 		tool.Destroying:Connect(function()
 			stop(tool)
@@ -169,11 +231,15 @@ local function watchCharacter(character)
 	end
 	table.clear(characterConnections)
 	release()
+	stop(activeTool)
+	sweepInput, autoSweep = nil, false
 	equipped = nil
 	local function added(child)
 		bind(child)
 		if bindings[child] then
 			equipped = child
+		end
+		if child:IsA("Tool") then
 			render()
 		end
 	end
@@ -182,6 +248,9 @@ local function watchCharacter(character)
 		if child == equipped then
 			stop(equipped)
 			equipped = nil
+			sweepInput, autoSweep = nil, false
+		end
+		if child:IsA("Tool") then
 			render()
 		end
 	end))
@@ -222,8 +291,16 @@ hud.action.InputBegan:Connect(function(input)
 	if station then
 		pressedStation = station
 		station:InputHoldBegin()
-	elseif equipped then
-		hud.hold(0)
+	end
+end)
+
+hud.sweep.InputBegan:Connect(function(input)
+	if not hud.sweep.Interactable or sweepInput
+		or (input.UserInputType ~= Enum.UserInputType.Touch and input.UserInputType ~= Enum.UserInputType.MouseButton1) then
+		return
+	end
+	sweepInput = input
+	if equipped then
 		start(equipped)
 	else
 		local character = player.Character
@@ -239,20 +316,59 @@ hud.action.InputBegan:Connect(function(input)
 		end
 	end
 end)
+hud.auto.Activated:Connect(function()
+	if not equipped then
+		return
+	end
+	autoSweep = not autoSweep
+	if autoSweep then
+		start(equipped)
+	elseif not sweepInput then
+		stop(activeTool)
+	end
+	updateMobile()
+end)
 
 UserInputService.InputEnded:Connect(function(input)
 	if input == pressedInput then
 		release()
 	end
+	if input == sweepInput then
+		sweepInput = nil
+		if not autoSweep then
+			stop(activeTool)
+		end
+	end
 end)
-UserInputService.WindowFocusReleased:Connect(release)
-for _, value in { dust, credits, packLevel, toolLevel, cleanedTiles, totalTiles } do
+UserInputService.WindowFocusReleased:Connect(function()
+	release()
+	sweepInput, autoSweep = nil, false
+	stop(activeTool)
+	updateMobile()
+end)
+for _, value in { dust, credits, packLevel, toolLevel } do
 	value.Changed:Connect(render)
 end
+local function watchProgress(value)
+	value.Changed:Connect(render)
+	value:GetAttributeChangedSignal("Total"):Connect(render)
+	render()
+end
+zoneProgress.ChildAdded:Connect(watchProgress)
+for _, value in zoneProgress:GetChildren() do
+	watchProgress(value)
+end
+player:GetAttributeChangedSignal("MoonZoneIndex"):Connect(render)
+player:GetAttributeChangedSignal("MoonOnboarding"):Connect(render)
 player.CharacterAdded:Connect(watchCharacter)
 if player.Character then
 	watchCharacter(player.Character)
 end
+task.spawn(function()
+	while task.wait(0.2) do
+		updateObjective()
+	end
+end)
 
 sweep.OnClientEvent:Connect(function(position)
 	fx.sweep(position)
@@ -262,18 +378,20 @@ notify.OnClientEvent:Connect(function(message, kind, amount, position, friendBon
 		fx.sale(position)
 		local bonuses = {}
 		if friendBonus > 0 then
-			table.insert(bonuses, ("Friend bonus   +%d%%"):format(friendBonus))
+			table.insert(bonuses, T("Friend bonus   +%d%%", friendBonus))
 		end
 		if dailyBonus and dailyBonus > 0 then
-			table.insert(bonuses, ("Daily bonus   +%d%%"):format(dailyBonus))
+			table.insert(bonuses, T("Daily bonus   +%d%%", dailyBonus))
 		end
-		local detail = if #bonuses > 0 then table.concat(bonuses, "  /  ") else "Lunar dust transferred to depot."
-		hud.toast(("Shipment sent   +%d CR"):format(amount), detail, View.ice, "¤")
+		local detail = if #bonuses > 0 then table.concat(bonuses, "  /  ") else T("Lunar dust transferred to depot.")
+		hud.toast(T("Shipment sent   +%d CR", amount), detail, View.ice, "¤")
 	elseif kind == "upgrade" then
 		fx.sound("upgrade")
-		hud.toast("Upgrade installed", message, View.lilac, "↑")
+		hud.toast(T("Upgrade installed"), message, View.lilac, "↑")
+	elseif kind == "zone" then
+		hud.toast(T("Zone complete"), message, View.amber, "★")
 	else
-		hud.toast("Outpost relay", message, View.ice, "•")
+		hud.toast(T("Outpost relay"), message, View.ice, "•")
 	end
 end)
 render()

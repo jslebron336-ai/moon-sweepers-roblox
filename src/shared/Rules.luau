@@ -4,14 +4,22 @@ local Rules = {}
 Rules.TileSize = 8
 Rules.SweepInterval = 0.3
 Rules.RebirthBonus = 0.5
+Rules.DepotAutoSellRadius = 8
+Rules.PlayableGroundY = 2
+Rules.DustKgPerUnit = 0.1
+Rules.MetresPerStud = 0.28
+
+function Rules.zoneCompletionReward(zone: { dustValue: number }): number
+	return 10 * zone.dustValue
+end
 
 Rules.Tools = {
 	{ name = "Toothbrush", cost = 0, tiles = 1, reach = 9 },
-	{ name = "Dust Broom", cost = 40, tiles = 3, reach = 13 },
-	{ name = "Lunar Vacuum", cost = 180, tiles = 7, reach = 19 },
+	{ name = "Dust Broom", cost = 40, tiles = 3, reach = 13, pattern = "Fan", spread = 0.5 },
+	{ name = "Lunar Vacuum", cost = 180, tiles = 7, reach = 19, pattern = "Pull" },
 	{ name = "Magnet Rake", cost = 650, tiles = 10, reach = 23 },
 	{ name = "Plasma Broom", cost = 1250, tiles = 13, reach = 27 },
-	{ name = "Quake Roller", cost = 2100, tiles = 17, reach = 31 },
+	{ name = "Sweeper Cart", cost = 2100, tiles = 17, reach = 31, pattern = "Strip", spread = 9, speedBonus = 6 },
 	{ name = "Ion Sweeper", cost = 3200, tiles = 22, reach = 36 },
 }
 
@@ -33,18 +41,111 @@ Rules.Zones = {
 	},
 	{
 		name = "Glacier Rift", dustName = "Frost dust", requiredTool = 3, dustValue = 3,
-		centerX = -245, firstRowZ = 14, columns = 13, rows = 9, gateX = -42,
+		centerX = -245, firstRowZ = 14, columns = 13, rows = 9, gateX = -68,
 		accent = { 103, 203, 255 }, material = "Ice",
 	},
 	{
 		name = "Ember Basin", dustName = "Ember dust", requiredTool = 5, dustValue = 5,
-		centerX = 245, firstRowZ = 14, columns = 15, rows = 10, gateX = 42,
+		centerX = 245, firstRowZ = 14, columns = 15, rows = 10, gateX = 68,
 		accent = { 255, 139, 90 }, material = "Sandstone",
 	},
 }
 
 function Rules.canEnterZone(toolLevel: number, zone: { requiredTool: number }): boolean
 	return toolLevel >= zone.requiredTool
+end
+
+Rules.Buildables = {
+	Sweeper = { name = "Auto-Sweeper", price = 24, capacity = 8, reach = 20 },
+	Catcher = { name = "Capsule Catcher", price = 14, capacity = 32, reach = 0 },
+}
+Rules.BuildOrder = { "Sweeper", "Catcher" }
+Rules.BuildLimit = 12
+Rules.BuildReach = 24
+Rules.CapsuleReach = 48
+
+export type Build = { kind: string, zone: number, column: number, row: number, rotation: number }
+
+local function integerIn(value: unknown, min: number, max: number): boolean
+	return type(value) == "number" and value >= min and value <= max and value % 1 == 0
+end
+
+function Rules.buildPosition(zoneIndex: number, column: number, row: number): (number?, number?)
+	local zone = Rules.Zones[zoneIndex]
+	if not zone or not integerIn(column, 1, zone.columns) or not integerIn(row, 0, zone.rows) then
+		return nil, nil
+	end
+	return zone.centerX + (column - (zone.columns + 1) / 2) * Rules.TileSize, zone.firstRowZ + (row - 1) * Rules.TileSize
+end
+
+function Rules.buildKey(zone: number, column: number, row: number): string
+	return string.format("%d:%d:%d", zone, column, row)
+end
+
+Rules.BuildPads = {} :: { [string]: { zone: number, column: number, row: number } }
+for index, zone in Rules.Zones do
+	local center = math.ceil(zone.columns / 2)
+	for _, row in { 0, 2, 5, 8 } do
+		for _, offset in { -3, 3 } do
+			local column = center + offset
+			Rules.BuildPads[Rules.buildKey(index, column, row)] = { zone = index, column = column, row = row }
+		end
+	end
+end
+
+function Rules.validBuild(build: any): boolean
+	return type(build) == "table" and type(build.kind) == "string" and Rules.Buildables[build.kind] ~= nil
+		and integerIn(build.zone, 1, #Rules.Zones) and integerIn(build.column, 1, Rules.Zones[build.zone].columns)
+		and integerIn(build.row, 0, Rules.Zones[build.zone].rows) and integerIn(build.rotation, 0, 3)
+		and Rules.BuildPads[Rules.buildKey(build.zone, build.column, build.row)] ~= nil
+end
+
+function Rules.validSavedBuilds(builds: any): boolean
+	if type(builds) ~= "table" or #builds > Rules.BuildLimit then
+		return false
+	end
+	local seen = {}
+	for index, build in builds do
+		if not integerIn(index, 1, #builds) or not Rules.validBuild(build) then
+			return false
+		end
+		local key = Rules.buildKey(build.zone, build.column, build.row)
+		if seen[key] then
+			return false
+		end
+		seen[key] = true
+	end
+	for index = 1, #builds do
+		if builds[index] == nil then
+			return false
+		end
+	end
+	return true
+end
+
+function Rules.buildCost(build: any, toolLevel: number, credits: number, count: number, occupied: boolean, translate: ((string, ...any) -> string)?): (number?, string?)
+	local function message(source)
+		return if translate then translate(source) else source
+	end
+	if not Rules.validBuild(build) then
+		return nil, message("Invalid build cell or rotation.")
+	elseif not Rules.canEnterZone(toolLevel, Rules.Zones[build.zone]) then
+		return nil, message("Unlock this zone before building.")
+	elseif occupied then
+		return nil, message("This cell already has a machine.")
+	elseif count >= Rules.BuildLimit then
+		return nil, message("Machine limit reached.")
+	end
+	local price = Rules.Buildables[build.kind].price
+	if credits < price then
+		return nil, (translate or string.format)("You need %d CR.", price)
+	end
+	return price, nil
+end
+
+function Rules.transferDust(source: number, target: number, capacity: number): (number, number, number)
+	local moved = math.min(source, math.max(0, capacity - target))
+	return source - moved, target + moved, moved
 end
 
 function Rules.collect(dust: number, capacity: number, tileDust: number): number
@@ -83,13 +184,13 @@ function Rules.rebirth(toolLevel: number, rebirths: number): RebirthReset?
 	return { credits = 0, dust = 0, cargoValue = 0, toolLevel = 1, packLevel = 1, rebirths = rebirths + 1 }
 end
 
-function Rules.purchase(level: number, credits: number, upgrades: {{ cost: number }}): (number, number, string?)
+function Rules.purchase(level: number, credits: number, upgrades: {{ cost: number }}, format: ((string, ...any) -> string)?): (number, number, string?)
 	local nextUpgrade = upgrades[level + 1]
 	if not nextUpgrade then
-		return level, credits, "MAX LEVEL"
+		return level, credits, if format then format("MAX LEVEL") else "MAX LEVEL"
 	end
 	if credits < nextUpgrade.cost then
-		return level, credits, string.format("NEED %d MORE CR", nextUpgrade.cost - credits)
+		return level, credits, (format or string.format)("NEED %d MORE CR", nextUpgrade.cost - credits)
 	end
 	return level + 1, credits - nextUpgrade.cost, nil
 end

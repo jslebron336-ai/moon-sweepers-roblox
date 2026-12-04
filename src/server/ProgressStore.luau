@@ -1,6 +1,9 @@
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
-local Rules = require(game:GetService("ReplicatedStorage"):WaitForChild("MoonSweepers"):WaitForChild("Rules"))
+local shared = game:GetService("ReplicatedStorage"):WaitForChild("MoonSweepers")
+local Rules = require(shared:WaitForChild("Rules"))
+local CameraConfig = require(shared:WaitForChild("CameraConfig"))
+local MoonSlots = require(shared.MoonSlots)
 local SaveData = require(script.Parent.SaveData)
 
 local STORE_NAME = "MoonSweepersProgress"
@@ -8,7 +11,7 @@ local MAX_ATTEMPTS = 3
 local ProgressStore = {}
 
 local function decode(raw)
-	return SaveData.decode(raw, #Rules.Tools, #Rules.Packs)
+	return SaveData.decode(raw, #Rules.Tools, #Rules.Packs, Rules.validSavedBuilds, CameraConfig.validMode)
 end
 
 local function retry(operation)
@@ -28,8 +31,8 @@ local function retry(operation)
 	return false, lastError
 end
 
-function ProgressStore.load(userId)
-	local key = "player_" .. userId
+function ProgressStore.load(userId, slot)
+	local key = MoonSlots.key(userId, slot)
 	local ok, raw = retry(function(store)
 		return store:GetAsync(key)
 	end)
@@ -41,17 +44,20 @@ function ProgressStore.load(userId)
 	return { key = key, saved = profile }
 end
 
-local function sameProgress(profile, credits, toolLevel, packLevel, rebirths)
+local function sameProgress(profile, credits, toolLevel, packLevel, rebirths, builds, cameraMode, onboardingSkipped)
 	return profile.credits == credits and profile.toolLevel == toolLevel and profile.packLevel == packLevel and profile.rebirths == rebirths
+		and SaveData.sameBuilds(profile.builds, builds)
+		and profile.cameraMode == cameraMode
+		and profile.onboardingSkipped == onboardingSkipped
 end
 
-function ProgressStore.save(session, credits, toolLevel, packLevel, rebirths)
+function ProgressStore.save(session, credits, toolLevel, packLevel, rebirths, builds, cameraMode, onboardingSkipped)
 	local saved = session.saved
 	if not session.pending then
-		if sameProgress(saved, credits, toolLevel, packLevel, rebirths) then
+		if sameProgress(saved, credits, toolLevel, packLevel, rebirths, builds, cameraMode, onboardingSkipped) then
 			return "saved"
 		end
-		session.pending = SaveData.encode(credits, toolLevel, packLevel, HttpService:GenerateGUID(false), rebirths)
+		session.pending = SaveData.encode(credits, toolLevel, packLevel, HttpService:GenerateGUID(false), rebirths, builds, cameraMode, onboardingSkipped)
 	end
 
 	local pending = session.pending
@@ -75,7 +81,7 @@ function ProgressStore.save(session, credits, toolLevel, packLevel, rebirths)
 
 	session.saved = pending
 	session.pending = nil
-	if not sameProgress(pending, credits, toolLevel, packLevel, rebirths) then
+	if not sameProgress(pending, credits, toolLevel, packLevel, rebirths, builds, cameraMode, onboardingSkipped) then
 		return "behind"
 	end
 	return "saved"
