@@ -6,6 +6,7 @@ local TweenService = game:GetService("TweenService")
 
 local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
+local T = require(shared:WaitForChild("PlayerLocale"))(player)
 local Config = require(shared:WaitForChild("CosmeticsConfig"))
 local remote = shared:WaitForChild("CosmeticsShop")
 local preview = remote:GetAttribute("StudioPreview")
@@ -53,10 +54,10 @@ local function button(parent, x, y, width, height, title)
 end
 
 local screen = make("ScreenGui", player:WaitForChild("PlayerGui"), {
-	Name = "Lunar Outfitters", ResetOnSpawn = false, DisplayOrder = 9, ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
+	Name = T("Lunar Outfitters"), ResetOnSpawn = false, DisplayOrder = 9, ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
 })
 local layout = make("Frame", screen, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
-local launcher = button(layout, 0, 0, 110, 48, "OUTFITS")
+local launcher = button(layout, 0, 0, 110, 48, T("OUTFITS"))
 launcher.AnchorPoint = Vector2.new(1, 0)
 make("UIStroke", launcher, { Color = cyan, Transparency = 0.45 })
 
@@ -79,8 +80,8 @@ end
 layout:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 fit()
 
-label(card, 16, 12, 265, 20, "LUNAR OUTPOST / COSMETICS", 11, cyan, true)
-label(card, 16, 32, 265, 32, "Lunar Outfitters", 25, white, true)
+label(card, 16, 12, 265, 20, T("LUNAR OUTPOST / COSMETICS"), 11, cyan, true)
+label(card, 16, 32, 265, 32, T("Lunar Outfitters"), 25, white, true)
 local close = button(card, 310, 14, 52, 48, "×")
 close.TextSize = 25
 
@@ -98,8 +99,8 @@ local function item(y, icon, tint, name, detail)
 	local description = label(tile, 62, 39, 171, 27, detail, 12, white, false)
 	return button(tile, 234, 15, 103, 50, ""), description
 end
-local goldButton, goldDetail = item(78, "AU", gold, "Lunar Gold Trim", "Permanent suit glow")
-local dustButton, dustDetail = item(168, "SD", violet, "Stardust Wake", ("%d min • visual trail"):format(Config.StardustMinutes))
+local goldButton, goldDetail = item(78, "AU", gold, T("Lunar Gold Trim"), T("Permanent suit glow"))
+local dustButton, dustDetail = item(168, "SD", violet, T("Stardust Wake"), T("%d min • visual trail", Config.StardustMinutes))
 local info = label(productList, 17, 255, 344, 28, "", 12, muted, false)
 
 local function showPrice(id, infoType, description, shortDetail)
@@ -109,20 +110,20 @@ local function showPrice(id, infoType, description, shortDetail)
 	task.spawn(function()
 		local ok, product = pcall(MarketplaceService.GetProductInfoAsync, MarketplaceService, id, infoType)
 		if ok and type(product.PriceInRobux) == "number" then
-			description.Text = ("%s • R$ %d"):format(shortDetail, product.PriceInRobux)
+			description.Text = T("%s • R$ %d", shortDetail, product.PriceInRobux)
 		end
 	end)
 end
-showPrice(Config.GoldSuitPassId, Enum.InfoType.GamePass, goldDetail, "Permanent")
-showPrice(Config.StardustProductId, Enum.InfoType.Product, dustDetail, ("%d min"):format(Config.StardustMinutes))
+showPrice(Config.GoldSuitPassId, Enum.InfoType.GamePass, goldDetail, T("Permanent"))
+showPrice(Config.StardustProductId, Enum.InfoType.Product, dustDetail, T("%d min", Config.StardustMinutes))
 
 local confirmation = make("Frame", card, {
 	Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false,
 })
 local previewTitle = label(confirmation, 17, 91, 340, 37, "", 20, white, true)
-label(confirmation, 17, 139, 340, 30, "Studio only. No Robux will be spent.", 14, muted, false)
-local cancel = button(confirmation, 16, 203, 134, 53, "BACK")
-local apply = button(confirmation, 162, 203, 200, 53, "APPLY PREVIEW")
+label(confirmation, 17, 139, 340, 30, T("Studio only. No Robux will be spent."), 14, muted, false)
+local cancel = button(confirmation, 16, 203, 134, 53, T("BACK"))
+local apply = button(confirmation, 162, 203, 200, 53, T("APPLY PREVIEW"))
 apply.BackgroundColor3 = cyan
 apply.TextColor3 = navy
 
@@ -134,10 +135,10 @@ local function render()
 	local left = math.max(0, (player:GetAttribute("LunarStardustUntil") or 0) - os.time())
 	local goldAvailable = preview or Config.configured(Config.GoldSuitPassId) or owned
 	local dustAvailable = preview or Config.configured(Config.StardustProductId)
-	goldButton.Text = if pending == "gold" then "WAITING…" elseif owned then (if wearing then "UNEQUIP" else "EQUIP")
-		elseif preview then "PREVIEW" elseif goldAvailable then "VIEW PASS" else "SOON"
-	dustButton.Text = if pending == "dust" then "WAITING…" elseif preview then "PREVIEW"
-		elseif dustAvailable then "VIEW PRODUCT" else "SOON"
+	goldButton.Text = if pending == "gold" then T("WAITING…") elseif owned then (if wearing then T("UNEQUIP") else T("EQUIP"))
+		elseif preview then T("PREVIEW") elseif goldAvailable then T("VIEW PASS") else T("SOON")
+	dustButton.Text = if pending == "dust" then T("WAITING…") elseif preview then T("PREVIEW")
+		elseif dustAvailable then T("VIEW PRODUCT") else T("SOON")
 	for _, data in { { goldButton, goldAvailable, gold }, { dustButton, dustAvailable, violet } } do
 		local control, available, color = table.unpack(data)
 		control.Interactable = available and pending == nil
@@ -145,9 +146,9 @@ local function render()
 		control.TextColor3 = if control.Interactable then navy else white
 	end
 	info.Text = if hint ~= "" then hint elseif preview and left <= 0 then "Studio preview • cosmetic only • no Robux"
-		elseif left > 0 then ("Stardust active • %d:%02d remaining"):format(math.floor(left / 60), left % 60)
-		elseif not goldAvailable and not dustAvailable then "Not configured • no purchases available"
-		else "Cosmetic only • no changes to sweep, cargo or credits"
+		elseif left > 0 then T("Stardust active • %d:%02d remaining", math.floor(left / 60), left % 60)
+		elseif not goldAvailable and not dustAvailable then T("Not configured • no purchases available")
+		else T("Cosmetic only • no changes to sweep, cargo or credits")
 end
 
 local function setOpen(open)
@@ -181,7 +182,7 @@ local function startRequest(key, timeout)
 	task.delay(timeout, function()
 		if current == request and pending then
 			pending = nil
-			hint = "Still waiting. Check back to see your cosmetics."
+			hint = T("Still waiting. Check back to see your cosmetics.")
 			render()
 		end
 	end)
@@ -196,7 +197,7 @@ local function choose(key)
 	elseif preview then
 		confirming = key
 		confirmation.Visible, productList.Visible = true, false
-		previewTitle.Text = if key == "gold" then "Preview Lunar Gold Trim?" else "Preview Stardust Wake?"
+		previewTitle.Text = if key == "gold" then T("Preview Lunar Gold Trim?") else T("Preview Stardust Wake?")
 	else
 		local id = if key == "gold" then Config.GoldSuitPassId else Config.StardustProductId
 		if not Config.configured(id) then
@@ -206,7 +207,7 @@ local function choose(key)
 		local prompt = if key == "gold" then MarketplaceService.PromptGamePassPurchase else MarketplaceService.PromptProductPurchase
 		if not pcall(prompt, MarketplaceService, player, id) then
 			pending = nil
-			hint = "Purchase prompt unavailable. Try again later."
+			hint = T("Purchase prompt unavailable. Try again later.")
 			render()
 		end
 	end

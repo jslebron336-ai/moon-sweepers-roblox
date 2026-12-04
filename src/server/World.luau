@@ -1,3 +1,8 @@
+local CollectionService = game:GetService("CollectionService")
+local shared = game:GetService("ReplicatedStorage"):WaitForChild("MoonSweepers")
+local Strings = require(shared.Strings)
+local translations = shared:WaitForChild("MoonTranslations")
+local Z = Strings.forLocale("zh-cn")
 local Landscape = require(script.Parent.Landscape)
 local LunarSky = require(script.Parent.LunarSky)
 local RegolithTrail = require(script.Parent.RegolithTrail)
@@ -29,7 +34,7 @@ local function part(parent, name, size, position, color, material)
 	return p
 end
 
-local function signLabel(surface, text, color, y, height, font)
+local function signLabel(surface, text, color, y, height, font, chinese)
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(0.92, height)
 	label.Position = UDim2.fromScale(0.04, y)
@@ -38,6 +43,10 @@ local function signLabel(surface, text, color, y, height, font)
 	label.TextScaled = true
 	label.Text = text
 	label.TextColor3 = color
+	label.RootLocalizationTable = translations
+	label:SetAttribute("MoonFormattedText", chinese ~= nil)
+	label:SetAttribute("MoonChineseText", chinese or Z(text))
+	CollectionService:AddTag(label, "MoonLocalized")
 	label.Parent = surface
 end
 
@@ -51,7 +60,7 @@ local function signPanel(surface, x, y, width, height, color)
 	return panel
 end
 
-local function sign(parent, title, accent, position, size, face, subtitle)
+local function sign(parent, title, accent, position, size, face, subtitle, chinese)
 	local board = part(parent, title, size, position, metal, Enum.Material.Metal)
 	board.CanCollide = false
 	local surface = Instance.new("SurfaceGui")
@@ -60,9 +69,9 @@ local function sign(parent, title, accent, position, size, face, subtitle)
 	surface.LightInfluence = 0
 	surface.Parent = board
 	local display = signPanel(surface, 0, 0, 1, 1, dark)
-	signLabel(display, title, accent, 0.075, subtitle and 0.5 or 0.85, Enum.Font.GothamBold)
+	signLabel(display, title, accent, 0.075, subtitle and 0.5 or 0.85, Enum.Font.GothamBold, chinese and chinese.title)
 	if subtitle then
-		signLabel(display, subtitle, Color3.fromRGB(222, 234, 246), 0.62, 0.27, Enum.Font.GothamMedium)
+		signLabel(display, subtitle, Color3.fromRGB(222, 234, 246), 0.62, 0.27, Enum.Font.GothamMedium, chinese and chinese.subtitle)
 	end
 
 	local backing = Instance.new("SurfaceGui")
@@ -76,6 +85,16 @@ local function sign(parent, title, accent, position, size, face, subtitle)
 		signPanel(rearPlate, (index + 0.025) / panels, 0.13, 0.95 / panels, 0.74, paintedMetal)
 	end
 	signPanel(rearPlate, 0.015, 0.07, 0.97, 0.035, accent:Lerp(paintedMetal, 0.68))
+end
+
+local function localizePrompt(prompt, action, title, chineseAction)
+	prompt.ActionText = action
+	prompt.ObjectText = title
+	prompt.RootLocalizationTable = translations
+	prompt:SetAttribute("MoonFormattedText", chineseAction ~= nil)
+	prompt:SetAttribute("MoonChineseAction", chineseAction or Z(action))
+	prompt:SetAttribute("MoonChineseText", Z(title))
+	CollectionService:AddTag(prompt, "MoonLocalized")
 end
 
 local function station(parent, x, title, action, accent, key, options)
@@ -104,10 +123,9 @@ local function station(parent, x, title, action, accent, key, options)
 		panel.CanCollide = false
 	end
 	sign(parent, title, accent, Vector3.new(x, 5.4, z), Vector3.new(options and 15 or 11, options and 3 or 2.2, 0.3),
-		nil, options and options.subtitle)
+		nil, options and options.subtitle, options and options.chinese)
 	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = action
-	prompt.ObjectText = title
+	localizePrompt(prompt, action, title)
 	prompt.KeyboardKeyCode = key
 	prompt.GamepadKeyCode = key == Enum.KeyCode.E and Enum.KeyCode.ButtonX or Enum.KeyCode.ButtonY
 	prompt.RequiresLineOfSight = false
@@ -117,7 +135,7 @@ local function station(parent, x, title, action, accent, key, options)
 	return prompt
 end
 
-local function airlock(parent, x, z, title, action, accent, face, subtitle)
+local function airlock(parent, x, z, title, action, accent, face, subtitle, chinese)
 	local threshold = part(parent, "Airlock threshold", Vector3.new(8, 0.12, 3.6), Vector3.new(x, 0.26, z), dark, Enum.Material.DiamondPlate)
 	threshold.CanCollide = false
 	for _, side in { -1, 1 } do
@@ -129,11 +147,10 @@ local function airlock(parent, x, z, title, action, accent, face, subtitle)
 	part(parent, "Airlock lintel", Vector3.new(6.8, 0.55, 1.2), Vector3.new(x, 5.9, z), metal, Enum.Material.Metal)
 	local barrier = part(parent, title, Vector3.new(5.2, 5.6, 0.35), Vector3.new(x, 2.7, z), accent, Enum.Material.Glass)
 	barrier.Transparency = 0.76
-	sign(parent, title, accent, Vector3.new(x, 7.55, z), Vector3.new(17, 2.7, 0.3), face, subtitle)
+	sign(parent, title, accent, Vector3.new(x, 7.55, z), Vector3.new(17, 2.7, 0.3), face, subtitle, chinese)
 
 	local prompt = Instance.new("ProximityPrompt")
-	prompt.ObjectText = title
-	prompt.ActionText = action
+	localizePrompt(prompt, action, title, chinese and chinese.action)
 	prompt.RequiresLineOfSight = false
 	prompt.MaxActivationDistance = 8
 	prompt.HoldDuration = 0.3
@@ -193,13 +210,17 @@ local function buildZone(moon, definition, tileSize)
 	if not starter then
 		local entryDetails = string.format("TOOL LV %d  /  %d CR PER UNIT", definition.requiredTool, definition.dustValue)
 		zone.entry = airlock(moon, definition.gateX, -3, definition.name:upper(),
-			string.format("Enter (Tool Lv %d)", definition.requiredTool), accent, Enum.NormalId.Front, entryDetails)
+			string.format("Enter (Tool Lv %d)", definition.requiredTool), accent, Enum.NormalId.Front, entryDetails, {
+				action = Z("Enter (Tool Lv %d)", definition.requiredTool),
+				subtitle = Z("TOOL LV %d  /  %d CR PER UNIT", definition.requiredTool, definition.dustValue),
+			})
 		zone.exit = airlock(field, centerX, firstRowZ - 16, "OUTPOST 07", "Return to depot", accent,
 			Enum.NormalId.Back, "RETURN AIRLOCK  /  DEPOT & UPGRADES")
 		zone.arrival = landing(centerX, firstRowZ - 10, 1)
 		zone.returnPoint = landing(definition.gateX, -9, -1)
 		sign(field, string.format("%s  /  %d CR PER UNIT", definition.dustName:upper(), definition.dustValue),
-			accent, Vector3.new(centerX, 4.3, firstRowZ - 1), Vector3.new(21, 1.6, 0.3), Enum.NormalId.Front)
+			accent, Vector3.new(centerX, 4.3, firstRowZ - 1), Vector3.new(21, 1.6, 0.3), Enum.NormalId.Front,
+			nil, { title = Z("%s  /  %d CR PER UNIT", Z(definition.dustName:upper()), definition.dustValue) })
 	end
 
 	local canvas, origin = dustSurface(field, definition, tileSize)
@@ -267,6 +288,7 @@ function World.build(tileSize, zoneDefinitions, rebirthBonus)
 	local pack = station(moon, 0, "03  STORAGE", "Upgrade backpack", lilac, Enum.KeyCode.E)
 	local rebirth = station(moon, 17, "04  REBIRTH", "Reset credits, gear & cargo", lime, Enum.KeyCode.E, {
 		subtitle = string.format("MAX TOOL REQUIRED  /  +%d%% BASE SALES", rebirthBonus * 100),
+		chinese = { subtitle = Z("MAX TOOL REQUIRED  /  +%d%% BASE SALES", rebirthBonus * 100) },
 		holdDuration = 1.5,
 	})
 	local drone = station(moon, 34, "05  DRONES", "Open drone bay", Color3.fromRGB(130, 227, 255), Enum.KeyCode.R)

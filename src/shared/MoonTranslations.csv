@@ -1,0 +1,116 @@
+Key,Source,Context,Example,zh-cn
+,OUTPOST 07   /   SURFACE OPERATIONS,,,07 号前哨站  /  月面作业
+,MOON SWEEPERS,,,月球清扫队
+,CREDITS,,,信用点
+,DUST CARGO,,,月尘货舱
+,CARGO FULL,,,货舱已满
+,SECTOR CLEAN,,,区域清扫进度
+,HOLD TO SWEEP,,,长按清扫
+,EQUIP SWEEPER,,,装备清扫工具
+,Collect dust as you move,,,边走边收集月尘
+,Tap to get your tool ready,,,点按装备工具
+,Hold to confirm,,,长按确认
+,SELL DUST,,,出售月尘
+,Convert cargo to credits,,,用月尘换取信用点
+,Cargo empty,,,货舱为空
+,OPEN DRONE BAY,,,打开无人机舱
+,UPGRADE SWEEPER,,,升级清扫工具
+,UPGRADE CARGO,,,升级背包
+,MAX LEVEL,,,已达最高等级
+,Cargo full,,,货舱已满
+,Return to 01 Depot to turn dust into credits.,,,回到 01 号仓库出售月尘。
+,Lunar dust transferred to depot.,,,月尘已交给仓库。
+,Upgrade installed,,,升级完成
+,Outpost relay,,,前哨站通知
+,01  /  Equip your sweeper and hold to collect dust,,,01  /  装备清扫工具，在月尘区长按清扫
+,"02  /  Fill your pack, then sell dust at 01 Depot",,,02  /  装满背包，再到 01 号仓库出售月尘
+,02  /  Sell your dust at 01 Depot,,,02  /  前往 01 号仓库出售月尘
+,03  /  Buy your first upgrade at 02 Tools,,,03  /  前往 02 号工具站购买首次升级
+,Toothbrush,,,牙刷
+,Dust Broom,,,除尘扫帚
+,Lunar Vacuum,,,月面吸尘器
+,Magnet Rake,,,磁力耙
+,Plasma Broom,,,等离子扫帚
+,Quake Roller,,,震动滚筒
+,Ion Sweeper,,,离子清扫器
+,OUTPOST FIELD,,,前哨站尘区
+,GLACIER RIFT,,,冰川裂谷
+,EMBER BASIN,,,余烬盆地
+,FROST DUST,,,冰霜尘
+,EMBER DUST,,,余烬尘
+,Equip and hold to sweep the lunar field,,,装备后长按清扫月面
+,DEPOT  /  NO DUST TO SELL,,,仓库  /  没有可出售的月尘
+,SWEEPER,,,清扫工具
+,BACKPACK,,,背包
+,REBIRTH LOCKED  /  UPGRADE YOUR TOOL TO MAX,,,转生尚未解锁  /  请将工具升至满级
+,LUNAR OUTPOST  /  07,,,月球前哨站  /  07
+,OUTPOST 07,,,07 号前哨站
+,01  DEPOT,,,01  仓库
+,02  TOOLS,,,02  工具站
+,03  STORAGE,,,03  背包站
+,04  REBIRTH,,,04  转生站
+,05  DRONES,,,05  无人机站
+,Sell lunar dust,,,出售月尘
+,Upgrade sweeper,,,升级清扫工具
+,Upgrade backpack,,,升级背包
+,"Reset credits, gear & cargo",,,重置信用点、装备和货舱
+,Open drone bay,,,打开无人机舱
+,Return to depot,,,返回仓库
+,RETURN AIRLOCK  /  DEPOT & UPGRADES,,,返回气闸  /  仓库和升级站
+,KESTREL MK I,,,红隼一型
+,Kestrel Mk I,,,红隼一型
+,AUTO SWEEP ONLINE,,,自动清扫已启动
+,OUTPOST 07 / DRONE BAY,,,07 号前哨站 / 无人机舱
+,Follows you and sweeps dust straight into your cargo.,,,跟随你，将扫到的月尘直接装入货舱。
+,One deployment per server visit.,,,每次进入服务器可部署一次。
+,CARGO FULL • SELL AT DEPOT,,,货舱已满 · 请到仓库出售
+,ALREADY DEPLOYED,,,已部署
+,DEPLOYING…,,,部署中…
+,RETURN TO THE DRONE BAY,,,请返回无人机舱
+,DRONE ALREADY DEPLOYED,,,无人机已部署
+,Lunar Dispatch,,,月面任务
+,DISPATCH,,,任务
+,LUNAR OUTPOST / MISSION CONTROL,,,月球前哨站 / 任务中心
+,DAILY REWARD,,,每日奖励
+,GLOBAL RANKS,,,全球排行
+,Connecting to Mission Control…,,,正在连接任务中心…
+,LOADING,,,加载中
+,UNAVAILABLE,,,暂不可用
+,Resets daily at 00:00 UTC,,,每日 UTC 00:00 重置
+,Lifetime lunar dust swept,,,累计清扫月尘
+,Ranks refresh about once a minute,,,排行约每分钟更新一次
+,1 DAY STREAK,,,连续签到 1 天
+,Sweep and sell before the daily reset.,,,请在每日重置前清扫并出售月尘。
+,Claim daily to build a streak and boost sales.,,,每天领取奖励，连续签到可提高出售收益。
+,Daily reward unavailable,,,每日奖励暂不可用
+,Reopen Dispatch to retry.,,,请重新打开任务界面再试。
+,CONTACTING OUTPOST…,,,正在联系前哨站…
+,CLAIM DAILY BONUS,,,领取每日加成
+,CLAIMED TODAY,,,今日已领取
+,Studio preview • resets when this session ends,,,Studio 预览 · 本次会话结束后重置
+,Global ranks unavailable,,,全球排行暂不可用
+,No pilots ranked yet,,,暂无玩家上榜
+,Lunar Outfitters,,,月球装备店
+,OUTFITS,,,外观
+,LUNAR OUTPOST / COSMETICS,,,月球前哨站 / 外观
+,Lunar Gold Trim,,,月面金色饰边
+,Permanent suit glow,,,永久服装光效
+,Permanent,,,永久
+,Stardust Wake,,,星尘尾迹
+,Studio only. No Robux will be spent.,,,仅限 Studio 预览，不会消耗 Robux。
+,BACK,,,返回
+,APPLY PREVIEW,,,应用预览
+,WAITING…,,,请稍候…
+,EQUIP,,,装备
+,UNEQUIP,,,卸下
+,PREVIEW,,,预览
+,VIEW PASS,,,查看通行证
+,VIEW PRODUCT,,,查看商品
+,SOON,,,即将推出
+,Studio preview • cosmetic only • no Robux,,,Studio 预览 · 仅外观 · 不消耗 Robux
+,Not configured • no purchases available,,,商店尚未配置 · 暂不可购买
+,"Cosmetic only • no changes to sweep, cargo or credits",,,仅改变外观，不影响清扫、货舱或信用点
+,Still waiting. Check back to see your cosmetics.,,,交易尚未完成，请稍后再查看外观。
+,Preview Lunar Gold Trim?,,,预览月面金色饰边？
+,Preview Stardust Wake?,,,预览星尘尾迹？
+,Purchase prompt unavailable. Try again later.,,,无法打开购买窗口，请稍后重试。

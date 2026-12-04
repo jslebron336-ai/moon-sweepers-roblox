@@ -83,13 +83,13 @@ function Rules.rebirth(toolLevel: number, rebirths: number): RebirthReset?
 	return { credits = 0, dust = 0, cargoValue = 0, toolLevel = 1, packLevel = 1, rebirths = rebirths + 1 }
 end
 
-function Rules.purchase(level: number, credits: number, upgrades: {{ cost: number }}): (number, number, string?)
+function Rules.purchase(level: number, credits: number, upgrades: {{ cost: number }}, format: ((string, ...any) -> string)?): (number, number, string?)
 	local nextUpgrade = upgrades[level + 1]
 	if not nextUpgrade then
-		return level, credits, "MAX LEVEL"
+		return level, credits, if format then format("MAX LEVEL") else "MAX LEVEL"
 	end
 	if credits < nextUpgrade.cost then
-		return level, credits, string.format("NEED %d MORE CR", nextUpgrade.cost - credits)
+		return level, credits, (format or string.format)("NEED %d MORE CR", nextUpgrade.cost - credits)
 	end
 	return level + 1, credits - nextUpgrade.cost, nil
 end

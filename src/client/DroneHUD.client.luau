@@ -6,6 +6,7 @@ local TweenService = game:GetService("TweenService")
 
 local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
+local T = require(shared:WaitForChild("PlayerLocale"))(player)
 local DroneConfig = require(shared:WaitForChild("DroneConfig"))
 local Rules = require(shared:WaitForChild("Rules"))
 local remote = shared:WaitForChild("DroneShop")
@@ -131,8 +132,8 @@ status.AnchorPoint = Vector2.new(1, 0)
 status.Visible = false
 make("UIStroke", status, {Color = line})
 droneIcon(status, 9, 9, 34)
-label(status, 53, 8, 132, 16, "KESTREL MK I", 12, white, true)
-local state = label(status, 53, 26, 132, 17, "AUTO SWEEP ONLINE", 10, ice, true)
+label(status, 53, 8, 132, 16, T("KESTREL MK I"), 12, white, true)
+local state = label(status, 53, 26, 132, 17, T("AUTO SWEEP ONLINE"), 10, ice, true)
 
 local veil = make("Frame", layout, {
 	Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(6, 12, 25),
@@ -147,11 +148,11 @@ make("UIGradient", card, {
 })
 local scale = make("UIScale", card, {Scale = 1})
 droneIcon(card, 17, 17, 50)
-label(card, 79, 16, 200, 18, "OUTPOST 07 / DRONE BAY", 11, ice, true)
-label(card, 79, 34, 220, 29, "Kestrel Mk I", 24, white, true)
+label(card, 79, 16, 200, 18, T("OUTPOST 07 / DRONE BAY"), 11, ice, true)
+label(card, 79, 34, 220, 29, T("Kestrel Mk I"), 24, white, true)
 local close = button(card, 282, 13, 54, 52, "×", blue, white, 25)
 
-local copy = label(card, 17, 75, 314, 40, "Follows you and sweeps dust straight into your cargo.", 14, white, false)
+local copy = label(card, 17, 75, 314, 40, T("Follows you and sweeps dust straight into your cargo."), 14, white, false)
 copy.TextWrapped = true
 copy.TextYAlignment = Enum.TextYAlignment.Top
 local function badge(x, text)
@@ -159,12 +160,12 @@ local function badge(x, text)
 	local tag = label(tile, 0, 0, 151, 33, text, 11, ice, true)
 	tag.TextXAlignment = Enum.TextXAlignment.Center
 end
-badge(17, ("%g s / SWEEP"):format(DroneConfig.SweepInterval))
-badge(182, ("%d STUD RANGE"):format(DroneConfig.reach))
+badge(17, T("%g s / SWEEP", DroneConfig.SweepInterval))
+badge(182, T("%d STUD RANGE", DroneConfig.reach))
 
 local balance = label(card, 17, 159, 315, 21, "", 13, white, true)
 local deploy = button(card, 17, 188, 316, 53, "", ice, navy, 15)
-local note = label(card, 17, 247, 316, 20, "One deployment per server visit.", 11, muted, false)
+local note = label(card, 17, 247, 316, 20, T("One deployment per server visit."), 11, muted, false)
 note.TextXAlignment = Enum.TextXAlignment.Center
 
 local chime = make("Sound", SoundService, {
@@ -192,12 +193,12 @@ local function update()
 	local hasFunds = credits.Value >= DroneConfig.Price
 	status.Visible = owned
 	local full = dust.Value >= Rules.Packs[pack.Value].capacity
-	state.Text = if full then "CARGO FULL • SELL AT DEPOT" else "AUTO SWEEP ONLINE"
+	state.Text = if full then T("CARGO FULL • SELL AT DEPOT") else T("AUTO SWEEP ONLINE")
 	state.TextColor3 = if full then amber else ice
-	balance.Text = ("BALANCE   %d CR"):format(credits.Value)
-	deploy.Text = if owned then "ALREADY DEPLOYED" elseif pending then "DEPLOYING…" elseif hasFunds
-		then ("DEPLOY   •   %d CR"):format(DroneConfig.Price)
-		else ("%d CR MORE NEEDED"):format(DroneConfig.Price - credits.Value)
+	balance.Text = T("BALANCE   %d CR", credits.Value)
+	deploy.Text = if owned then T("ALREADY DEPLOYED") elseif pending then T("DEPLOYING…") elseif hasFunds
+		then T("DEPLOY   •   %d CR", DroneConfig.Price)
+		else T("%d CR MORE NEEDED", DroneConfig.Price - credits.Value)
 	deploy.BackgroundColor3 = if owned or pending or not hasFunds then blue else ice
 	deploy.TextColor3 = if owned or pending or not hasFunds then white else navy
 end
@@ -240,7 +241,7 @@ end)
 
 remote.OnClientEvent:Connect(function(action, message)
 	if action == "OPEN" then
-		note.Text = "One deployment per server visit."
+		note.Text = T("One deployment per server visit.")
 		note.TextColor3 = muted
 		setOpen(true)
 	elseif action == "DEPLOYED" then

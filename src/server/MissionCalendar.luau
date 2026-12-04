@@ -44,7 +44,7 @@ function MissionCalendar.start(shared)
 						names[id] = name
 					end
 				end
-				table.insert(board, { name = names[id] or "Pilot " .. id, dust = entry.value })
+				table.insert(board, { name = names[id], id = id, dust = entry.value })
 			end
 		end
 		leaderboard = board
