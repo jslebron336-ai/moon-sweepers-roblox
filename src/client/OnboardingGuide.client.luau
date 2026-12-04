@@ -22,13 +22,13 @@ marker.CastShadow = false
 local destination = Instance.new("Attachment")
 destination.Parent = marker
 local waypoint = Instance.new("BillboardGui")
-local labelWidth, labelHeight = 166, 72
-waypoint.Size = UDim2.fromOffset(labelWidth, labelHeight)
+local fullWidth, fullHeight = Layout.waypointSize.X, Layout.waypointSize.Y
+waypoint.Size = UDim2.fromOffset(fullWidth, fullHeight)
 waypoint.StudsOffsetWorldSpace = Vector3.new(0, 3.2, 0)
 waypoint.AlwaysOnTop = true
 waypoint.Parent = marker
 local caption = Instance.new("TextLabel")
-caption.Size = UDim2.fromOffset(166, 31)
+caption.Size = UDim2.fromScale(1, 31 / fullHeight)
 caption.AutoLocalize = false
 caption:SetAttribute("Localized", true)
 caption.BackgroundColor3 = Color3.fromRGB(19, 34, 53)
@@ -46,18 +46,24 @@ stroke.Thickness = 1.5
 local round = Instance.new("UICorner")
 round.CornerRadius = UDim.new(0, 7)
 round.Parent = caption
+local arrowArea = Instance.new("Frame")
+local fullArrowPosition, fullArrowSize = UDim2.fromScale(0.5, 32 / fullHeight), UDim2.fromScale(38 / fullWidth, 38 / fullHeight)
+arrowArea.AnchorPoint = Vector2.new(0.5, 0)
+arrowArea.Position, arrowArea.Size = fullArrowPosition, fullArrowSize
+arrowArea.BackgroundTransparency = 1
+arrowArea.Parent = waypoint
 local arrow = Instance.new("ImageLabel")
-arrow.Size = UDim2.fromOffset(38, 30)
+arrow.Size = UDim2.fromScale(1, 30 / 38)
 arrow.AnchorPoint = Vector2.new(0.5, 0)
-arrow.Position = UDim2.new(0.5, 0, 0, 32)
+arrow.Position = UDim2.fromScale(0.5, 0)
 arrow.BackgroundTransparency = 1
 arrow.Image = "rbxasset://textures/ui/MenuBar/arrow_up.png"
 arrow.ImageColor3 = marker.Color
 arrow.Rotation = 180
 arrow.ScaleType = Enum.ScaleType.Fit
-arrow.Parent = waypoint
+arrow.Parent = arrowArea
 TweenService:Create(arrow, TweenInfo.new(0.55, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
-	Position = UDim2.new(0.5, 0, 0, 40),
+	Position = UDim2.fromScale(0.5, 8 / 38),
 }):Play()
 
 local origin, attachedRoot, attachedTarget
@@ -65,15 +71,30 @@ local obstacles = {}
 RunService:BindToRenderStep("MoonWaypointHudAvoidance", Enum.RenderPriority.Camera.Value + 2, function()
 	local camera = workspace.CurrentCamera
 	local offset = Vector2.zero
+	local width, height, showCaption = fullWidth, fullHeight, true
 	if marker.Parent and camera then
 		local projected, onScreen = camera:WorldToScreenPoint(marker.Position + waypoint.StudsOffsetWorldSpace)
 		if onScreen and projected.Z > 0 then
 			local safe = GuiService:GetInsetArea(Enum.ScreenInsets.CoreUISafeInsets)
 			HudOccluders.read(obstacles)
-			local x, y = Layout.waypointCenter(projected.X, projected.Y, labelWidth, labelHeight,
+			local x, y
+			x, y, width, height, showCaption = Layout.waypointPlacement(projected.X, projected.Y,
 				safe.Min.X, safe.Min.Y, safe.Max.X, safe.Max.Y, obstacles)
-			offset = Vector2.new((x - projected.X) / labelWidth, (projected.Y - y) / labelHeight)
+			offset = Vector2.new((x - projected.X) / width, (projected.Y - y) / height)
 		end
+	end
+	local size = UDim2.fromOffset(width, height)
+	if waypoint.Size ~= size then
+		waypoint.Size = size
+		local scale = width / fullWidth
+		textSize.MinTextSize = math.max(6, math.round(9 * scale))
+		textSize.MaxTextSize = math.round(21 * scale)
+		inset.PaddingLeft, inset.PaddingRight = UDim.new(0, 8 * scale), UDim.new(0, 8 * scale)
+	end
+	if caption.Visible ~= showCaption then
+		caption.Visible = showCaption
+		arrowArea.Position = if showCaption then fullArrowPosition else UDim2.fromScale(0.5, 0)
+		arrowArea.Size = if showCaption then fullArrowSize else UDim2.fromScale(1, 1)
 	end
 	if waypoint.SizeOffset ~= offset then
 		waypoint.SizeOffset = offset
