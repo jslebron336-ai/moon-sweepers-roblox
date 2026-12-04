@@ -1,10 +1,23 @@
+local LocalizationService = game:GetService("LocalizationService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
-local T = require(shared:WaitForChild("PlayerLocale"))(player)
+local stationText = script.Parent:FindFirstChild("StationText")
+local localization = shared:FindFirstChild("Localization")
+local L = localization and require(localization)
+local Strings = require(shared:WaitForChild("Strings"))
+local T = if stationText then require(stationText) else function(source, ...)
+	local override = RunService:IsStudio() and workspace:GetAttribute("MoonStudioLocale")
+	local locale = if type(override) == "string" then override else LocalizationService.RobloxLocaleId
+	if L then
+		local template = L.t(source, nil, locale)
+		return if select("#", ...) == 0 then template else string.format(template, ...)
+	end
+	return Strings.forLocale(locale)(source, ...)
+end
 local Rules = require(shared:WaitForChild("Rules"))
 local Stations = require(shared:WaitForChild("StationPresentation"))
 local dust = player:WaitForChild("leaderstats"):WaitForChild("Dust")
@@ -53,7 +66,7 @@ arrow.TextStrokeTransparency = 0.35
 arrow.TextScaled = true
 arrow.Parent = waypoint
 
-local lastPosition, lastName, lastDistance
+local lastPosition
 local function update()
 	local full = dust.Value >= Rules.Packs[packLevel.Value].capacity
 	local id = Stations.objectiveId(player:GetAttribute("ObjectiveTarget"), full, player:GetAttribute("MoonZoneIndex") or 1)
@@ -76,9 +89,9 @@ local function update()
 		name = T("DUST INTAKE")
 	end
 	local distance = math.round((root.Position - target).Magnitude)
-	if distance ~= lastDistance or name ~= lastName then
-		lastDistance, lastName = distance, name
-		caption.Text = name .. "\n" .. T("%d studs", distance)
+	local text = name .. "\n" .. T("%d studs", distance)
+	if caption.Text ~= text then
+		caption.Text = text
 	end
 end
 
