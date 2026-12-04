@@ -1,8 +1,11 @@
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local Layout = require(script.Parent.MissionLayout)
 local Navigation = require(script.Parent.Navigation)
 
 local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
 local T = require(script.Parent.HudLocale).translate
 local marker = Instance.new("Part")
 marker.Name = "Onboarding waypoint"
@@ -18,7 +21,8 @@ marker.CastShadow = false
 local destination = Instance.new("Attachment")
 destination.Parent = marker
 local waypoint = Instance.new("BillboardGui")
-waypoint.Size = UDim2.fromOffset(166, 72)
+local labelWidth, labelHeight = 166, 72
+waypoint.Size = UDim2.fromOffset(labelWidth, labelHeight)
 waypoint.StudsOffsetWorldSpace = Vector3.new(0, 3.2, 0)
 waypoint.AlwaysOnTop = true
 waypoint.Parent = marker
@@ -41,22 +45,43 @@ stroke.Thickness = 1.5
 local round = Instance.new("UICorner")
 round.CornerRadius = UDim.new(0, 7)
 round.Parent = caption
-local arrow = Instance.new("TextLabel")
-arrow.Size = UDim2.new(1, 0, 0, 30)
-arrow.Position = UDim2.fromOffset(0, 32)
+local arrow = Instance.new("ImageLabel")
+arrow.Size = UDim2.fromOffset(38, 30)
+arrow.AnchorPoint = Vector2.new(0.5, 0)
+arrow.Position = UDim2.new(0.5, 0, 0, 32)
 arrow.BackgroundTransparency = 1
-arrow.Text = "▼"
-arrow.Font = Enum.Font.GothamBold
-arrow.TextColor3 = marker.Color
-arrow.TextStrokeTransparency = 0.35
-arrow.TextScaled = true
+arrow.Image = "rbxasset://textures/ui/MenuBar/arrow_up.png"
+arrow.ImageColor3 = marker.Color
+arrow.Rotation = 180
+arrow.ScaleType = Enum.ScaleType.Fit
 arrow.Parent = waypoint
 TweenService:Create(arrow, TweenInfo.new(0.55, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
-	Position = UDim2.fromOffset(0, 40),
+	Position = UDim2.new(0.5, 0, 0, 40),
 }):Play()
 
 local origin, attachedRoot, attachedTarget
+local cargoPill
+RunService:BindToRenderStep("MoonWaypointCargoAvoidance", Enum.RenderPriority.Camera.Value + 2, function()
+	local camera = workspace.CurrentCamera
+	local lift = 0
+	if marker.Parent and camera and cargoPill and cargoPill.Visible then
+		local projected = camera:WorldToScreenPoint(marker.Position + waypoint.StudsOffsetWorldSpace)
+		if projected.Z > 0 then
+			local p, size = cargoPill.AbsolutePosition, cargoPill.AbsoluteSize
+			lift = Layout.waypointLift(projected.X - labelWidth / 2, projected.Y - labelHeight / 2,
+				labelWidth, labelHeight, p.X, p.Y, size.X, size.Y)
+		end
+	end
+	local offset = Vector2.new(0, lift / labelHeight)
+	if waypoint.SizeOffset ~= offset then
+		waypoint.SizeOffset = offset
+	end
+end)
+
 local function update()
+	if not cargoPill or not cargoPill.Parent then
+		cargoPill = playerGui:FindFirstChild(Layout.FullCargoName, true)
+	end
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local step, target = Navigation.target(player, root and root.Position)
@@ -64,7 +89,7 @@ local function update()
 		local label = if step == "Sell" then "Sell lunar dust" else Navigation.labels[step]
 		caption.Text = T("%s · %d m", T(label), Navigation.distance(root.Position, target))
 		local accent = if step == "Sell" then Color3.fromRGB(255, 209, 54) else marker.Color
-		arrow.TextColor3, stroke.Color = accent, accent
+		arrow.ImageColor3, stroke.Color = accent, accent
 	end
 	if root == attachedRoot and target == attachedTarget then
 		return

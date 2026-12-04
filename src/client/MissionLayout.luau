@@ -3,6 +3,7 @@ local Layout = {}
 Layout.Margin = 8
 Layout.DockWidth = 128
 Layout.DockRight = 10
+Layout.FullCargoName = "Full cargo capsule"
 
 function Layout.overlaps(x, y, width, height, otherX, otherY, otherWidth, otherHeight)
 	return width > 0 and height > 0 and otherWidth > 0 and otherHeight > 0
@@ -13,6 +14,13 @@ end
 function Layout.compassCenter(width, labelWidth, angle)
 	local travel = math.max(0, (width - labelWidth) / 2 - Layout.Margin)
 	return width / 2 + math.clamp(angle / 85, -1, 1) * travel
+end
+
+function Layout.waypointLift(x, y, width, height, cargoX, cargoY, cargoWidth, cargoHeight)
+	if Layout.overlaps(x, y, width, height, cargoX, cargoY, cargoWidth, cargoHeight) then
+		return y + height - cargoY + Layout.Margin
+	end
+	return 0
 end
 
 function Layout.dockGrid(available, touch, count)
