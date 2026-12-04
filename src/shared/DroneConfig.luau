@@ -6,12 +6,12 @@ local DroneConfig = {
 	tiles = 1,
 }
 
-function DroneConfig.purchase(credits: number, deployed: boolean): (number, string?)
+function DroneConfig.purchase(credits: number, deployed: boolean, format: ((string, ...any) -> string)?): (number, string?)
 	if deployed then
-		return credits, "DRONE ALREADY DEPLOYED"
+		return credits, if format then format("DRONE ALREADY DEPLOYED") else "DRONE ALREADY DEPLOYED"
 	end
 	if credits < DroneConfig.Price then
-		return credits, ("NEED %d MORE CR"):format(DroneConfig.Price - credits)
+		return credits, (format or string.format)("NEED %d MORE CR", DroneConfig.Price - credits)
 	end
 	return credits - DroneConfig.Price, nil
 end

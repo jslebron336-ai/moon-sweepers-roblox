@@ -6,6 +6,40 @@ local CosmeticsReceipts = require("../src/server/CosmeticsReceipts")
 local DroneConfig = require("../src/shared/DroneConfig")
 local FriendCache = require("../src/server/FriendCache")
 local RegolithTrail = require("../src/server/RegolithTrail")
+local Strings = require("../src/shared/Strings")
+local Onboarding = require("../src/shared/Onboarding")
+
+do
+	local en, zh = Strings.forLocale("en-us"), Strings.forLocale("ZH-CN")
+	assert(Strings.language("zh-tw") == "zh-cn")
+	assert(Strings.language("fr-fr") == "en")
+	assert(Strings.language(nil) == "en")
+	for source, translation in Strings.chinese do
+		assert(#source > 0 and #translation > 0 and en(source) == source and zh(source) == translation, source)
+		local args = {}
+		for spec in source:gmatch("%%[%d%.]*([%a])") do
+			table.insert(args, if spec == "s" then "test" else 12)
+		end
+		assert(pcall(zh, source, table.unpack(args)), source)
+	end
+	for _, tool in Rules.Tools do
+		assert(Strings.chinese[tool.name], tool.name)
+	end
+	for _, zone in Rules.Zones do
+		assert(Strings.chinese[zone.name:upper()], zone.name)
+	end
+	assert(zh("NEED %d MORE CR", 12) == "还差 12 信用点")
+	print("Moon Sweepers English and Chinese strings: all assertions passed")
+
+	local firstCost = Rules.Tools[2].cost
+	assert(Onboarding.step(1, 0, 0, 0, firstCost) == "Sweep")
+	assert(Onboarding.step(1, 0, 0, 1, firstCost) == "Sell")
+	assert(Onboarding.step(1, 0, 6, 0, firstCost) == "Sweep")
+	assert(Onboarding.step(1, 0, 44, 0, firstCost) == "Upgrade")
+	assert(Onboarding.step(2, 0, 4, 0, firstCost) == "Done")
+	assert(Onboarding.step(1, 1, 0, 0, firstCost) == "Done")
+	print("Moon Sweepers onboarding: all assertions passed")
+end
 
 local dust = 0
 local credits = 0
