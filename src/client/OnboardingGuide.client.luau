@@ -7,6 +7,7 @@ local Layout = require(script.Parent.MissionLayout)
 local Navigation = require(script.Parent.Navigation)
 
 local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
 local T = require(script.Parent.HudLocale).translate
 local marker = Instance.new("Part")
 marker.Name = "Onboarding waypoint"
@@ -76,7 +77,7 @@ RunService:BindToRenderStep("MoonWaypointHudAvoidance", Enum.RenderPriority.Came
 		local projected, onScreen = camera:WorldToScreenPoint(marker.Position + waypoint.StudsOffsetWorldSpace)
 		if onScreen and projected.Z > 0 then
 			local safe = GuiService:GetInsetArea(Enum.ScreenInsets.CoreUISafeInsets)
-			HudOccluders.read(obstacles)
+			HudOccluders.read(obstacles, playerGui)
 			local x, y
 			x, y, width, height, showCaption = Layout.waypointPlacement(projected.X, projected.Y,
 				safe.Min.X, safe.Min.Y, safe.Max.X, safe.Max.Y, obstacles)
