@@ -23,6 +23,11 @@ end
 local sweep = create("RemoteEvent", "Sweep", shared)
 local notify = create("RemoteEvent", "Notify", shared)
 local zones, depot, toolShop, packShop, rebirthStation, spawn, droneShop = World.build(Rules.TileSize, Rules.Zones, Rules.RebirthBonus)
+local firstZone = Rules.Zones[1]
+shared:SetAttribute("OnboardingDust", Vector3.new(firstZone.centerX, 1.2, firstZone.firstRowZ))
+shared:SetAttribute("OnboardingDepot", depot.Parent.Position)
+shared:SetAttribute("OnboardingTools", toolShop.Parent.Position)
+shared:SetAttribute("OnboardingDrones", droneShop.Parent.Position)
 local cleanedTiles = create("IntValue", "CleanedTiles", shared, 0)
 local totalTiles = 0
 for _, zone in zones do
@@ -211,7 +216,7 @@ local function addPlayer(player)
 		packLevel = create("IntValue", "PackLevel", inventory, profile and profile.packLevel or 1),
 		lastSweep = -math.huge,
 		session = session,
-		markFunnel = FunnelAnalytics.start(player, startedAt),
+		markFunnel = FunnelAnalytics.start(player, startedAt, not profile or profile.revision == ""),
 	}
 	players[player] = state
 	player.CharacterAdded:Connect(function(character)

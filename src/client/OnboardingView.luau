@@ -1,0 +1,111 @@
+local View = {}
+local ink = Color3.fromRGB(13, 24, 45)
+local ice = Color3.fromRGB(114, 249, 225)
+local white = Color3.fromRGB(242, 249, 255)
+local muted = Color3.fromRGB(184, 203, 222)
+local icons = {"✦", "¤", "↑", "◇", "≫"}
+
+local function new(class, parent, properties)
+	local instance = Instance.new(class)
+	for key, value in properties do
+		instance[key] = value
+	end
+	instance.Parent = parent
+	return instance
+end
+
+local function label(parent, class, position, size, font, textSize, textColor)
+	local object = new(class, parent, {
+		Position = position, Size = size, BackgroundTransparency = 1, Text = "",
+		Font = font, TextSize = textSize, TextColor3 = textColor, ZIndex = 6,
+	})
+	object:SetAttribute("Localized", true)
+	object.AutoLocalize = false
+	return object
+end
+
+function View.create(gui, L)
+	local root = new("Frame", gui, {
+		Name = "Onboarding", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 4,
+	})
+	root:SetAttribute("Localized", true)
+	local card = new("Frame", root, {BackgroundColor3 = ink, BackgroundTransparency = 0.04, ZIndex = 5})
+	new("UICorner", card, {CornerRadius = UDim.new(0, 12)})
+	new("UIStroke", card, {Color = ice, Transparency = 0.38})
+	local tile = new("Frame", card, {
+		Position = UDim2.fromOffset(10, 17), Size = UDim2.fromOffset(42, 42),
+		BackgroundColor3 = Color3.fromRGB(32, 65, 79), ZIndex = 6,
+	})
+	new("UICorner", tile, {CornerRadius = UDim.new(0, 10)})
+	local icon = label(tile, "TextLabel", UDim2.fromOffset(0, 0), UDim2.fromScale(1, 1), Enum.Font.GothamBold, 24, ice)
+	icon.ZIndex = 7
+	local header = label(card, "TextLabel", UDim2.fromOffset(62, 6), UDim2.new(1, -111, 0, 14), Enum.Font.GothamBold, 10, ice)
+	local title = label(card, "TextLabel", UDim2.fromOffset(62, 22), UDim2.new(1, -111, 0, 19), Enum.Font.GothamBold, 16, white)
+	local detail = label(card, "TextLabel", UDim2.fromOffset(62, 42), UDim2.new(1, -75, 0, 30), Enum.Font.GothamMedium, 12, muted)
+	header.TextXAlignment, title.TextXAlignment, detail.TextXAlignment = Enum.TextXAlignment.Left, Enum.TextXAlignment.Left, Enum.TextXAlignment.Left
+	detail.TextWrapped = true
+	detail.TextYAlignment = Enum.TextYAlignment.Top
+	local close = label(card, "TextButton", UDim2.new(1, -46, 0, 0), UDim2.fromOffset(44, 44), Enum.Font.GothamMedium, 21, muted)
+	close.Text = L.t("onboarding.dismiss")
+	local arrow = label(root, "TextLabel", UDim2.fromOffset(0, 0), UDim2.fromOffset(34, 34), Enum.Font.GothamBold, 21, ink)
+	arrow.AnchorPoint = Vector2.new(0.5, 0.5)
+	arrow.BackgroundTransparency = 0
+	arrow.BackgroundColor3 = ice
+	arrow.Text = "▲"
+	arrow.Visible = false
+	arrow.ZIndex = 4
+	new("UICorner", arrow, {CornerRadius = UDim.new(1, 0)})
+
+	local function fit()
+		local size = root.AbsoluteSize
+		local hudScale = if size.Y < 470 or size.X < 650
+			then math.clamp(math.min(size.X / 520, size.Y / 470), 0.71, 1) else 1
+		local width = math.clamp(size.X - 18, 190, 324)
+		card.Size = UDim2.fromOffset(width, 76)
+		if size.X >= width + 2 * (316 * hudScale + 18) then
+			card.Position = UDim2.new(0.5, -width / 2, 0, 12)
+		else
+			card.Position = UDim2.fromOffset(9, 24 + (195 + 50) * hudScale)
+		end
+	end
+	root:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	fit()
+
+	return {
+		dismiss = close.Activated,
+		destroy = function()
+			root:Destroy()
+		end,
+		update = function(step, total, objective, hint)
+			icon.Text = icons[step]
+			header.Text = ("%s  ·  %d/%d"):format(L.t("onboarding.title"), step, total)
+			title.Text, detail.Text = objective, hint
+		end,
+		point = function(target)
+			local camera = workspace.CurrentCamera
+			local size = root.AbsoluteSize
+			if not target or not camera or size.X < 90 or size.Y < 160 then
+				arrow.Visible = false
+				return
+			end
+			local point = camera:WorldToViewportPoint(target + Vector3.new(0, 2.6, 0))
+			local screen = Vector2.new(point.X, point.Y) - root.AbsolutePosition
+			local center = size / 2
+			local direction = (screen - center) * (if point.Z < 0 then -1 else 1)
+			if direction.Magnitude < 0.01 then
+				direction = Vector2.new(0, 1)
+			end
+			local maxY = size.Y - 75
+			local onScreen = point.Z > 0 and screen.X >= 24 and screen.X <= size.X - 24
+				and screen.Y >= 24 and screen.Y <= maxY
+			local horizontal = (center.X - 24) / math.abs(direction.X)
+			local vertical = (if direction.Y > 0 then maxY - center.Y else center.Y - 24) / math.abs(direction.Y)
+			local position = if onScreen then screen else center + direction * math.min(horizontal, vertical)
+			arrow.Position = UDim2.fromOffset(position.X, position.Y)
+			arrow.Rotation = if onScreen then 180 else math.deg(math.atan2(direction.Y, direction.X)) + 90
+			arrow.Visible = true
+		end,
+	}
+end
+
+return View
