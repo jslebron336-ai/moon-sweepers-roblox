@@ -9,9 +9,17 @@ local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local DroneConfig = require(shared:WaitForChild("DroneConfig"))
 local Rules = require(shared:WaitForChild("Rules"))
 local remote = shared:WaitForChild("DroneShop")
-local stats = player:WaitForChild("leaderstats")
-local credits = stats:WaitForChild("Credits")
-local dust = stats:WaitForChild("Dust")
+local stats = player:WaitForChild("leaderstats", 30)
+if not stats then
+	warn("Moon Sweepers: drone HUD could not find leaderstats.")
+	return
+end
+local credits = stats:WaitForChild("Credits", 30)
+local dust = stats:WaitForChild("Dust", 30)
+if not credits or not dust then
+	warn("Moon Sweepers: drone HUD could not find Credits or Dust.")
+	return
+end
 local pack = player:WaitForChild("MoonInventory"):WaitForChild("PackLevel")
 
 local navy = Color3.fromRGB(18, 26, 43)

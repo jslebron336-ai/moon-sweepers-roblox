@@ -1,11 +1,13 @@
 local Landscape = require(script.Parent.Landscape)
+local LunarSky = require(script.Parent.LunarSky)
 local RegolithTrail = require(script.Parent.RegolithTrail)
 
 local World = {}
 local rng = Random.new(40721)
 
-local dark = Color3.fromRGB(43, 45, 48)
-local metal = Color3.fromRGB(97, 101, 105)
+local dark = Color3.fromRGB(67, 70, 73)
+local metal = Color3.fromRGB(147, 150, 151)
+local paintedMetal = Color3.fromRGB(178, 181, 180)
 local ice = Color3.fromRGB(92, 238, 227)
 local amber = Color3.fromRGB(255, 200, 102)
 local lilac = Color3.fromRGB(190, 162, 255)
@@ -39,32 +41,63 @@ local function signLabel(surface, text, color, y, height, font)
 	label.Parent = surface
 end
 
+local function signPanel(surface, x, y, width, height, color)
+	local panel = Instance.new("Frame")
+	panel.Position = UDim2.fromScale(x, y)
+	panel.Size = UDim2.fromScale(width, height)
+	panel.BackgroundColor3 = color
+	panel.BorderSizePixel = 0
+	panel.Parent = surface
+	return panel
+end
+
 local function sign(parent, title, accent, position, size, face, subtitle)
-	local board = part(parent, title, size, position, dark, Enum.Material.Metal)
+	local board = part(parent, title, size, position, metal, Enum.Material.Metal)
 	board.CanCollide = false
 	local surface = Instance.new("SurfaceGui")
 	surface.Face = face or Enum.NormalId.Back
 	surface.CanvasSize = subtitle and Vector2.new(640, 160) or Vector2.new(480, 112)
 	surface.LightInfluence = 0
 	surface.Parent = board
-	signLabel(surface, title, accent, 0.075, subtitle and 0.5 or 0.85, Enum.Font.GothamBold)
+	local display = signPanel(surface, 0, 0, 1, 1, dark)
+	signLabel(display, title, accent, 0.075, subtitle and 0.5 or 0.85, Enum.Font.GothamBold)
 	if subtitle then
-		signLabel(surface, subtitle, Color3.fromRGB(222, 234, 246), 0.62, 0.27, Enum.Font.GothamMedium)
+		signLabel(display, subtitle, Color3.fromRGB(222, 234, 246), 0.62, 0.27, Enum.Font.GothamMedium)
 	end
+
+	local backing = Instance.new("SurfaceGui")
+	backing.Name = "Metal backing"
+	backing.Face = surface.Face == Enum.NormalId.Back and Enum.NormalId.Front or Enum.NormalId.Back
+	backing.LightInfluence = 0.18
+	backing.Parent = board
+	local rearPlate = signPanel(backing, 0, 0, 1, 1, metal)
+	local panels = math.max(1, math.floor(size.X / 4.5))
+	for index = 0, panels - 1 do
+		signPanel(rearPlate, (index + 0.025) / panels, 0.13, 0.95 / panels, 0.74, paintedMetal)
+	end
+	signPanel(rearPlate, 0.015, 0.07, 0.97, 0.035, accent:Lerp(paintedMetal, 0.68))
 end
 
 local function station(parent, x, title, action, accent, key, options)
 	local z = -19
 	part(parent, title .. " platform", Vector3.new(13, 0.55, 10), Vector3.new(x, 0.24, z), metal, Enum.Material.DiamondPlate)
-	local guide = part(parent, "Guide light", Vector3.new(12, 0.05, 0.12), Vector3.new(x, 0.54, z + 4.8), accent, Enum.Material.Neon)
+	local guide = part(parent, "Guide light", Vector3.new(12, 0.05, 0.12), Vector3.new(x, 0.54, z + 4.8),
+		accent:Lerp(paintedMetal, 0.35), Enum.Material.Neon)
 	guide.CanCollide = false
-	local console = part(parent, title, Vector3.new(5.5, 2.6, 3), Vector3.new(x, 1.8, z), dark, Enum.Material.Metal)
+	local console = part(parent, title, Vector3.new(5.5, 2.6, 3), Vector3.new(x, 1.8, z), paintedMetal, Enum.Material.Metal)
 	local fascia = part(parent, "Console fascia", Vector3.new(5.12, 1.27, 0.16),
 		Vector3.new(x, 2.34, z + 1.52), metal, Enum.Material.DiamondPlate)
 	fascia.CanCollide = false
-	local trim = part(parent, "Console light", Vector3.new(4.9, 0.055, 0.05),
-		Vector3.new(x, 2.86, z + 1.62), accent, Enum.Material.Neon)
+	local trim = part(parent, "Console light", Vector3.new(4.9, 0.08, 0.05),
+		Vector3.new(x, 2.86, z + 1.62), accent:Lerp(Color3.new(1, 1, 1), 0.38), Enum.Material.Neon)
 	trim.CanCollide = false
+	local light = Instance.new("SurfaceLight")
+	light.Face = Enum.NormalId.Back
+	light.Brightness = 0.75
+	light.Range = 9
+	light.Angle = 130
+	light.Color = trim.Color
+	light.Parent = trim
 	if options then
 		local panel = part(parent, "Rebirth console badge", Vector3.new(3.1, 0.32, 0.06),
 			Vector3.new(x, 1.9, z + 1.63), accent:Lerp(metal, 0.55), Enum.Material.Metal)
@@ -197,13 +230,22 @@ local function buildZone(moon, definition, tileSize)
 end
 
 function World.build(tileSize, zoneDefinitions, rebirthBonus)
+	LunarSky.configureLighting()
 	Landscape.light()
 
 	local moon = Instance.new("Folder")
 	moon.Name = "Lunar Outpost 07"
 	moon.Parent = workspace
+	LunarSky.buildBackdrop(moon)
 
-	part(moon, "Outpost deck", Vector3.new(90, 0.4, 31), Vector3.new(0, 0.1, -19), dark, Enum.Material.DiamondPlate)
+	part(moon, "Outpost deck", Vector3.new(90, 0.4, 31), Vector3.new(0, 0.1, -19), metal, Enum.Material.DiamondPlate)
+	for x = -36, 36, 18 do
+		for _, side in { -1, 1 } do
+			local inset = part(moon, "Deck inset", Vector3.new(2.8, 0.045, 0.19),
+				Vector3.new(x, 0.32, -19 + side * 14.7), paintedMetal, Enum.Material.Metal)
+			inset.CanCollide = false
+		end
+	end
 	local stripe = part(moon, "Runway stripe", Vector3.new(86, 0.06, 0.22), Vector3.new(0, 0.33, -4),
 		ice:Lerp(metal, 0.65), Enum.Material.Metal)
 	stripe.CanCollide = false
@@ -217,7 +259,7 @@ function World.build(tileSize, zoneDefinitions, rebirthBonus)
 	spawn.Neutral = true
 	spawn.Duration = 0
 	spawn.Material = Enum.Material.Metal
-	spawn.Color = Color3.fromRGB(68, 94, 110)
+	spawn.Color = paintedMetal:Lerp(ice, 0.16)
 	spawn.Parent = moon
 
 	local sell = station(moon, -34, "01  DEPOT", "Sell lunar dust", ice, Enum.KeyCode.E)
@@ -234,7 +276,6 @@ function World.build(tileSize, zoneDefinitions, rebirthBonus)
 		prompt:SetAttribute("MissionStation", id)
 	end
 
-	Landscape.earth(moon)
 	for x = -76, 76, 8 do
 		local marker = part(moon, "Field marker", Vector3.new(1, 0.15, 0.65), Vector3.new(x, 0.18, 1),
 			amber:Lerp(metal, 0.5), Enum.Material.Metal)
