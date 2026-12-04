@@ -19,7 +19,7 @@ gui.ResetOnSpawn = false
 gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 gui.Parent = playerGui
 
-local toggle, caption = ActionDock.add(playerGui, 3, "◎", T("Third person"), Color3.fromRGB(255, 202, 123))
+local toggle, caption = ActionDock.add(playerGui, 3, "camera", T("Third person"), Color3.fromRGB(255, 202, 123))
 
 local crosshair = Instance.new("TextLabel")
 crosshair.AnchorPoint = Vector2.new(0.5, 0.5)
