@@ -4,6 +4,7 @@ local T = require(ReplicatedStorage:WaitForChild("MoonSweepers"):WaitForChild("P
 local Rules = require(ReplicatedStorage.MoonSweepers.Rules)
 local TweenService = game:GetService("TweenService")
 local MobileActionLayout = require(script.Parent.MobileActionLayout)
+local HudTextFit = require(script.Parent.HudTextFit)
 
 local L = require(script.Parent.OnboardingText)
 local Layout = require(script.Parent.MissionLayout)
@@ -56,6 +57,14 @@ local function text(parent, x, y, width, height, content, size, color, font)
 		TextColor3 = color or white, TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd, Font = font or Enum.Font.GothamMedium, BackgroundTransparency = 1,
 	})
+end
+
+local function fitText(label, maximum)
+	label.TextTruncate = Enum.TextTruncate.None
+	label.TextScaled = true
+	label.AutoLocalize = false
+	label:SetAttribute("Localized", true)
+	new("UITextSizeConstraint", label, { MinTextSize = 9, MaxTextSize = maximum })
 end
 
 local function icon(parent, x, y, glyph, tint)
@@ -148,8 +157,10 @@ function View.create(playerGui, touch)
 	local hudScale = new("UIScale", card, { Scale = 1 })
 	local pulse = panel(card, 13, 13, 3, 34, View.ice, 2)
 	pulse.Name = "Mission light"
-	text(card, 24, 9, 273, 15, T("OUTPOST 07   /   SURFACE OPERATIONS"), 10, View.ice, Enum.Font.GothamBold)
-	text(card, 24, 25, 277, 24, T("MOON SWEEPERS"), 21, white, Enum.Font.GothamBold)
+	local outpostHeading = text(card, 24, 9, 279, 15, T("OUTPOST 07   /   SURFACE OPERATIONS"), 10, View.ice, Enum.Font.GothamBold)
+	local missionHeading = text(card, 24, 25, 279, 24, T("MOON SWEEPERS"), 21, white, Enum.Font.GothamBold)
+	fitText(outpostHeading, 12)
+	fitText(missionHeading, 21)
 
 	local creditTile = panel(card, 13, 55, 136, 52, tile, 9)
 	local cargoTile = panel(card, 157, 55, 146, 52, tile, 9)
@@ -162,16 +173,14 @@ function View.create(playerGui, touch)
 	tankFill.AnchorPoint = Vector2.new(0, 1)
 	tankFill.Position = UDim2.new(0, 2, 1, -2)
 	tankFill.Size = UDim2.new(1, -4, 0, 0)
-	text(creditTile, if touch then 10 else 41, 5, 88, 16, T("CREDITS"), 10, muted, Enum.Font.GothamBold)
+	local creditHeading = text(creditTile, if touch then 10 else 41, 5, if touch then 116 else 89, 16, T("CREDITS"), 10, muted, Enum.Font.GothamBold)
 	local creditLabel = text(creditTile, if touch then 10 else 41, 22, if touch then 116 else 89, 24, "", 17, white, Enum.Font.GothamBold)
-	local cargoHeading = text(cargoTile, 41, 5, 98, 16, T("DUST CARGO"), 10, muted, Enum.Font.GothamBold)
+	local cargoHeading = text(cargoTile, 38, 5, 102, 16, T("DUST CARGO"), 10, muted, Enum.Font.GothamBold)
 	local cargoLabel = text(cargoTile, 39, 22, 105, 24, "", 13, white, Enum.Font.SourceSansBold)
-	if touch then
-		for label, maximum in { [creditLabel] = 26, [cargoLabel] = 23 } do
-			label.TextScaled = true
-			new("UITextSizeConstraint", label, { MaxTextSize = maximum })
-		end
-	end
+	fitText(creditHeading, 12)
+	fitText(cargoHeading, 12)
+	fitText(creditLabel, if touch then 26 else 17)
+	fitText(cargoLabel, if touch then 23 else 13)
 	local cargoBar = meter(cargoTile, 8, 47, 130, View.amber)
 	local setCredits = counter(creditLabel, function(value)
 		return T("%d CR", value)
@@ -182,8 +191,11 @@ function View.create(playerGui, touch)
 	local zoneHeading = text(card, 13, 116, 140, 15, T("SECTOR CLEAN"), 10, View.ice, Enum.Font.GothamBold)
 	local progress = text(card, 155, 113, 147, 19, "", 13, white, Enum.Font.GothamBold)
 	progress.TextXAlignment = Enum.TextXAlignment.Right
+	fitText(zoneHeading, 12)
+	fitText(progress, 13)
 	local sectorBar = meter(card, 13, 137, 290, View.ice)
 	local tool = text(card, 13, 151, 290, 16, "", 12, white, Enum.Font.GothamBold)
+	fitText(tool, 12)
 	local compass = panel(viewport, 0, 0, 288, 31, navy, 7)
 	compass.AnchorPoint = Vector2.new(0.5, 0)
 	compass.Position = UDim2.new(0.5, 0, 0, 5)
@@ -210,23 +222,22 @@ function View.create(playerGui, touch)
 	local stepLabel = text(objective, 10, 36, 25, 17, "", 12, View.ice, Enum.Font.GothamBold)
 	stepLabel.TextXAlignment = Enum.TextXAlignment.Center
 	local objectiveTitle = text(objective, 45, 2, 213, 20, "", 17, white, Enum.Font.SourceSansBold)
-	local objectiveDetail = text(objective, 45, 20, 213, 24, "", 12, muted, Enum.Font.SourceSansSemibold)
+	local objectiveDetail = text(objective, 45, 20, 217, 29, "", 14, white, Enum.Font.SourceSansSemibold)
 	objectiveDetail.TextWrapped = true
-	objectiveDetail.TextTruncate = Enum.TextTruncate.None
-	objectiveDetail.TextScaled = true
-	new("UITextSizeConstraint", objectiveDetail, { MinTextSize = 9, MaxTextSize = 12 })
-	local objectiveCargo = text(objective, 45, 44, 94, 14, "", 12, muted, Enum.Font.SourceSansSemibold)
-	local objectiveDistance = text(objective, 143, 44, 113, 14, "", 12, View.ice, Enum.Font.SourceSansSemibold)
+	fitText(objectiveTitle, 17)
+	fitText(objectiveDetail, 14)
+	local objectiveCargo = text(objective, 45, 49, 94, 12, "", 12, muted, Enum.Font.SourceSansSemibold)
+	local objectiveDistance = text(objective, 143, 49, 113, 12, "", 12, View.ice, Enum.Font.SourceSansSemibold)
+	fitText(objectiveCargo, 12)
+	fitText(objectiveDistance, 12)
 	local skip = new("TextButton", objective, {
 		Position = pos(266, 9), Size = pos(53, 44), Text = L.t("onboarding.skip"), TextSize = 15,
 		Font = Enum.Font.SourceSansBold, TextColor3 = white, BackgroundColor3 = tile, BorderSizePixel = 0,
 	})
 	round(skip, 8)
 	outline(skip)
-	for _, localized in {objectiveTitle, objectiveDetail, skip} do
-		localized.AutoLocalize = false
-		localized:SetAttribute("Localized", true)
-	end
+	skip.AutoLocalize = false
+	skip:SetAttribute("Localized", true)
 
 	local fullPill = panel(viewport, 0, 0, 206, 27, navy, 12)
 	fullPill.AnchorPoint = Vector2.new(0.5, 1)
@@ -234,13 +245,15 @@ function View.create(playerGui, touch)
 	outline(fullPill, View.amber)
 	local fullCaption = text(fullPill, 6, 0, 194, 27, "", 14, View.amber, Enum.Font.SourceSansBold)
 	fullCaption.TextXAlignment = Enum.TextXAlignment.Center
+	fitText(fullCaption, 14)
 
 	local function mobileButton(tint)
 		local button = new("TextButton", viewport, {
 			AnchorPoint = Vector2.new(1, 1), Text = "",
-			Font = Enum.Font.SourceSansBold, TextSize = 18, TextWrapped = true, TextColor3 = navy,
+			Font = Enum.Font.SourceSansBold, TextSize = 18, TextColor3 = navy, AutoLocalize = false,
 			BorderSizePixel = 0, BackgroundColor3 = tint, Visible = false,
 		})
+		button:SetAttribute("Localized", true)
 		new("UICorner", button, { CornerRadius = UDim.new(0.5, 0) })
 		outline(button, white)
 		return button
@@ -292,6 +305,10 @@ function View.create(playerGui, touch)
 		local right, bottomInset, sweepSize, autoRight, autoSize = MobileActionLayout.fit(size.X, size.Y, jump and jump.left)
 		local bottom = size.Y - bottomInset
 		sweep.Size, auto.Size = pos(sweepSize, sweepSize), pos(autoSize, autoSize)
+		if touch and sweepSize > 0 and autoSize > 0 then
+			HudTextFit.apply(sweep, T(if mobileEquipped then "HOLD TO SWEEP" else "EQUIP"), sweepSize * 0.8, sweepSize * 0.65, 18)
+			HudTextFit.apply(auto, T(if mobileAuto then "AUTO ON" else "AUTO OFF"), autoSize * 0.8, autoSize * 0.65, 18)
+		end
 		local showControls = touch and mobileReady and not stationVisible
 
 		sweep.Visible = showControls and mobileEnabled
@@ -333,8 +350,6 @@ function View.create(playerGui, touch)
 				fit()
 			end
 			sweep.Interactable, auto.Interactable = enabled, enabled or toggled
-			sweep.Text = if equipped then T("HOLD TO SWEEP") else T("EQUIP")
-			auto.Text = if toggled then T("AUTO ON") else T("AUTO OFF")
 			auto.BackgroundColor3 = if toggled then View.ice else View.lilac
 		end,
 		showCompass = function(captions, angle, target)
