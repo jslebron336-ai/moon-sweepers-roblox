@@ -51,13 +51,15 @@ function DroneService.start(shared, prompt, getPilot, collect)
 		drone.hit = nil
 	end
 
-	Players.PlayerRemoving:Connect(function(player)
+	local function recall(player)
 		local drone = deployed[player]
 		if drone then
 			hide(drone)
 			deployed[player] = nil
+			player:SetAttribute("DroneDeployed", false)
 		end
-	end)
+	end
+	Players.PlayerRemoving:Connect(recall)
 
 	local elapsed = 0
 	RunService.Heartbeat:Connect(function(dt)
@@ -90,13 +92,14 @@ function DroneService.start(shared, prompt, getPilot, collect)
 			if now >= drone.nextSweep and math.abs(root.Position.Y) <= 9 then
 				drone.nextSweep = now + DroneConfig.SweepInterval
 				local flat = Vector3.new(pose.X, 0, pose.Z)
-				drone.hit = collect(state, flat, flat, DroneConfig)
+				drone.hit = collect(state, flat, flat, DroneConfig, root)
 				drone.hitUntil = now + 0.34
 			end
 			DroneModel.update(drone.visual, pose, if now < drone.hitUntil then drone.hit else nil)
 		end
 	end)
 	shop.Parent = shared
+	return recall
 end
 
 return DroneService

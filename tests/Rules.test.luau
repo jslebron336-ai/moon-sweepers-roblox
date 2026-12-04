@@ -1,6 +1,7 @@
 local Rules = require("../src/shared/Rules")
 local SaveData = require("../src/server/SaveData")
 local DroneConfig = require("../src/shared/DroneConfig")
+local FriendCache = require("../src/server/FriendCache")
 
 local dust = 0
 local credits = 0
@@ -14,7 +15,7 @@ local function firstTrip()
 		local collected = Rules.collect(dust, capacity, tile)
 		dust += collected
 	end
-	assert(dust == 18)
+	assert(dust == 22)
 	assert(Rules.collect(dust, capacity, tile) == 0)
 	credits += Rules.sale(dust)
 	dust = 0
@@ -22,25 +23,25 @@ end
 
 assert(Rules.collect(17, 18, 4) == 1, "Partial collection leaves dust on a tile")
 assert(Rules.collect(5, 18, 2) == 2, "Collection cannot exceed a tile's dust")
+local level, balance, reason = Rules.purchase(tool, 36, Rules.Tools)
+assert(level == 1 and balance == 36 and reason == "NEED 4 MORE CR")
+
 firstTrip()
-assert(credits == 36)
+assert(credits == 44, "A single full starter load buys the first upgraded tool")
 local droneBalance, droneReason = DroneConfig.purchase(credits, false)
-assert(droneBalance == 0 and droneReason == nil, "One full starter cargo funds a drone")
+assert(droneBalance == credits - DroneConfig.Price and droneReason == nil, "One full starter cargo funds a drone")
 droneBalance, droneReason = DroneConfig.purchase(DroneConfig.Price - 1, false)
 assert(droneBalance == DroneConfig.Price - 1 and droneReason == "NEED 1 MORE CR")
 droneBalance, droneReason = DroneConfig.purchase(credits, true)
 assert(droneBalance == credits and droneReason == "DRONE ALREADY DEPLOYED", "Never charge twice")
-local level, balance, reason = Rules.purchase(tool, credits, Rules.Tools)
-assert(level == 1 and balance == 36 and reason == "NEED 4 MORE CR")
-
-firstTrip()
 tool, credits, reason = Rules.purchase(tool, credits, Rules.Tools)
-assert(tool == 2 and credits == 32 and reason == nil)
+assert(tool == 2 and credits == 4 and reason == nil)
 assert(Rules.Tools[tool].tiles > Rules.Tools[1].tiles and Rules.Tools[tool].reach > Rules.Tools[1].reach)
 
 firstTrip()
+firstTrip()
 pack, credits, reason = Rules.purchase(pack, credits, Rules.Packs)
-assert(pack == 2 and credits == 8 and reason == nil)
+assert(pack == 2 and credits == 32 and reason == nil)
 assert(Rules.Packs[pack].capacity == 40)
 
 level, balance, reason = Rules.purchase(#Rules.Tools, 1_000, Rules.Tools)
@@ -52,11 +53,12 @@ local function decode(raw)
 end
 
 local defaults = assert(decode(nil), "A missing save should start a new profile")
-assert(defaults.version == 1 and defaults.credits == 0 and defaults.toolLevel == 1 and defaults.packLevel == 1)
+assert(defaults.version == 2 and defaults.credits == 0 and defaults.toolLevel == 1 and defaults.packLevel == 1)
+assert(defaults.rebirths == 0)
 
 local snapshot = SaveData.encode(credits, tool, pack, "first-write")
 local loaded = assert(decode(snapshot), "A valid progress record should load")
-assert(loaded.credits == 8 and loaded.toolLevel == 2 and loaded.packLevel == 2)
+assert(loaded.credits == 32 and loaded.toolLevel == 2 and loaded.packLevel == 2)
 assert(loaded.revision == snapshot.revision)
 
 assert(decode(SaveData.encode(-1, 1, 1, "negative")) == nil)
@@ -66,7 +68,7 @@ assert(decode(SaveData.encode(10, 1, 0, "invalid-pack")) == nil)
 assert(decode(SaveData.encode(10, 1, 1, "")) == nil)
 assert(decode({ version = 1 }) == nil)
 local future = table.clone(snapshot)
-future.version = 2
+future.version = 3
 assert(decode(future) == nil, "A newer version must not load or overwrite")
 
 assert(SaveData.acceptsWrite(defaults, defaults, snapshot))
@@ -104,9 +106,85 @@ for tier = 2, #Rules.Tools do
 	assert(nextPack.cost > previousPack.cost and nextPack.capacity > previousPack.capacity)
 
 	local delivery = Rules.sale(previousPack.capacity)
-	assert(math.ceil(nextTool.cost / delivery) >= 2 and math.ceil(nextPack.cost / delivery) >= 2)
+	local minimumToolTrips = tier == 2 and 1 or 2
+	assert(math.ceil(nextTool.cost / delivery) >= minimumToolTrips and math.ceil(nextPack.cost / delivery) >= 2)
 	toolTier, wallet = buyWithDeliveries(Rules.Tools, toolTier, previousPack.capacity, wallet)
 	packTier, wallet = buyWithDeliveries(Rules.Packs, packTier, previousPack.capacity, wallet)
 	assert(toolTier == tier and packTier == tier)
 end
 print("Moon Sweepers tier progression: all assertions passed")
+
+assert(#Rules.Zones >= 3 and #Rules.Zones <= 4)
+assert(Rules.canEnterZone(1, Rules.Zones[1]))
+for i = 2, #Rules.Zones do
+	local previous, zone = Rules.Zones[i - 1], Rules.Zones[i]
+	assert(zone.requiredTool > previous.requiredTool and zone.requiredTool <= #Rules.Tools)
+	assert(not Rules.canEnterZone(zone.requiredTool - 1, zone))
+	assert(Rules.canEnterZone(zone.requiredTool, zone) and Rules.canEnterZone(#Rules.Tools, zone))
+	assert(zone.dustValue > previous.dustValue)
+end
+
+local starterDust, frostDust = 14, 6
+local emberDust = Rules.collect(starterDust + frostDust, Rules.Packs[1].capacity, 4)
+assert(emberDust == 2, "Rare dust still uses normal cargo capacity")
+local cargoUnits = starterDust + frostDust + emberDust
+local cargoValue = Rules.sale(starterDust, Rules.Zones[1].dustValue)
+	+ Rules.sale(frostDust, Rules.Zones[2].dustValue)
+	+ Rules.sale(emberDust, Rules.Zones[3].dustValue)
+assert(cargoUnits == 22 and cargoValue == 56 and cargoValue > Rules.sale(cargoUnits))
+print("Moon Sweepers zone access and mixed cargo: all assertions passed")
+
+assert(Rules.rebirth(#Rules.Tools - 1, 0) == nil, "Rebirth requires the best tool")
+local reset = assert(Rules.rebirth(#Rules.Tools, 2))
+assert(reset.credits == 0 and reset.dust == 0 and reset.cargoValue == 0)
+assert(reset.toolLevel == 1 and reset.packLevel == 1 and reset.rebirths == 3)
+assert(Rules.rebirthMultiplier(0) == 1 and Rules.rebirthMultiplier(1) == 1.5 and Rules.rebirthMultiplier(3) == 2.5)
+assert(Rules.salePayout(cargoValue, 0, 0) == 56 and Rules.salePayout(cargoValue, 1, 0) == 84)
+assert(Rules.salePayout(5, 1, 0) == 7, "Round once when a mixed shipment is sold")
+
+local v1 = { version = 1, credits = 57, toolLevel = 3, packLevel = 2, revision = "v1-write" }
+local migrated = assert(decode(v1))
+assert(migrated.version == 2 and migrated.rebirths == 0 and migrated.revision == v1.revision)
+assert(migrated.credits == 57 and migrated.toolLevel == 3 and migrated.packLevel == 2)
+local v2 = SaveData.encode(reset.credits, reset.toolLevel, reset.packLevel, "v2-write", reset.rebirths)
+assert(SaveData.acceptsWrite(migrated, migrated, v2))
+assert(assert(decode(v2)).rebirths == 3)
+assert(decode(SaveData.encode(0, 1, 1, "invalid-rebirths", -1)) == nil)
+local missingRebirths = table.clone(v1)
+missingRebirths.version = 2
+assert(decode(missingRebirths) == nil, "Only v1 profiles may omit the counter")
+print("Moon Sweepers rebirth and v1 migration: all assertions passed")
+
+assert(Rules.friendBonusPercent(0) == 0 and Rules.friendBonusPercent(1) == 10)
+assert(Rules.friendBonusPercent(2) == 20 and Rules.friendBonusPercent(3) == 30)
+assert(Rules.friendBonusPercent(10) == 30, "Only the first three friends increase sales")
+assert(Rules.salePayout(100, 0, 0) == 100 and Rules.salePayout(100, 0, 1) == 110)
+assert(Rules.salePayout(100, 1, 4) == 195, "The friend bonus stacks with rebirth")
+assert(Rules.salePayout(5, 1, 2) == 9, "Apply both bonuses before rounding")
+print("Moon Sweepers first delivery and co-op bonus: all assertions passed")
+
+local now, lookups = 0, 0
+local friendList = { [20] = true }
+local lookupFailed = false
+local cache = FriendCache.new(function()
+	return now
+end, function()
+	lookups += 1
+	assert(not lookupFailed)
+	return friendList
+end)
+assert(cache.get(10)[20] and lookups == 1)
+friendList = { [30] = true }
+now = 59
+assert(cache.get(10)[20] and not cache.get(10)[30] and lookups == 1)
+now = 60
+assert(not cache.get(10)[20] and cache.get(10)[30] and lookups == 2, "Refresh friendships and unfriending")
+cache.forget(10)
+lookupFailed = true
+assert(not cache.get(10)[30] and lookups == 3, "Leave clears cached results; lookup errors remove bonuses")
+lookupFailed = false
+now = 69
+assert(not cache.get(10)[30] and lookups == 3)
+now = 70
+assert(cache.get(10)[30] and lookups == 4, "Retry after a temporary lookup failure")
+print("Moon Sweepers friendship cache: all assertions passed")

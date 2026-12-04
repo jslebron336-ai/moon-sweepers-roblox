@@ -41,13 +41,17 @@ function ProgressStore.load(userId)
 	return { key = key, saved = profile }
 end
 
-function ProgressStore.save(session, credits, toolLevel, packLevel)
+local function sameProgress(profile, credits, toolLevel, packLevel, rebirths)
+	return profile.credits == credits and profile.toolLevel == toolLevel and profile.packLevel == packLevel and profile.rebirths == rebirths
+end
+
+function ProgressStore.save(session, credits, toolLevel, packLevel, rebirths)
 	local saved = session.saved
 	if not session.pending then
-		if credits == saved.credits and toolLevel == saved.toolLevel and packLevel == saved.packLevel then
+		if sameProgress(saved, credits, toolLevel, packLevel, rebirths) then
 			return "saved"
 		end
-		session.pending = SaveData.encode(credits, toolLevel, packLevel, HttpService:GenerateGUID(false))
+		session.pending = SaveData.encode(credits, toolLevel, packLevel, HttpService:GenerateGUID(false), rebirths)
 	end
 
 	local pending = session.pending
@@ -71,7 +75,7 @@ function ProgressStore.save(session, credits, toolLevel, packLevel)
 
 	session.saved = pending
 	session.pending = nil
-	if pending.credits ~= credits or pending.toolLevel ~= toolLevel or pending.packLevel ~= packLevel then
+	if not sameProgress(pending, credits, toolLevel, packLevel, rebirths) then
 		return "behind"
 	end
 	return "saved"

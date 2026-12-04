@@ -4,6 +4,7 @@ local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local Rules = require(shared.Rules)
 local World = require(script.Parent.World)
 local ProgressStore = require(script.Parent.ProgressStore)
+local FriendBonus = require(script.Parent.FriendBonus)
 local DroneService = require(script.Parent.DroneService)
 
 local AUTOSAVE_INTERVAL = 60
@@ -20,9 +21,13 @@ end
 
 local sweep = create("RemoteEvent", "Sweep", shared)
 local notify = create("RemoteEvent", "Notify", shared)
-local tiles, depot, toolShop, packShop, spawn, droneShop = World.build(Rules.TileSize)
+local zones, depot, toolShop, packShop, rebirthStation, spawn, droneShop = World.build(Rules.TileSize, Rules.Zones, Rules.RebirthBonus)
 local cleanedTiles = create("IntValue", "CleanedTiles", shared, 0)
-create("IntValue", "TotalTiles", shared, #tiles)
+local totalTiles = 0
+for _, zone in zones do
+	totalTiles += #zone.tiles
+end
+create("IntValue", "TotalTiles", shared, totalTiles)
 local players = {}
 local loading = {}
 local serverClosing = false
@@ -161,6 +166,8 @@ local function addPlayer(player)
 	local state = {
 		credits = create("IntValue", "Credits", stats, profile and profile.credits or 0),
 		dust = create("IntValue", "Dust", stats, 0),
+		rebirths = create("IntValue", "Rebirths", stats, profile and profile.rebirths or 0),
+		cargoValue = 0,
 		toolLevel = create("IntValue", "ToolLevel", inventory, profile and profile.toolLevel or 1),
 		packLevel = create("IntValue", "PackLevel", inventory, profile and profile.packLevel or 1),
 		lastSweep = -math.huge,
@@ -177,9 +184,12 @@ end
 
 local function saveProgress(state)
 	state.saving = true
-	local result = ProgressStore.save(state.session, state.credits.Value, state.toolLevel.Value, state.packLevel.Value)
+	local function saveSnapshot()
+		return ProgressStore.save(state.session, state.credits.Value, state.toolLevel.Value, state.packLevel.Value, state.rebirths.Value)
+	end
+	local result = saveSnapshot()
 	if result == "behind" then
-		result = ProgressStore.save(state.session, state.credits.Value, state.toolLevel.Value, state.packLevel.Value)
+		result = saveSnapshot()
 	end
 	if result == "conflict" then
 		state.session = nil
@@ -251,24 +261,36 @@ local function broadcast(message)
 	notify:FireAllClients(message)
 end
 
-local function restartField()
-	for _, tile in tiles do
+local function restartField(zone)
+	for _, tile in zone.tiles do
 		tile.remaining = tile.original
 		World.paint(tile)
 	end
-	cleanedTiles.Value = 0
-	broadcast("FRESH DUST DETECTED  /  FIELD REOPENED")
+	cleanedTiles.Value -= zone.cleaned
+	zone.cleaned = 0
+	broadcast(zone.definition.name:upper() .. "  /  FRESH DUST DETECTED")
 end
 
-local function collectNearby(state, flat, target, sweeper)
+local function notifyLocked(player, zone)
+	local definition = zone.definition
+	notify:FireClient(player, string.format("%s LOCKED  /  TOOL LEVEL %d REQUIRED", definition.name:upper(), definition.requiredTool))
+end
+
+local function moveThroughAirlock(player, root, destination)
+	player.Character:PivotTo(destination)
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.AssemblyAngularVelocity = Vector3.zero
+end
+
+local function collectNearby(state, zone, flat, target, sweeper)
 	local dust = state.dust.Value
 	local capacity = Rules.Packs[state.packLevel.Value].capacity
-	if dust >= capacity or cleanedTiles.Value == #tiles then
+	if dust >= capacity or zone.cleaned == #zone.tiles then
 		return
 	end
 
 	local candidates = {}
-	for _, tile in tiles do
+	for _, tile in zone.tiles do
 		if tile.remaining > 0 then
 			local p = tile.part.Position
 			local center = Vector3.new(p.X, 0, p.Z)
@@ -290,6 +312,7 @@ local function collectNearby(state, flat, target, sweeper)
 			break
 		end
 		dust += collected
+		state.cargoValue += Rules.sale(collected, zone.definition.dustValue)
 		tile.remaining -= collected
 		firstHit = firstHit or tile.part.Position
 		World.paint(tile)
@@ -299,10 +322,11 @@ local function collectNearby(state, flat, target, sweeper)
 	end
 	state.dust.Value = dust
 	if cleaned > 0 then
+		zone.cleaned += cleaned
 		cleanedTiles.Value += cleaned
-		if cleanedTiles.Value == #tiles then
-			broadcast("SECTOR CLEAN  /  NEW DUST IN 12 SECONDS")
-			task.delay(12, restartField)
+		if zone.cleaned == #zone.tiles then
+			broadcast(zone.definition.name:upper() .. " CLEAN  /  NEW DUST IN 12 SECONDS")
+			task.delay(12, restartField, zone)
 		end
 	end
 	return firstHit
@@ -332,34 +356,83 @@ sweep.OnServerEvent:Connect(function(player)
 	if math.abs(position.Y) > 9 then
 		return
 	end
+	local zone = World.findZone(zones, position)
+	if not zone then
+		return
+	end
+	local level = state.toolLevel.Value
+	if not Rules.canEnterZone(level, zone.definition) then
+		moveThroughAirlock(player, root, zone.returnPoint)
+		notifyLocked(player, zone)
+		return
+	end
 	local flat = Vector3.new(position.X, 0, position.Z)
 	local facing = root.CFrame.LookVector
 	local target = flat + Vector3.new(facing.X, 0, facing.Z) * 4
-	collectNearby(state, flat, target, Rules.Tools[state.toolLevel.Value])
+	collectNearby(state, zone, flat, target, Rules.Tools[level])
 end)
 
-DroneService.start(shared, droneShop, getPilot, collectNearby)
+local recallDrone = DroneService.start(shared, droneShop, getPilot, function(state, flat, target, sweeper, root)
+	local zone = World.findZone(zones, root.Position)
+	if zone and Rules.canEnterZone(state.toolLevel.Value, zone.definition) and World.findZone(zones, flat) == zone then
+		return collectNearby(state, zone, flat, target, sweeper)
+	end
+end)
+
+local function nearPrompt(root, prompt)
+	return (root.Position - prompt.Parent.Position).Magnitude <= prompt.MaxActivationDistance + 1
+end
 
 local function onStation(prompt, action)
 	prompt.Triggered:Connect(function(player)
 		local state = players[player]
 		local root = livingRoot(player)
-		if not serverClosing and state and not state.closing and root
-			and (root.Position - prompt.Parent.Position).Magnitude <= prompt.MaxActivationDistance + 1 then
-			action(player, state)
+		if not serverClosing and state and not state.closing and root and nearPrompt(root, prompt) then
+			action(player, state, root)
 		end
 	end)
 end
 
+for _, zone in zones do
+	if zone.entry then
+		onStation(zone.entry, function(player, state, root)
+			if not Rules.canEnterZone(state.toolLevel.Value, zone.definition) then
+				notifyLocked(player, zone)
+				return
+			end
+			moveThroughAirlock(player, root, zone.arrival)
+		end)
+		onStation(zone.exit, function(player, _, root)
+			moveThroughAirlock(player, root, zone.returnPoint)
+		end)
+	end
+end
+
 onStation(depot, function(player, state)
+	if state.checkingSale then
+		return
+	end
 	if state.dust.Value == 0 then
 		notify:FireClient(player, "DEPOT  /  NO DUST TO SELL")
 		return
 	end
-	local income = Rules.sale(state.dust.Value)
+	state.checkingSale = true
+	local friendCount = FriendBonus.count(player)
+	state.checkingSale = false
+	local root, currentState = getPilot(player)
+	if currentState ~= state or not root or not nearPrompt(root, depot) or state.dust.Value == 0 then
+		return
+	end
+	local friendBonus = Rules.friendBonusPercent(friendCount)
+	local income = Rules.salePayout(state.cargoValue, state.rebirths.Value, friendCount)
+	state.cargoValue = 0
 	state.dust.Value = 0
 	state.credits.Value += income
-	notify:FireClient(player, string.format("SHIPMENT SENT  /  +%d CR", income))
+	local message = string.format("SHIPMENT SENT  /  +%d CR", income)
+	if friendBonus > 0 then
+		message ..= string.format("  /  FRIEND BONUS +%d%%", friendBonus)
+	end
+	notify:FireClient(player, message)
 end)
 
 local function upgrade(player, state, level, upgrades, label)
@@ -382,4 +455,23 @@ end)
 
 onStation(packShop, function(player, state)
 	upgrade(player, state, state.packLevel, Rules.Packs, "BACKPACK")
+end)
+
+onStation(rebirthStation, function(player, state)
+	local reset = Rules.rebirth(state.toolLevel.Value, state.rebirths.Value)
+	if not reset then
+		notify:FireClient(player, "REBIRTH LOCKED  /  UPGRADE YOUR TOOL TO MAX")
+		return
+	end
+
+	state.credits.Value = reset.credits
+	state.dust.Value = reset.dust
+	state.cargoValue = reset.cargoValue
+	state.toolLevel.Value = reset.toolLevel
+	state.packLevel.Value = reset.packLevel
+	state.rebirths.Value = reset.rebirths
+	recallDrone(player)
+	giveSweeper(player, state, player.Character)
+	local bonus = (Rules.rebirthMultiplier(reset.rebirths) - 1) * 100
+	notify:FireClient(player, string.format("REBIRTH %d COMPLETE  /  +%d%% BASE SALES", reset.rebirths, bonus))
 end)
