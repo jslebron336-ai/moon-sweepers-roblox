@@ -14,9 +14,10 @@ export type Profile = {
 	revision: string,
 	builds: { Build },
 	cameraMode: string?,
+	onboardingSkipped: boolean?,
 }
 
-function SaveData.encode(credits: number, toolLevel: number, packLevel: number, revision: string, rebirths: number?, builds: { Build }?, cameraMode: string?): Profile
+function SaveData.encode(credits: number, toolLevel: number, packLevel: number, revision: string, rebirths: number?, builds: { Build }?, cameraMode: string?, onboardingSkipped: boolean?): Profile
 	local placements = {}
 	if builds then
 		for _, build in builds do
@@ -32,6 +33,7 @@ function SaveData.encode(credits: number, toolLevel: number, packLevel: number, 
 		revision = revision,
 		builds = placements,
 		cameraMode = cameraMode,
+		onboardingSkipped = onboardingSkipped == true,
 	}
 end
 
@@ -62,7 +64,8 @@ function SaveData.decode(raw: any, maxToolLevel: number, maxPackLevel: number, v
 		builds = raw.builds
 	end
 	return SaveData.encode(raw.credits, math.min(raw.toolLevel, maxToolLevel), math.min(raw.packLevel, maxPackLevel),
-		raw.revision, rebirths, builds, if validCameraMode and validCameraMode(raw.cameraMode) then raw.cameraMode else nil)
+		raw.revision, rebirths, builds, if validCameraMode and validCameraMode(raw.cameraMode) then raw.cameraMode else nil,
+		raw.onboardingSkipped == true)
 end
 
 function SaveData.sameBuilds(left: { Build }, right: { Build }): boolean

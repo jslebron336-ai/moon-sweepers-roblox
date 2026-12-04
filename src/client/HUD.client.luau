@@ -6,13 +6,18 @@ local UserInputService = game:GetService("UserInputService")
 
 local View = require(script.Parent.MissionView)
 local Feedback = require(script.Parent.MissionFeedback)
+local Navigation = require(script.Parent.Navigation)
+local ActionDock = require(script.Parent.ActionDock)
 local MobileSweep = require(script.Parent.MobileSweep)
-local hudText = require(script.Parent.HudText)
+local L = require(script.Parent.OnboardingText)
 local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local T = require(shared:WaitForChild("PlayerLocale"))(player)
 local Rules = require(shared:WaitForChild("Rules"))
+local Steps = require(shared:WaitForChild("OnboardingSteps"))
+local DroneConfig = require(shared:WaitForChild("DroneConfig"))
 local sweep = shared:WaitForChild("Sweep")
+local skipOnboarding = shared:WaitForChild("SkipOnboarding")
 local notify = shared:WaitForChild("Notify")
 local zoneProgress = shared:WaitForChild("ZoneProgress")
 local stats = player:WaitForChild("leaderstats", 30)
@@ -31,8 +36,20 @@ local toolLevel = inventory:WaitForChild("ToolLevel")
 local packLevel = inventory:WaitForChild("PackLevel")
 
 local touch = UserInputService.TouchEnabled
-local hud = View.create(player:WaitForChild("PlayerGui"), touch)
-local fx = Feedback.create(hud.gui)
+local playerGui = player:WaitForChild("PlayerGui")
+local hud = View.create(playerGui, touch)
+if touch then
+	task.spawn(require(script.Parent.MobileHotbar).mount, player, hud.viewport)
+end
+local shop = ActionDock.add(playerGui, 0, "¤", T("SHOP"), View.amber)
+local stationPicker = View.stationPicker(playerGui, function(step)
+	player:SetAttribute("MoonShopWaypoint", step)
+end)
+shop.Activated:Connect(stationPicker)
+hud.skip.Activated:Connect(function()
+	skipOnboarding:FireServer()
+end)
+local fx = Feedback.create(hud.viewport.Parent)
 local equipped
 local activeTool
 local sequence = 0
@@ -42,35 +59,34 @@ local prompts = {}
 local station
 local pressedInput
 local pressedStation
-local wasFull = false
-local cargoDistance
-local autoEnabled = MobileSweep.DefaultEnabled
+local sweepInput
+local autoSweep = MobileSweep.DefaultEnabled
 local autoEquipPending = true
 local focused = true
 local nextSweep = 0
-local sweepPeriod = Rules.SweepInterval + 0.03
+local wasFull = false
 
 local function usingTouch()
 	return touch and UserInputService.PreferredInput == Enum.PreferredInput.Touch
 end
 
 local function requestSweep()
-	local now = time()
-	if now >= nextSweep then
-		nextSweep = now + sweepPeriod
+	if time() >= nextSweep then
+		nextSweep = time() + Rules.SweepInterval + 0.03
 		sweep:FireServer(player:GetAttribute("MoonLocalSweepAim"))
 	end
 end
 
-local function equipSweeper(humanoid)
+local function equipSweeper()
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local backpack = player:FindFirstChildOfClass("Backpack")
-	if not backpack then
-		return
-	end
-	for _, item in backpack:GetChildren() do
-		if item:IsA("Tool") and item:GetAttribute("MoonSweeper") then
-			humanoid:EquipTool(item)
-			return
+	if humanoid and backpack then
+		for _, item in backpack:GetChildren() do
+			if item:IsA("Tool") and item:GetAttribute("MoonSweeper") then
+				humanoid:EquipTool(item)
+				return
+			end
 		end
 	end
 end
@@ -92,8 +108,12 @@ local function start(tool)
 	local attempt = sequence
 	task.spawn(function()
 		while activeTool == tool and sequence == attempt do
+			if dust.Value >= Rules.Packs[packLevel.Value].capacity then
+				stop(tool)
+				break
+			end
 			requestSweep()
-			task.wait(sweepPeriod)
+			task.wait(Rules.SweepInterval + 0.03)
 		end
 	end)
 end
@@ -114,7 +134,7 @@ local function action()
 	if root then
 		for prompt in prompts do
 			local parent = prompt.Parent
-			if parent and parent:IsA("BasePart") then
+			if parent and parent:IsA("BasePart") and (prompt:GetAttribute("MissionStation") ~= "depot" or dust.Value > 0) then
 				local gap = (parent.Position - root.Position).Magnitude
 				if not distance or gap < distance then
 					nearest, distance = prompt, gap
@@ -127,16 +147,7 @@ local function action()
 	end
 	station = nearest
 	if not station then
-		if usingTouch() and not (equipped and autoEnabled) then
-			hud.showAction(
-				if equipped then T("HOLD TO SWEEP") else T("EQUIP SWEEPER"),
-				nil,
-				View.ice,
-				equipped ~= nil)
-		else
-			hud.showAction(nil)
-		end
-		hud.showAutoSweep(usingTouch(), autoEnabled)
+		hud.showAction(nil)
 		return
 	end
 
@@ -147,7 +158,7 @@ local function action()
 		else T("Hold %s", station.KeyboardKeyCode.Name)
 	local title, info, tint
 	if id == "depot" then
-		title, info, tint = T("SELL DUST"), if dust.Value > 0 then T("Convert cargo to credits") else T("Cargo empty"), View.ice
+		title, info, tint = T("SELL DUST"), T("Convert cargo to credits"), View.ice
 	elseif id == "drone" then
 		title, info, tint = T("OPEN DRONE BAY"), T("Kestrel Mk I"), View.ice
 	else
@@ -157,55 +168,96 @@ local function action()
 			if id == "tools" then View.amber else View.lilac
 	end
 	hud.showAction(title, control .. "  ·  " .. info, tint)
-	hud.showAutoSweep(usingTouch(), autoEnabled)
+end
+
+local function updateObjective()
+	local capacity = Rules.Packs[packLevel.Value].capacity
+	local full = dust.Value >= capacity
+	local progress = player:GetAttribute("OnboardingProgress")
+	local number = if progress and not player:GetAttribute("MoonOnboardingSkipped") then Steps.current(progress) else nil
+	local target, title, detail, params
+	local supply = if full then "Sell" else "Sweep"
+	if number == 1 then
+		title, target = "collect", "Sweep"
+		detail = if usingTouch() and autoSweep then "collect.touch" else "collect.desktop"
+	elseif number == 2 then
+		title, detail, target = "sell", if full then "sell.walk" else "sell.hint", supply
+	elseif number == 3 then
+		local cost = Rules.Tools[2].cost
+		title, detail, target = "upgrade", "upgrade.hint", if credits.Value >= cost then "Upgrade" else supply
+		params = {amount = cost}
+	elseif number == 4 then
+		title = "robot"
+		if DroneConfig.FreeTrialEnabled then
+			detail, target = "robot.free", if toolLevel.Value < DroneConfig.FreeTrialToolLevel then "Upgrade" else nil
+			params = {level = DroneConfig.FreeTrialToolLevel, minutes = ("%g"):format(DroneConfig.FreeTrialSeconds / 60)}
+		else
+			detail, target = "robot.bay", "Drone"
+		end
+	elseif number == 5 then
+		title, detail, target = "zone", "zone.hint", "Upgrade"
+		params = {level = Rules.Zones[2].requiredTool}
+	end
+	if player:GetAttribute("MoonOnboarding") ~= target then
+		player:SetAttribute("MoonOnboarding", target)
+	end
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local targetStep, targetPosition = Navigation.target(player)
+	local distance = if root and targetPosition then T("%d m", Navigation.distance(root.Position, targetPosition)) else ""
+	hud.showObjective(number, if title then L.t("onboarding." .. title) else nil,
+		if detail then L.t("onboarding." .. detail, params) else nil, T("Cargo %d/%d", dust.Value, capacity), distance)
+
+	local depot = shared:GetAttribute("GuideSell")
+	hud.showFull(if dust.Value < capacity then nil elseif root and depot
+		then T("%s · %d m", T("Cargo full"), Navigation.distance(root.Position, depot)) else T("Cargo full"))
+	local camera = workspace.CurrentCamera
+	if root and targetPosition and camera then
+		if player:GetAttribute("MoonShopWaypoint") and (targetPosition - root.Position).Magnitude < 6 then
+			player:SetAttribute("MoonShopWaypoint", nil)
+		end
+		local delta = targetPosition - root.Position
+		local forward = camera.CFrame.LookVector
+		local bearing = math.atan2(forward.X, -forward.Z)
+		local targetBearing = math.atan2(delta.X, -delta.Z)
+		local turn = math.deg((targetBearing - bearing + math.pi) % (2 * math.pi) - math.pi)
+		local directions = { "N", "E", "S", "W" }
+		local heading = math.round(bearing / (math.pi / 2))
+		hud.showCompass({ T(directions[(heading - 1) % 4 + 1]), T(directions[heading % 4 + 1]),
+			T(directions[(heading + 1) % 4 + 1]) }, turn, Navigation.icons[targetStep] .. " " .. distance)
+	else
+		hud.showCompass(nil)
+	end
+end
+
+local function updateMobile()
+	local character = player.Character
+	local tool = character and character:FindFirstChildOfClass("Tool")
+	local hasRoom = dust.Value < Rules.Packs[packLevel.Value].capacity
+	hud.showMobile(usingTouch() and character ~= nil and (not tool or equipped ~= nil), equipped ~= nil, hasRoom, autoSweep)
 end
 
 local function render()
-	hud.gui:SetAttribute("MoveToSweep", autoEnabled)
 	local capacity = Rules.Packs[packLevel.Value].capacity
 	local full = dust.Value >= capacity
-	local objective = if full then "hud.next.sell"
-		elseif credits.Value >= Rules.Tools[2].cost and toolLevel.Value == 1 then "hud.next.upgrade"
-		elseif dust.Value > 0 then "hud.next.fill"
-		elseif usingTouch() and autoEnabled then "hud.next.auto"
-		elseif not equipped then "hud.next.equip"
-		else "hud.next.hold"
-	local instruction = if player:GetAttribute("OnboardingProgress") == nil or hud.gui:GetAttribute("OnboardingOwnsObjective")
-		then "" else hudText(objective)
+	player:SetAttribute("MoonCargoFull", full)
 	local index = player:GetAttribute("MoonZoneIndex") or 1
 	local zone = Rules.Zones[index]
 	local progress = zoneProgress:FindFirstChild(tostring(index))
 	hud.update(credits.Value, dust.Value, capacity, progress and progress.Value or 0,
 		progress and progress:GetAttribute("Total") or zone.columns * zone.rows,
-		T("%s  ·  PACK %02d", T(Rules.Tools[toolLevel.Value].name), packLevel.Value), instruction, T(zone.name:upper()))
+		T("%s  ·  PACK %02d", T(Rules.Tools[toolLevel.Value].name), packLevel.Value), T(zone.name:upper()))
 	if full and not wasFull then
 		fx.sound("full")
 	end
-	if not full and cargoDistance then
-		cargoDistance = nil
-		hud.cargoStatus(nil)
-	end
 	wasFull = full
+	if full then
+		stop(activeTool)
+	elseif sweepInput then
+		start(equipped)
+	end
+	updateObjective()
+	updateMobile()
 	action()
-end
-
-if touch then
-	local elapsed = 0
-	RunService.Heartbeat:Connect(function(dt)
-		elapsed += dt
-		if elapsed < 0.15 then
-			return
-		end
-		elapsed = 0
-		local character = player.Character
-		local root = character and character:FindFirstChild("HumanoidRootPart")
-		local depot = shared:GetAttribute("OnboardingDepot")
-		local distance = if usingTouch() and wasFull and root and depot then math.round((root.Position - depot).Magnitude) else nil
-		if cargoDistance ~= distance then
-			cargoDistance = distance
-			hud.cargoStatus(if distance then hudText("hud.cargo.distance", {distance = distance}) else nil)
-		end
-	end)
 end
 
 local function bind(tool)
@@ -217,7 +269,9 @@ local function bind(tool)
 			start(tool)
 		end),
 		tool.Deactivated:Connect(function()
-			stop(tool)
+			if not sweepInput then
+				stop(tool)
+			end
 		end),
 		tool.Destroying:Connect(function()
 			stop(tool)
@@ -235,36 +289,16 @@ local function watchCharacter(character)
 	end
 	table.clear(characterConnections)
 	release()
+	stop(activeTool)
+	sweepInput, autoEquipPending = nil, true
 	equipped = nil
-	autoEquipPending = true
-	local previousHumanoid
-	local function autoSweep()
-		local humanoid = previousHumanoid
-		if not humanoid or not humanoid.Parent then
-			humanoid = character:FindFirstChildOfClass("Humanoid")
-			previousHumanoid = humanoid
-		end
-		if not humanoid or humanoid.Health <= 0 or activeTool or pressedInput or time() < nextSweep then
-			return
-		end
-		if not MobileSweep.canSweep(autoEnabled, usingTouch(), focused, humanoid.MoveDirection.Magnitude > 0, station ~= nil, wasFull) then
-			return
-		end
-		if equipped then
-			requestSweep()
-		elseif autoEquipPending and not character:FindFirstChildOfClass("Tool") then
-			nextSweep = time() + sweepPeriod
-			equipSweeper(humanoid)
-		end
-	end
-	if touch then
-		table.insert(characterConnections, RunService.Heartbeat:Connect(autoSweep))
-	end
 	local function added(child)
 		bind(child)
 		if bindings[child] then
 			equipped = child
 			autoEquipPending = false
+		end
+		if child:IsA("Tool") then
 			render()
 		end
 	end
@@ -273,6 +307,9 @@ local function watchCharacter(character)
 		if child == equipped then
 			stop(equipped)
 			equipped = nil
+			sweepInput = nil
+		end
+		if child:IsA("Tool") then
 			render()
 		end
 	end))
@@ -313,43 +350,68 @@ hud.action.InputBegan:Connect(function(input)
 	if station then
 		pressedStation = station
 		station:InputHoldBegin()
-	elseif equipped then
-		hud.hold(0)
+	end
+end)
+
+hud.sweep.InputBegan:Connect(function(input)
+	if not hud.sweep.Interactable or sweepInput
+		or (input.UserInputType ~= Enum.UserInputType.Touch and input.UserInputType ~= Enum.UserInputType.MouseButton1) then
+		return
+	end
+	sweepInput = input
+	if equipped then
 		start(equipped)
 	else
-		local character = player.Character
-		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		if humanoid then
-			equipSweeper(humanoid)
-		end
+		equipSweeper()
 	end
+end)
+hud.auto.Activated:Connect(function()
+	if not equipped then
+		return
+	end
+	autoSweep = not autoSweep
+	updateMobile()
+	updateObjective()
 end)
 
 UserInputService.InputEnded:Connect(function(input)
 	if input == pressedInput then
 		release()
 	end
+	if input == sweepInput then
+		sweepInput = nil
+		stop(activeTool)
+	end
 end)
 UserInputService.WindowFocusReleased:Connect(function()
 	focused = false
 	release()
+	sweepInput = nil
+	stop(activeTool)
+	updateMobile()
 end)
 UserInputService.WindowFocused:Connect(function()
 	focused = true
 end)
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(render)
-hud.gui:GetAttributeChangedSignal("OnboardingOwnsObjective"):Connect(render)
-player:GetAttributeChangedSignal("OnboardingProgress"):Connect(function()
-	task.defer(render)
-end)
-hud.autoSweep.Activated:Connect(function()
-	autoEnabled = not autoEnabled
-	if autoEnabled then
-		autoEquipPending = true
-	end
-	release()
-	render()
-end)
+if touch then
+	RunService.Heartbeat:Connect(function()
+		if activeTool or sweepInput or time() < nextSweep then
+			return
+		end
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid and humanoid.Health > 0 and MobileSweep.canSweep(autoSweep, usingTouch(), focused,
+			humanoid.MoveDirection.Magnitude > 0, station ~= nil, wasFull) then
+			if equipped then
+				requestSweep()
+			elseif autoEquipPending and not character:FindFirstChildOfClass("Tool") then
+				nextSweep = time() + Rules.SweepInterval
+				equipSweeper()
+			end
+		end
+	end)
+end
 for _, value in { dust, credits, packLevel, toolLevel } do
 	value.Changed:Connect(render)
 end
@@ -363,10 +425,17 @@ for _, value in zoneProgress:GetChildren() do
 	watchProgress(value)
 end
 player:GetAttributeChangedSignal("MoonZoneIndex"):Connect(render)
+player:GetAttributeChangedSignal("OnboardingProgress"):Connect(render)
+player:GetAttributeChangedSignal("MoonOnboardingSkipped"):Connect(render)
 player.CharacterAdded:Connect(watchCharacter)
 if player.Character then
 	watchCharacter(player.Character)
 end
+task.spawn(function()
+	while task.wait(0.2) do
+		updateObjective()
+	end
+end)
 
 sweep.OnClientEvent:Connect(function(position)
 	fx.sweep(position)
