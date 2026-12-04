@@ -44,14 +44,14 @@ local function button(parent, x, y, w, h, text)
 end
 
 local playerGui = player:WaitForChild("PlayerGui")
-local launcher, _, badge = ActionDock.add(playerGui, 1, "≡", T("MISSIONS"), cyan)
+local launcher, _, badge = ActionDock.add(playerGui, 1, "missions", T("MISSIONS"), cyan)
 local backdrop = make("ScreenGui", playerGui, {
 	Name = "Dispatch Backdrop", ResetOnSpawn = false, DisplayOrder = 10,
 	IgnoreGuiInset = true, ScreenInsets = Enum.ScreenInsets.None, ClipToDeviceSafeArea = false, Enabled = false,
 })
-make("Frame", backdrop, {
+local outside = make("TextButton", backdrop, {
 	Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(4, 8, 19), BackgroundTransparency = 0.24,
-	BorderSizePixel = 0, Active = true,
+	BorderSizePixel = 0, Text = "", AutoButtonColor = false, Selectable = false,
 })
 local screen = make("ScreenGui", playerGui, {
 	Name = "Lunar Dispatch", ResetOnSpawn = false, DisplayOrder = 11,
@@ -179,10 +179,12 @@ launcher.Activated:Connect(function()
 	}):Play()
 	send("open")
 end)
-close.Activated:Connect(function()
+local function closeDispatch()
 	backdrop.Enabled, screen.Enabled = false, false
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, backpackWasEnabled)
-end)
+end
+close.Activated:Connect(closeDispatch)
+outside.Activated:Connect(closeDispatch)
 dailyTab.Activated:Connect(function()
 	selectDaily(true)
 end)

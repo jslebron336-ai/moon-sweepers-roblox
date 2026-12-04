@@ -434,6 +434,214 @@ now = 70
 assert(cache.get(10)[30] and lookups == 4, "Retry after a temporary lookup failure")
 print("Moon Sweepers friendship cache: all assertions passed")
 
+local MobileSweep = require("../src/client/MobileSweep")
+assert(MobileSweep.canSweep(true, true, true, true, false, false))
+assert(not MobileSweep.canSweep(false, true, true, true, false, false))
+assert(not MobileSweep.canSweep(true, false, true, true, false, false))
+assert(not MobileSweep.canSweep(true, true, false, true, false, false))
+assert(not MobileSweep.canSweep(true, true, true, false, false, false))
+assert(not MobileSweep.canSweep(true, true, true, true, true, false))
+assert(not MobileSweep.canSweep(true, true, true, true, false, true))
+print("Moon Sweepers move-to-sweep gates: all assertions passed")
+
+local trialSeconds, trialLevel = DroneConfig.FreeTrialSeconds, DroneConfig.FreeTrialToolLevel
+assert(not DroneConfig.canDeployFree(trialSeconds - 1, trialLevel))
+assert(not DroneConfig.canDeployFree(trialSeconds, trialLevel - 1))
+assert(DroneConfig.canDeployFree(trialSeconds, trialLevel))
+print("Moon Sweepers free drone trial: all assertions passed")
+
+local Funnel = require("../src/server/Funnel")
+local now = 105
+local events = {}
+local function clock()
+	return now
+end
+local function emit(name, elapsed)
+	table.insert(events, {name, elapsed})
+end
+local mark = Funnel.new(100, clock, emit)
+mark("session_ready")
+now = 112
+mark("first_clean")
+mark("first_clean")
+mark("first_robot")
+local rejoin = Funnel.new(110, clock, emit)
+rejoin("session_ready")
+assert(#events == 4)
+assert(events[1][1] == "session_ready" and events[1][2] == 5)
+assert(events[2][1] == "first_clean" and events[2][2] == 12)
+assert(events[3][1] == "first_robot" and events[3][2] == 12)
+assert(events[4][1] == "session_ready" and events[4][2] == 2)
+print("Moon Sweepers session funnel deduplication: all assertions passed")
+
+local OnboardingSteps = require("../src/shared/OnboardingSteps")
+local progress = 0
+assert(OnboardingSteps.current(-1) == nil)
+assert(OnboardingSteps.current(progress) == 1)
+assert(OnboardingSteps.mark(progress, "session_ready") == progress)
+progress = OnboardingSteps.mark(progress, "first_clean")
+assert(OnboardingSteps.current(progress) == 2)
+progress = OnboardingSteps.mark(progress, "first_sell")
+progress = OnboardingSteps.mark(progress, "first_upgrade")
+assert(OnboardingSteps.current(progress) == 4)
+progress = OnboardingSteps.mark(progress, "zone_2_unlocked")
+assert(OnboardingSteps.current(progress) == 4)
+assert(OnboardingSteps.mark(progress, "zone_2_unlocked") == progress)
+progress = OnboardingSteps.mark(progress, "first_robot")
+assert(OnboardingSteps.current(progress) == nil)
+print("Moon Sweepers onboarding milestone order: all assertions passed")
+
+local MissionLayout = require("../src/client/MissionLayout")
+local dockColumns, dockCell, dockContent, dockVisible = MissionLayout.dockGrid(156, true, 5)
+assert(dockColumns == 2 and dockCell == 44 and dockContent == 150 and dockVisible == dockContent)
+local _, _, _, scrollVisible = MissionLayout.dockGrid(139, true, 5)
+assert(scrollVisible == 10 + 2 * 44 + 4)
+local desktopColumns, desktopCell, desktopContent, desktopVisible = MissionLayout.dockGrid(400, false, 5)
+assert(desktopColumns == 1 and desktopCell == 44 and desktopContent == desktopVisible)
+assert(MissionLayout.overlaps(546, 64, 190, 52, 612, 63, 62, 44))
+assert(MissionLayout.overlaps(546, 64, 190, 52, 678, 63, 62, 44))
+assert(MissionLayout.overlaps(546, 64, 190, 52, 612, 111, 62, 44))
+assert(not MissionLayout.overlaps(546, 64, 190, 52, 612, 116, 128, 44))
+assert(not MissionLayout.overlaps(546, 64, 190, 52, 612, 63, 128, 0))
+assert(MissionLayout.overlaps(1244, 95, 190, 52, 1320, 8, 118, 246))
+assert(not MissionLayout.overlaps(1244, 95, 190, 52, 1320, 155, 118, 246))
+for _, angle in {-180, -85, 0, 85, 180} do
+	local center = MissionLayout.compassCenter(288, 132, angle)
+	assert(center - 66 >= 8 and center + 66 <= 280)
+end
+assert(MissionLayout.compassCenter(288, 132, 0) == 144)
+for _, size in {{570, 260}, {677, 280}, {780, 320}, {850, 355}, {390, 740}} do
+	local width, height = size[1], size[2]
+	for _, jumpSize in {70, 120} do
+		local jump = {left = width - 190 - jumpSize / 2, right = width - 190 + jumpSize / 2,
+			top = height - jumpSize - 24, bottom = height - 24}
+		local right, bottomInset, sweepSize, autoRight, autoSize = MobileActionLayout.fit(width, height, jump.left)
+		assert(right <= width - MissionLayout.DockWidth - MissionLayout.DockRight - MissionLayout.Margin)
+		assert(autoRight - autoSize >= MissionLayout.Margin - 1 and right - sweepSize - autoRight == 32)
+		assert(bottomInset >= 76)
+		assert(right <= jump.left - 8)
+	end
+end
+local galaxyX, galaxyBottom, galaxyWidth = MissionLayout.cargoPlacement(677, 280, 75, false, 237, 239, 474)
+assert(galaxyWidth == 206 and galaxyX - galaxyWidth / 2 >= 245 and galaxyX + galaxyWidth / 2 <= 466)
+assert(galaxyBottom < 280 - 66 and galaxyBottom - 27 >= 105)
+print("Moon Sweepers safe dock, jump and cargo layout: all assertions passed")
+
+do
+	local function check(x, y, expectedX, expectedY, obstacles)
+		local px, py, width, height, caption = MissionLayout.waypointPlacement(x, y, 0, 0, 600, 400, obstacles)
+		assert(px == expectedX and py == expectedY and width == 166 and height == 72 and caption)
+	end
+	check(250, 150, 250, 224, {{200, 100, 100, 80}})
+	check(250, 170, 250, 271, {{200, 100, 100, 80}, {200, 200, 100, 27}, {355, 10, 130, 340}})
+	check(250, 150, 250, 150, {{200, 100, 0, 80}})
+	check(590, 390, 509, 356, {})
+
+	local width, height = 678, 281
+	local galaxyHud = {
+		{9, 121, 227.52, 126},
+		{195, 5, 288, 39},
+		{175, 51, 328, 62},
+		{244, 179, 206, 27},
+		{476, 153, 52, 52},
+		{540, 8, 128, 150},
+		{271, 215, 66, 58},
+		{341, 215, 66, 58},
+	}
+	local jump = {width - 95, height - 90, 70, 70}
+	local x, y, oldWidth, oldHeight = MissionLayout.waypointPlacement(570, 127, 0, 0, width, height, galaxyHud)
+	assert(MissionLayout.overlaps(x - oldWidth / 2, y - oldHeight / 2, oldWidth, oldHeight, table.unpack(jump)))
+	table.insert(galaxyHud, jump)
+	for _, p in {{270, 88}, {570, 127}} do
+		local px, py, w, h = MissionLayout.waypointPlacement(p[1], p[2], 0, 0, width, height, galaxyHud)
+		assert(px ~= p[1] or py ~= p[2])
+		assert(px - w / 2 >= 8 and px + w / 2 <= width - 8 and py - h / 2 >= 8 and py + h / 2 <= height - 8)
+		for _, rect in galaxyHud do
+			assert(not MissionLayout.overlaps(px - w / 2, py - h / 2, w, h, table.unpack(rect)))
+		end
+	end
+	local _, _, compactWidth, _, compactCaption = MissionLayout.waypointPlacement(64, 32, 0, 0, 128, 64, {})
+	assert(compactWidth == 166 * 0.6 and compactCaption)
+	local _, _, arrowWidth, _, arrowCaption = MissionLayout.waypointPlacement(40, 35, 0, 0, 80, 70, {})
+	assert(arrowWidth == 38 and not arrowCaption)
+	local px, py, fallbackWidth, _, fallbackCaption = MissionLayout.waypointPlacement(50, 40, 0, 0, 150, 80,
+		{{0, 0, 120, 80}, {0, 0, 110, 80}})
+	assert(px == 131 and py == 40 and fallbackWidth == 38 and not fallbackCaption)
+	local fullyCoveredX, fullyCoveredY = MissionLayout.waypointPlacement(50, 40, 0, 0, 150, 80, {{0, 0, 150, 80}})
+	assert(fullyCoveredX ~= 50 or fullyCoveredY ~= 40)
+end
+print("Moon Sweepers waypoint and HUD avoidance: all assertions passed")
+
+local ActionDockStyle = require("../src/client/ActionDockStyle")
+local dockIcons = {}
+for _, id in {"shop", "missions", "outfits", "camera", "moons"} do
+	local image = ActionDockStyle.icons[id]
+	assert(image:match("^rbxasset://textures/") and not dockIcons[image])
+	dockIcons[image] = true
+end
+for _, cell in {{2, 60, 44}, {2, 62, 44}, {1, 118, 44}, {1, 128, 56}} do
+	local columns, width, height = table.unpack(cell)
+	local x, y, size, textX, textY, textWidth, textHeight = ActionDockStyle.content(columns, width, height)
+	local faceHeight = height - ActionDockStyle.depth - 2
+	assert(size > (if columns == 2 then 16 else 28))
+	assert(x >= 0 and y >= 0 and x + size <= width - 2 and y + size <= faceHeight)
+	assert(textX >= 0 and textY >= 0 and textX + textWidth <= width - 2 and textY + textHeight <= faceHeight)
+	assert(not MissionLayout.overlaps(x, y, size, size, textX, textY, textWidth, textHeight))
+end
+print("Moon Sweepers action dock button visuals: all assertions passed")
+
+local HudTextFit = require("../src/client/HudTextFit")
+local function measureHudText(text, size)
+	local width, lines = 0, 0
+	for line in text:gmatch("[^\n]+") do
+		width = math.max(width, utf8.len(line) * size * 0.6)
+		lines += 1
+	end
+	return width, lines * size
+end
+local hammer, hammerSize = HudTextFit.fit("Build Hammer", 56, 48, 15, measureHudText)
+assert(hammer == "Build\nHammer" and hammerSize == 15)
+local brush, brushSize = HudTextFit.fit("Toothbrush", 56, 48, 15, measureHudText)
+assert(brush == "Toothbrush" and brushSize < 15 and brushSize >= 9)
+local sweep, sweepSize = HudTextFit.fit("HOLD TO SWEEP", 51, 42, 18, measureHudText)
+local sweepWidth, sweepHeight = measureHudText(sweep, sweepSize)
+assert(sweep:gsub("\n", " ") == "HOLD TO SWEEP" and sweepWidth <= 51 and sweepHeight <= 42)
+for _, text in {"建造锤", "建造錘", "长按清扫", "長按清掃"} do
+	local fitted = HudTextFit.fit(text, 51, 42, 18, measureHudText)
+	assert(fitted == text)
+end
+print("Moon Sweepers mobile HUD captions: all assertions passed")
+
+local function assertCaptionFits(caption, width, height, maxSize, minSize)
+	local fitted, size = HudTextFit.fit(caption, width, height, maxSize, measureHudText)
+	local measuredWidth, measuredHeight = measureHudText(fitted, size)
+	assert(fitted:gsub("\n", " ") == caption and size >= minSize)
+	assert(measuredWidth <= width and measuredHeight <= height)
+end
+for _, caption in {"Build Hammer", "Toothbrush", "建造锤", "建造錘"} do
+	assertCaptionFits(caption, 60, 18, 12, 8)
+end
+for _, viewport in {{750, 381}, {677, 280}} do
+	local _, _, sweepDiameter, _, autoDiameter = MobileActionLayout.fit(viewport[1], viewport[2])
+	for _, caption in {"HOLD TO SWEEP", "长按清扫", "長按清掃"} do
+		assertCaptionFits(caption, sweepDiameter * 0.8, sweepDiameter * 0.29, 16, 9)
+	end
+	for _, caption in {"AUTO OFF", "自动关闭", "自動關閉"} do
+		assertCaptionFits(caption, autoDiameter * 0.82, autoDiameter * 0.42, 15, 9)
+	end
+end
+print("Moon Sweepers compact tool and sweep captions: all assertions passed")
+
+local StationApproach = require("../src/client/StationApproach")
+assert(not StationApproach.inside(0, 10.85, 0, -4.6, 10, 4))
+assert(not StationApproach.inside(0, 10.85, 0, -4.6, 0, 10.85))
+assert(StationApproach.inside(0, 10.85, 0, -4.6, 0, 9))
+assert(StationApproach.inside(0, 10.85, 0, -4.6, 5, 0))
+assert(not StationApproach.inside(0, 10.85, 0, -4.6, 0, -9))
+assert(StationApproach.inside(10.85, 0, -4.6, 0, 9, 1))
+assert(StationApproach.inside(0, 0, 0, 0, 9, 1))
+print("Moon Sweepers station doorway approach: all assertions passed")
+
 local tileSize = Rules.TileSize
 local _, _, uncut = RegolithTrail.style(4, 4, tileSize, 0)
 local partialWidth, partialDepth, partial = RegolithTrail.style(3, 4, tileSize, 0)

@@ -8,16 +8,16 @@ A Roblox MVP inspired by the [Steam game Moon Sweepers](https://store.steampower
 
 1. Open `moon-sweepers.rbxl` in Roblox Studio and press **Play** (F5), not **Run**. Studio may ask you to sign in to Roblox.<br>
    在 Roblox Studio 打开 `moon-sweepers.rbxl` 并按 **Play（F5）**，不要选 Run。Studio 可能会要求登录 Roblox。
-2. Walk past the teal line onto the dusty field. Select the **Toothbrush** in the hotbar and hold the tool action (left mouse on desktop); on touch, use **EQUIP SWEEPER**, then hold **SWEEP**. Clean tiles turn blue-gray.<br>
-   穿过青色跑道线进入积尘区。在快捷栏装备牙刷，长按鼠标左键清扫；触屏可先点 **EQUIP SWEEPER**，再长按 **SWEEP**。清扫后的地块变成蓝灰色。
+2. Walk past the teal line onto the dusty field. Touch players equip the sweeper on their first move and sweep as they walk. Tap **AUTO SWEEP** to switch to **HOLD TO SWEEP**. On desktop, select the **Toothbrush** and hold the tool action (left mouse on desktop). Clean tiles turn blue-gray.<br>
+   穿过青色跑道线进入积尘区。触屏玩家首次移动时自动装备清扫工具，边走边扫；点击 **AUTO SWEEP** 可以切换为长按清扫。电脑玩家可在快捷栏装备牙刷，长按鼠标左键清扫。清扫后的地块变成蓝灰色。
 3. Return to the teal **01 DEPOT** and hold the interaction prompt to sell dust. One full starter backpack pays for your first upgrade at **02 TOOLS**. Visit **03 STORAGE** for more cargo capacity. Every Roblox friend in the same server adds 10% to your sale payout, up to 30%. After a full clear, that field gets dusty again in 12 seconds.<br>
    回到青色 **01 DEPOT** 长按互动键出售月尘。第一趟装满初始背包后，即可在 **02 TOOLS** 升级清扫工具；到 **03 STORAGE** 可以扩容。同一服务器中每有一位 Roblox 好友，出售收益增加 10%，最高增加 30%。清空一个区域后，月尘会在 12 秒后重新出现。
 4. Use the airlocks at either end of the outpost runway to reach **Glacier Rift** (tool level 3, 3 CR per unit) or **Ember Basin** (tool level 5, 5 CR per unit). Bring cargo back through the return airlock to sell it; each dust type pays its own rate, even in a mixed load.<br>
    使用基地跑道两端的气闸进入**冰川裂谷**（工具 3 级，每单位 3 金币）或**余烬盆地**（工具 5 级，每单位 5 金币）。通过返程气闸回到基地出售，混装月尘也会按各自的价格结算。
 5. With the highest-tier tool, hold the prompt at **04 REBIRTH** to return to starter gear and clear credits and cargo. Each rebirth adds 50% of the base payout to future sales. Your rebirth count appears on the leaderboard.<br>
    清扫工具升到满级后，在 **04 REBIRTH** 长按互动键即可重生：装备回到初始等级，金币和背包中的月尘清零。每次重生都会让后续出售收入增加基础售价的 50%；排行榜会显示重生次数。
-6. The **Kestrel Mk I** costs **36 CR** at **05 DRONES** (hold **R**, **LB**, or the touch prompt). It follows you and sweeps into your backpack only in zones your tool has unlocked. If it reads **CARGO FULL**, sell at the depot to resume. The drone survives ordinary respawns but is recalled on Rebirth or when you leave the server.<br>
-   到 **05 DRONES** 花费 **36 金币**即可部署 **Kestrel Mk I**（长按 **R**、手柄 **LB** 或触屏提示）。无人机跟随你，只在工具已解锁的区域自动收集月尘；装满后可去仓库出售。普通复活不影响部署，但主动重生或退出服务器时会收回无人机。
+6. Get your first **Kestrel Mk I** free once you have played for 3 minutes in the current server and upgraded the sweeper to level 2, or deploy early for **36 CR** at **05 DRONES** (hold **R**, **LB**, or the touch prompt). It sweeps only in unlocked zones and stops when cargo is full. The drone survives ordinary respawns but is recalled on Rebirth or when you leave the server.<br>
+   在当前服务器游玩 3 分钟并将清扫工具升到 2 级，即可免费部署首台 **Kestrel Mk I**；也可在 **05 DRONES** 花费 **36 金币**提前部署（长按 **R**、手柄 **LB** 或触屏提示）。无人机只在已解锁区域清扫，背包满后暂停。普通复活不影响部署，但主动重生或退出服务器时会收回无人机。
 
 ## Build · 构建
 

@@ -3,6 +3,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
+local ActionDock = require(script.Parent.ActionDock)
+local MissionLayout = require(script.Parent.MissionLayout)
 
 local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
@@ -165,7 +167,10 @@ badge(182, T("%d STUD RANGE", DroneConfig.reach))
 
 local balance = label(card, 17, 159, 315, 21, "", 13, white, true)
 local deploy = button(card, 17, 188, 316, 53, "", ice, navy, 15)
-local note = label(card, 17, 247, 316, 20, T("One deployment per server visit."), 11, muted, false)
+local deploymentNote = if DroneConfig.FreeTrialEnabled
+	then ("First drone free at tool Lv %d after %g min."):format(DroneConfig.FreeTrialToolLevel, DroneConfig.FreeTrialSeconds / 60)
+	else T("One deployment per server visit.")
+local note = label(card, 17, 247, 316, 20, deploymentNote, 11, muted, false)
 note.TextXAlignment = Enum.TextXAlignment.Center
 
 local chime = make("Sound", SoundService, {
@@ -188,10 +193,21 @@ local function setOpen(open)
 	end
 end
 
+local dockPosition, dockSize
+local function updateStatusVisibility()
+	local overlapsDock = false
+	if dockPosition and dockSize then
+		local position, size = status.AbsolutePosition, status.AbsoluteSize
+		overlapsDock = MissionLayout.overlaps(position.X, position.Y, size.X, size.Y,
+			dockPosition.X, dockPosition.Y, dockSize.X, dockSize.Y)
+	end
+	status.Visible = player:GetAttribute("DroneDeployed") == true and not overlapsDock
+end
+
 local function update()
 	local owned = player:GetAttribute("DroneDeployed") == true
 	local hasFunds = credits.Value >= DroneConfig.Price
-	status.Visible = owned
+	updateStatusVisibility()
 	local full = dust.Value >= Rules.Packs[pack.Value].capacity
 	state.Text = if full then T("CARGO FULL • SELL AT DEPOT") else T("AUTO SWEEP ONLINE")
 	state.TextColor3 = if full then amber else ice
@@ -206,12 +222,20 @@ end
 local function fit()
 	local size = layout.AbsoluteSize
 	scale.Scale = math.clamp(math.min((size.X - 20) / 350, (size.Y - 12) / 282), 0.84, 1)
-	local portrait = size.X < 525
+	local portrait = size.X < 660 and size.Y >= 420
 	status.AnchorPoint = if portrait then Vector2.new(0.5, 1) else Vector2.new(1, 0)
-	status.Position = if portrait then UDim2.new(0.5, 0, 1, -90) else UDim2.new(1, -14, 0, if size.Y < 450 then 14 else 95)
+	status.Position = if portrait then UDim2.new(0.5, 0, 1, -174)
+		elseif size.X < 660 then UDim2.new(1, -14, 0, 136)
+		else UDim2.new(1, -14, 0, if size.Y < 450 then 64 else 95)
 end
 
 layout:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+ActionDock.observeBounds(function(position, size)
+	dockPosition, dockSize = position, size
+	updateStatusVisibility()
+end)
+status:GetPropertyChangedSignal("AbsolutePosition"):Connect(updateStatusVisibility)
+status:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateStatusVisibility)
 for _, value in {credits, dust, pack} do
 	value.Changed:Connect(update)
 end
@@ -241,7 +265,7 @@ end)
 
 remote.OnClientEvent:Connect(function(action, message)
 	if action == "OPEN" then
-		note.Text = T("One deployment per server visit.")
+		note.Text = deploymentNote
 		note.TextColor3 = muted
 		setOpen(true)
 	elseif action == "DEPLOYED" then
