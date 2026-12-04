@@ -40,41 +40,54 @@ local neon = Enum.Material.Neon
 local cylinder = Enum.PartType.Cylinder
 local ball = Enum.PartType.Ball
 local forwardCylinder = CFrame.Angles(0, math.pi / 2, 0)
+local rubber = Enum.Material.Rubber
+local graphite = rgb(47, 48, 51)
+local steel = rgb(138, 145, 151)
 
 local toolModels = {
 	{
 		handle = vec(0.18, 0.18, 1.5), color = rgb(114, 242, 226),
+		bristles = { 3, 4, 0.29, 0.44, 0.17, -0.15, 0, rgb(221, 223, 211) },
 		head = {
-			{ "Bristles", vec(0, -0.12, 0), vec(0.35, 0.3, 0.55), rgb(255, 200, 102), plastic },
+			{ "Brush back", vec(0, 0, -0.05), vec(0.36, 0.12, 0.59), rgb(88, 154, 148), plastic },
 		},
 	},
 	{
 		handle = vec(0.28, 0.28, 3.5), color = rgb(229, 169, 80),
+		bristles = { 7, 3, 1.27, 0.48, 0.26, -0.24, 0, rgb(181, 156, 114) },
 		head = {
 			{ "Broom block", vec(0, 0, 0), vec(1.4, 0.25, 0.6), rgb(220, 115, 54), plastic },
-			{ "Bristles", vec(0, -0.23, 0), vec(1.3, 0.32, 0.55), rgb(255, 213, 133), plastic },
+			{ "Brush ferrule", vec(0, 0.15, 0.01), vec(0.47, 0.24, 0.47), steel, metal },
 		},
 	},
 	{
 		handle = vec(0.32, 0.32, 3.4), color = rgb(86, 146, 195),
+		bristles = { 8, 1, 1.6, 0.18, 0.13, -0.44, -0.63, graphite },
 		head = {
 			{ "Vacuum nozzle", vec(0, -0.18, -0.2), vec(1.75, 0.5, 0.95), rgb(66, 109, 159), metal },
 			{ "Dust tank", vec(0, 0.23, 0.55), vec(1.25, 0.6, 0.6), rgb(117, 214, 255), metal, cylinder, forwardCylinder },
+			{ "Tank band", vec(0, 0.23, 0.38), vec(0.14, 0.66, 0.66), steel, metal, cylinder, forwardCylinder },
+			{ "Intake lip", vec(0, -0.34, -0.65), vec(1.74, 0.14, 0.1), graphite, rubber },
 		},
 	},
 	{
 		handle = vec(0.3, 0.3, 3.8), color = rgb(218, 105, 123),
 		head = {
 			{ "Magnet bridge", vec(0, 0, 0), vec(1.65, 0.38, 0.4), rgb(151, 50, 74), metal },
-			{ "North pole", vec(-0.66, 0, -0.41), vec(0.36, 0.38, 0.72), rgb(255, 101, 139), neon },
-			{ "South pole", vec(0.66, 0, -0.41), vec(0.36, 0.38, 0.72), rgb(90, 157, 255), neon },
+			{ "North pole", vec(-0.66, 0, -0.41), vec(0.36, 0.38, 0.72), rgb(190, 85, 111), metal },
+			{ "South pole", vec(0.66, 0, -0.41), vec(0.36, 0.38, 0.72), rgb(86, 130, 176), metal },
+			{ "North shoe", vec(-0.66, -0.08, -0.77), vec(0.39, 0.25, 0.14), steel, metal },
+			{ "South shoe", vec(0.66, -0.08, -0.77), vec(0.39, 0.25, 0.14), steel, metal },
+			{ "Rake collar", vec(0, 0.07, 0.16), vec(0.53, 0.42, 0.3), graphite, metal },
 		},
 	},
 	{
 		handle = vec(0.28, 0.28, 4), color = rgb(145, 100, 215),
+		bristles = { 10, 1, 1.97, 0.16, 0.13, -0.34, -0.23, rgb(108, 88, 130) },
 		head = {
 			{ "Plasma housing", vec(0, 0, 0), vec(2.05, 0.35, 0.5), rgb(89, 54, 144), metal },
-			{ "Plasma blade", vec(0, -0.23, -0.08), vec(2.2, 0.19, 0.41), rgb(203, 140, 255), neon },
+			{ "Plasma rail", vec(0, -0.22, -0.08), vec(2.07, 0.13, 0.32), graphite, metal },
+			{ "Plasma edge", vec(0, -0.25, -0.25), vec(1.94, 0.06, 0.05), rgb(203, 140, 255), neon },
 		},
 	},
 	{
@@ -82,6 +95,9 @@ local toolModels = {
 		head = {
 			{ "Textured roller", vec(0, -0.15, -0.16), vec(2.05, 0.85, 0.85), rgb(94, 122, 82), Enum.Material.DiamondPlate, cylinder },
 			{ "Roller band", vec(0, -0.15, -0.16), vec(0.21, 0.9, 0.9), rgb(183, 255, 123), neon, cylinder },
+			{ "Axle cap", vec(-1.06, -0.15, -0.16), vec(0.19, 0.55, 0.55), steel, metal, cylinder },
+			{ "Axle cap", vec(1.06, -0.15, -0.16), vec(0.19, 0.55, 0.55), steel, metal, cylinder },
+			{ "Roller guard", vec(0, 0.29, -0.16), vec(1.94, 0.12, 0.56), graphite, metal },
 		},
 	},
 	{
@@ -89,8 +105,10 @@ local toolModels = {
 		head = {
 			{ "Ion cylinder", vec(0, 0, 0), vec(2.45, 0.46, 0.46), rgb(67, 135, 156), metal, cylinder },
 			{ "Ion core", vec(0, 0.1, -0.2), vec(0.66, 0.66, 0.66), rgb(147, 255, 238), neon, ball },
-			{ "Left emitter", vec(-1.03, 0, -0.35), vec(0.85, 0.3, 0.3), rgb(120, 255, 222), neon, cylinder, forwardCylinder },
-			{ "Right emitter", vec(1.03, 0, -0.35), vec(0.85, 0.3, 0.3), rgb(120, 255, 222), neon, cylinder, forwardCylinder },
+			{ "Left emitter", vec(-1.03, 0, -0.35), vec(0.85, 0.34, 0.34), graphite, metal, cylinder, forwardCylinder },
+			{ "Right emitter", vec(1.03, 0, -0.35), vec(0.85, 0.34, 0.34), graphite, metal, cylinder, forwardCylinder },
+			{ "Left emitter tip", vec(-1.03, 0, -0.76), vec(0.12, 0.23, 0.23), rgb(120, 255, 222), neon, cylinder, forwardCylinder },
+			{ "Right emitter tip", vec(1.03, 0, -0.76), vec(0.12, 0.23, 0.23), rgb(120, 255, 222), neon, cylinder, forwardCylinder },
 		},
 	},
 }
@@ -128,15 +146,31 @@ local function giveSweeper(player, state, character)
 	sweeper.ToolTip = "Equip and hold to sweep the lunar field"
 	sweeper.CanBeDropped = false
 	sweeper:SetAttribute("MoonSweeper", true)
-	local handle = toolPart(sweeper, "Handle", CFrame.new(), model.handle, model.color, plastic)
+	local handle = toolPart(sweeper, "Handle", CFrame.new(), model.handle, model.color, level <= 2 and plastic or metal)
 	local headOrigin = CFrame.new(0, 0, -model.handle.Z / 2)
+	local function detailPart(name, frame, size, color, material, shape)
+		local detail = toolPart(sweeper, name, frame, size, color, material)
+		detail.Shape = shape or Enum.PartType.Block
+		local weld = create("WeldConstraint", "Tool weld", detail)
+		weld.Part0 = handle
+		weld.Part1 = detail
+	end
+	local handleWidth = model.handle.X
+	detailPart("Rubber grip", CFrame.new(0, 0, model.handle.Z * 0.22) * forwardCylinder,
+		vec(model.handle.Z * 0.37, handleWidth * 1.55, handleWidth * 1.55), graphite, rubber, cylinder)
 	for _, detail in model.head do
 		local name, offset, size, color, material, shape, rotation = table.unpack(detail)
-		local head = toolPart(sweeper, name, headOrigin * CFrame.new(offset) * (rotation or CFrame.identity), size, color, material)
-		head.Shape = shape or Enum.PartType.Block
-		local weld = create("WeldConstraint", "Tool weld", head)
-		weld.Part0 = handle
-		weld.Part1 = head
+		detailPart(name, headOrigin * CFrame.new(offset) * (rotation or CFrame.identity), size, color, material, shape)
+	end
+	if model.bristles then
+		local columns, rows, width, depth, length, y, z, color = table.unpack(model.bristles)
+		local tuftWidth, tuftDepth = width / columns, depth / rows
+		for column = 1, columns do
+			for row = 1, rows do
+				local offset = CFrame.new((column - (columns + 1) / 2) * tuftWidth, y, z + (row - (rows + 1) / 2) * tuftDepth)
+				detailPart("Bristle tuft", headOrigin * offset, vec(tuftWidth * 0.72, length, tuftDepth * 0.72), color, plastic)
+			end
+		end
 	end
 	state.sweeper = sweeper
 	sweeper.Parent = backpack
