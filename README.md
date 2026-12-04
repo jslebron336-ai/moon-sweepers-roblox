@@ -12,6 +12,8 @@ A Roblox MVP inspired by the [Steam game Moon Sweepers](https://store.steampower
    穿过青色跑道线进入积尘区。在快捷栏装备牙刷，长按鼠标左键清扫；触屏可先点 **EQUIP SWEEPER**，再长按 **SWEEP**。清扫后的地块变成蓝灰色。
 3. Return to the teal **01 DEPOT** and hold the interaction prompt to sell dust. Spend credits at **02 TOOLS** for a wider sweeper or **03 STORAGE** for more cargo. Costs and progress appear in the HUD. After a full clear, the field gets dusty again in 12 seconds.<br>
    回到青色 **01 DEPOT** 长按互动键出售月尘；到 **02 TOOLS** 升级清扫范围，或到 **03 STORAGE** 扩容。界面会显示下一档价格与全场清扫进度。清空场地后，月尘会在 12 秒后重新出现。
+4. One full starter cargo earns **36 CR**, enough to deploy a **Kestrel Mk I** at **04 DRONES** (hold **R**, **LB**, or the touch prompt). It follows you and automatically sweeps into your normal cargo. When the drone status reads **CARGO FULL**, sell at the depot to resume. Your drone stays with you through respawns until you leave the server; it is not a permanent upgrade.<br>
+   出售一整包初始月尘可获得 **36 CR**，到 **04 DRONES** 即可部署 **Kestrel Mk I**（长按 **R**、手柄 **LB** 或触屏提示）。无人机会跟随你并自动把月尘装入现有背包；装满后去仓库出售即可继续。本次部署在同一服务器内重生后仍有效，离开服务器后结束。
 
 ## Build · 构建
 

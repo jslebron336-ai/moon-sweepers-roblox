@@ -4,6 +4,7 @@ local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local Rules = require(shared.Rules)
 local World = require(script.Parent.World)
 local ProgressStore = require(script.Parent.ProgressStore)
+local DroneService = require(script.Parent.DroneService)
 
 local AUTOSAVE_INTERVAL = 60
 
@@ -19,7 +20,7 @@ end
 
 local sweep = create("RemoteEvent", "Sweep", shared)
 local notify = create("RemoteEvent", "Notify", shared)
-local tiles, depot, toolShop, packShop, spawn = World.build(Rules.TileSize)
+local tiles, depot, toolShop, packShop, spawn, droneShop = World.build(Rules.TileSize)
 local cleanedTiles = create("IntValue", "CleanedTiles", shared, 0)
 create("IntValue", "TotalTiles", shared, #tiles)
 local players = {}
@@ -259,42 +260,19 @@ local function restartField()
 	broadcast("FRESH DUST DETECTED  /  FIELD REOPENED")
 end
 
-sweep.OnServerEvent:Connect(function(player)
-	local state = players[player]
-	if serverClosing or not state or state.closing or not state.sweeper or not player.Character or state.sweeper.Parent ~= player.Character then
-		return
-	end
-
-	local now = os.clock()
-	if now - state.lastSweep < Rules.SweepInterval then
-		return
-	end
-	state.lastSweep = now
-
-	local root = livingRoot(player)
-	if not root then
-		return
-	end
+local function collectNearby(state, flat, target, sweeper)
 	local dust = state.dust.Value
 	local capacity = Rules.Packs[state.packLevel.Value].capacity
 	if dust >= capacity or cleanedTiles.Value == #tiles then
 		return
 	end
 
-	local position = root.Position
-	local flat = Vector3.new(position.X, 0, position.Z)
-	if math.abs(position.Y) > 9 then
-		return
-	end
-	local facing = root.CFrame.LookVector
-	local target = flat + Vector3.new(facing.X, 0, facing.Z) * 4
-	local tool = Rules.Tools[state.toolLevel.Value]
 	local candidates = {}
 	for _, tile in tiles do
 		if tile.remaining > 0 then
 			local p = tile.part.Position
 			local center = Vector3.new(p.X, 0, p.Z)
-			if (center - flat).Magnitude <= tool.reach then
+			if (center - flat).Magnitude <= sweeper.reach then
 				table.insert(candidates, { tile = tile, distance = (center - target).Magnitude })
 			end
 		end
@@ -304,7 +282,8 @@ sweep.OnServerEvent:Connect(function(player)
 	end)
 
 	local cleaned = 0
-	for i = 1, math.min(tool.tiles, #candidates) do
+	local firstHit
+	for i = 1, math.min(sweeper.tiles, #candidates) do
 		local tile = candidates[i].tile
 		local collected = Rules.collect(dust, capacity, tile.remaining)
 		if collected == 0 then
@@ -312,6 +291,7 @@ sweep.OnServerEvent:Connect(function(player)
 		end
 		dust += collected
 		tile.remaining -= collected
+		firstHit = firstHit or tile.part.Position
 		World.paint(tile)
 		if tile.remaining == 0 then
 			cleaned += 1
@@ -325,7 +305,40 @@ sweep.OnServerEvent:Connect(function(player)
 			task.delay(12, restartField)
 		end
 	end
+	return firstHit
+end
+
+local function getPilot(player)
+	local state = players[player]
+	if not serverClosing and state and not state.closing then
+		return livingRoot(player), state
+	end
+	return nil, nil
+end
+
+sweep.OnServerEvent:Connect(function(player)
+	local root, state = getPilot(player)
+	if not root or not state.sweeper or state.sweeper.Parent ~= player.Character then
+		return
+	end
+
+	local now = os.clock()
+	if now - state.lastSweep < Rules.SweepInterval then
+		return
+	end
+	state.lastSweep = now
+
+	local position = root.Position
+	if math.abs(position.Y) > 9 then
+		return
+	end
+	local flat = Vector3.new(position.X, 0, position.Z)
+	local facing = root.CFrame.LookVector
+	local target = flat + Vector3.new(facing.X, 0, facing.Z) * 4
+	collectNearby(state, flat, target, Rules.Tools[state.toolLevel.Value])
 end)
+
+DroneService.start(shared, droneShop, getPilot, collectNearby)
 
 local function onStation(prompt, action)
 	prompt.Triggered:Connect(function(player)

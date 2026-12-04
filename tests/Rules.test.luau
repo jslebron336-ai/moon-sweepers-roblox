@@ -1,5 +1,6 @@
 local Rules = require("../src/shared/Rules")
 local SaveData = require("../src/server/SaveData")
+local DroneConfig = require("../src/shared/DroneConfig")
 
 local dust = 0
 local credits = 0
@@ -23,6 +24,12 @@ assert(Rules.collect(17, 18, 4) == 1, "Partial collection leaves dust on a tile"
 assert(Rules.collect(5, 18, 2) == 2, "Collection cannot exceed a tile's dust")
 firstTrip()
 assert(credits == 36)
+local droneBalance, droneReason = DroneConfig.purchase(credits, false)
+assert(droneBalance == 0 and droneReason == nil, "One full starter cargo funds a drone")
+droneBalance, droneReason = DroneConfig.purchase(DroneConfig.Price - 1, false)
+assert(droneBalance == DroneConfig.Price - 1 and droneReason == "NEED 1 MORE CR")
+droneBalance, droneReason = DroneConfig.purchase(credits, true)
+assert(droneBalance == credits and droneReason == "DRONE ALREADY DEPLOYED", "Never charge twice")
 local level, balance, reason = Rules.purchase(tool, credits, Rules.Tools)
 assert(level == 1 and balance == 36 and reason == "NEED 4 MORE CR")
 
