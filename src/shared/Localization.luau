@@ -157,6 +157,17 @@ local function original(source, depth)
 			return string.format(template.row[1], table.unpack(values))
 		end
 	end
+	-- Mirror translate's authored composition delimiters, but only after whole
+	-- templates so literal player names/codes are never split into catalog text.
+	for _, separator in { "  /  ", "  ·  " } do
+		if source:find(separator, 1, true) then
+			local segments = string.split(source, separator)
+			for i, segment in segments do
+				segments[i] = original(segment, depth + 1)
+			end
+			return table.concat(segments, separator)
+		end
+	end
 	return source
 end
 

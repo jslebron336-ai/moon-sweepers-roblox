@@ -72,6 +72,23 @@ equal(L.original("2.2 / 4.0 千克"), "2.2 / 4.0 KG")
 equal(L.original("第三人稱 [V]"), "Third person [V]")
 equal(L.original("组队码：DISPATCH · 分享给好友"), "Party code: DISPATCH · Share it with friends")
 
+-- HUD/server callers join separately translated fragments before the adapter
+-- sees them. Recover the whole English source before another locale is selected.
+for _, case in {
+	{ "Hold T  ·  40 CR", "长按 T  ·  40 金币", "長按 T  ·  40 金幣" },
+	{ "Hold E  ·  MAX LEVEL", "长按 E  ·  已达满级", "長按 E  ·  已達滿級" },
+	{ "SWEEPER  /  40 CR MORE NEEDED", "清扫工具  /  还需 40 金币", "清掃工具  /  還需 40 金幣" },
+	{ "Friend bonus   +20%  /  Daily bonus   +10%", "好友加成 +20%  /  每日加成 +10%", "好友加成 +20%  /  每日加成 +10%" },
+} do
+	equal(L.original(case[2]), case[1])
+	equal(L.original(case[3]), case[1])
+	equal(L.source(L.original(case[2]), "zh-tw"), case[3])
+	equal(L.source(L.original(case[3]), "en-us"), case[1])
+end
+-- Whole templates take priority: literal names/codes may contain delimiters.
+equal(L.original("玩家 金币  /  背包"), "Pilot 金币  /  背包")
+equal(L.original("组队码：金币  ·  背包 · 分享给好友"), "Party code: 金币  ·  背包 · Share it with friends")
+
 local function printfKinds(value)
 	return value:gsub("%%%%", ""):gsub("[^%%]", "") -- Count unescaped format specifiers.
 end

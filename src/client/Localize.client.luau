@@ -11,6 +11,7 @@ local screens = {
 	["Lunar Outfitters"] = true,
 	["Lunar Dispatch"] = true,
 	["Lunar Action Dock"] = true,
+	["Lunar Build Controls"] = true,
 	["Upgrade Stations"] = true,
 	["Moon Parties"] = true,
 	["SweepCamera"] = true,
@@ -104,6 +105,12 @@ if outpost then watch(outpost) end
 -- Main tags world labels/prompts before parenting; also cover tagged build/airlock UI.
 CollectionService:GetInstanceAddedSignal("MoonLocalized"):Connect(text)
 for _, object in CollectionService:GetTagged("MoonLocalized") do text(object) end
+-- BuildService tags the pad/catcher root, not the nested prompt. Watch both
+-- existing descendants and later arrivals (including streamed-in prompts).
+for _, tag in { "MoonBuildPad", "MoonBuildCatcher" } do
+	CollectionService:GetInstanceAddedSignal(tag):Connect(watch)
+	for _, object in CollectionService:GetTagged(tag) do watch(object) end
+end
 watch(player:WaitForChild("Backpack"))
 player.ChildAdded:Connect(function(object)
 	if object:IsA("Backpack") then watch(object) end
