@@ -1,6 +1,7 @@
 local touch = game:GetService("UserInputService").TouchEnabled
 local TweenService = game:GetService("TweenService")
 local Layout = require(script.Parent.MissionLayout)
+local HudOccluders = require(script.Parent.HudOccluders)
 local TouchJump = require(script.Parent.TouchJump)
 local Style = require(script.Parent.ActionDockStyle)
 local Dock = {}
@@ -75,6 +76,7 @@ function Dock.add(playerGui, order, iconId, title, tint)
 			Size = UDim2.fromOffset(width, 0), CanvasSize = UDim2.fromOffset(0, 0),
 			BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0, ScrollingDirection = Enum.ScrollingDirection.Y,
 		})
+		HudOccluders.add(column)
 		for _, property in {"AbsolutePosition", "AbsoluteSize"} do
 			column:GetPropertyChangedSignal(property):Connect(function()
 				boundsChanged:Fire()

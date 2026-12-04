@@ -3,7 +3,6 @@ local Layout = {}
 Layout.Margin = 8
 Layout.DockWidth = 128
 Layout.DockRight = 10
-Layout.FullCargoName = "Full cargo capsule"
 
 function Layout.overlaps(x, y, width, height, otherX, otherY, otherWidth, otherHeight)
 	return width > 0 and height > 0 and otherWidth > 0 and otherHeight > 0
@@ -16,11 +15,49 @@ function Layout.compassCenter(width, labelWidth, angle)
 	return width / 2 + math.clamp(angle / 85, -1, 1) * travel
 end
 
-function Layout.waypointLift(x, y, width, height, cargoX, cargoY, cargoWidth, cargoHeight)
-	if Layout.overlaps(x, y, width, height, cargoX, cargoY, cargoWidth, cargoHeight) then
-		return y + height - cargoY + Layout.Margin
+function Layout.waypointCenter(x, y, width, height, safeLeft, safeTop, safeRight, safeBottom, obstacles)
+	local halfWidth, halfHeight = width / 2, height / 2
+	local margin = Layout.Margin
+	local left, right = safeLeft + halfWidth + margin, safeRight - halfWidth - margin
+	local top, bottom = safeTop + halfHeight + margin, safeBottom - halfHeight - margin
+	if left > right then left, right = (safeLeft + safeRight) / 2, (safeLeft + safeRight) / 2 end
+	if top > bottom then top, bottom = (safeTop + safeBottom) / 2, (safeTop + safeBottom) / 2 end
+	local startX, startY = math.clamp(x, left, right), math.clamp(y, top, bottom)
+	local function clear(px, py)
+		for _, rect in obstacles do
+			local ox, oy, ow, oh = table.unpack(rect)
+			if ow > 0 and oh > 0 and px > ox - halfWidth - margin and px < ox + ow + halfWidth + margin
+				and py > oy - halfHeight - margin and py < oy + oh + halfHeight + margin then
+				return false
+			end
+		end
+		return true
 	end
-	return 0
+	if clear(startX, startY) then
+		return startX, startY
+	end
+
+	local xs, ys = {startX}, {startY}
+	for _, rect in obstacles do
+		local ox, oy, ow, oh = table.unpack(rect)
+		if ow > 0 and oh > 0 then
+			table.insert(xs, math.clamp(ox - halfWidth - margin, left, right))
+			table.insert(xs, math.clamp(ox + ow + halfWidth + margin, left, right))
+			table.insert(ys, math.clamp(oy - halfHeight - margin, top, bottom))
+			table.insert(ys, math.clamp(oy + oh + halfHeight + margin, top, bottom))
+		end
+	end
+	local bestX, bestY, nearest = startX, startY, math.huge
+	for _, px in xs do
+		for _, py in ys do
+			local distance = (px - x) ^ 2 + (py - y) ^ 2
+			if (distance < nearest or (distance == nearest and (py < bestY or (py == bestY and px < bestX))))
+				and clear(px, py) then
+				bestX, bestY, nearest = px, py, distance
+			end
+		end
+	end
+	return bestX, bestY
 end
 
 function Layout.dockGrid(available, touch, count)
