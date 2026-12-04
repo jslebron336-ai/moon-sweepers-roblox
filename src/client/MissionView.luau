@@ -1,3 +1,6 @@
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local T = require(ReplicatedStorage:WaitForChild("MoonSweepers"):WaitForChild("PlayerLocale"))(Players.LocalPlayer)
 local TweenService = game:GetService("TweenService")
 
 local View = {}
@@ -99,25 +102,25 @@ function View.create(playerGui, touch)
 	local hudScale = new("UIScale", card, { Scale = 1 })
 	local pulse = panel(card, 13, 13, 3, 34, View.ice, 2)
 	pulse.Name = "Mission light"
-	text(card, 24, 9, 273, 15, "OUTPOST 07   /   SURFACE OPERATIONS", 10, View.ice, Enum.Font.GothamBold)
-	text(card, 24, 25, 277, 24, "MOON SWEEPERS", 21, white, Enum.Font.GothamBold)
+	text(card, 24, 9, 273, 15, T("OUTPOST 07   /   SURFACE OPERATIONS"), 10, View.ice, Enum.Font.GothamBold)
+	text(card, 24, 25, 277, 24, T("MOON SWEEPERS"), 21, white, Enum.Font.GothamBold)
 
 	local creditTile = panel(card, 13, 55, 136, 52, tile, 9)
 	local cargoTile = panel(card, 157, 55, 146, 52, tile, 9)
 	icon(creditTile, 8, 11, "¤", View.ice)
 	icon(cargoTile, 8, 11, "▣", View.amber)
-	text(creditTile, 41, 5, 88, 16, "CREDITS", 10, muted, Enum.Font.GothamBold)
+	text(creditTile, 41, 5, 88, 16, T("CREDITS"), 10, muted, Enum.Font.GothamBold)
 	local creditLabel = text(creditTile, 41, 22, 89, 24, "", 17, white, Enum.Font.GothamBold)
-	local cargoHeading = text(cargoTile, 41, 5, 98, 16, "DUST CARGO", 10, muted, Enum.Font.GothamBold)
+	local cargoHeading = text(cargoTile, 41, 5, 98, 16, T("DUST CARGO"), 10, muted, Enum.Font.GothamBold)
 	local cargoLabel = text(cargoTile, 41, 22, 100, 24, "", 16, white, Enum.Font.GothamBold)
 	local cargoBar = meter(cargoTile, 8, 47, 130, View.amber)
 	local setCredits = counter(creditLabel, function(value)
-		return ("%d CR"):format(value)
+		return T("%d CR", value)
 	end)
 	local setCargo = counter(cargoLabel, function(value, capacity)
-		return ("%d / %d"):format(value, capacity)
+		return T("%d / %d", value, capacity)
 	end)
-	text(card, 13, 116, 140, 15, "SECTOR CLEAN", 10, View.ice, Enum.Font.GothamBold)
+	text(card, 13, 116, 140, 15, T("SECTOR CLEAN"), 10, View.ice, Enum.Font.GothamBold)
 	local progress = text(card, 155, 113, 147, 19, "", 13, white, Enum.Font.GothamBold)
 	progress.TextXAlignment = Enum.TextXAlignment.Right
 	local sectorBar = meter(card, 13, 137, 290, View.ice)
@@ -201,11 +204,11 @@ function View.create(playerGui, touch)
 		update = function(credits, dust, capacity, cleaned, total, name, instruction)
 			setCredits(credits)
 			setCargo(dust, capacity)
-			cargoHeading.Text = if dust >= capacity then "CARGO FULL" else "DUST CARGO"
+			cargoHeading.Text = if dust >= capacity then T("CARGO FULL") else T("DUST CARGO")
 			cargoHeading.TextColor3 = if dust >= capacity then View.amber else muted
 			animate(cargoBar, { Size = UDim2.fromScale(math.clamp(dust / capacity, 0, 1), 1) })
 			local ratio = math.clamp(cleaned / math.max(1, total), 0, 1)
-			progress.Text = ("%d%%  ·  %d / %d"):format(math.floor(ratio * 100), cleaned, total)
+			progress.Text = T("%d%%  ·  %d / %d", math.floor(ratio * 100), cleaned, total)
 			animate(sectorBar, { Size = UDim2.fromScale(ratio, 1.05) })
 			tool.Text, hint.Text = name, instruction
 		end,

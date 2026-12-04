@@ -2,6 +2,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local Rules = require(shared.Rules)
+local Onboarding = require(shared.Onboarding)
+local playerLocale = require(shared.PlayerLocale)
 local World = require(script.Parent.World)
 local ProgressStore = require(script.Parent.ProgressStore)
 local FriendBonus = require(script.Parent.FriendBonus)
@@ -24,6 +26,9 @@ local sweep = create("RemoteEvent", "Sweep", shared)
 local notify = create("RemoteEvent", "Notify", shared)
 local missions = MissionCalendar.start(shared)
 local zones, depot, toolShop, packShop, rebirthStation, spawn, droneShop = World.build(Rules.TileSize, Rules.Zones, Rules.RebirthBonus)
+shared:SetAttribute("GuideSweep", zones[1].tiles[math.ceil(Rules.Zones[1].columns / 2)].position + Vector3.new(0, 0.8, 0))
+shared:SetAttribute("GuideSell", depot.Parent.Position + Vector3.new(0, 0, 2.4))
+shared:SetAttribute("GuideUpgrade", toolShop.Parent.Position + Vector3.new(0, 0, 2.4))
 local cleanedTiles = create("IntValue", "CleanedTiles", shared, 0)
 local totalTiles = 0
 for _, zone in zones do
@@ -144,8 +149,9 @@ local function giveSweeper(player, state, character)
 	local sweeper = Instance.new("Tool")
 	local level = state.toolLevel.Value
 	local model = toolModels[level]
-	sweeper.Name = Rules.Tools[level].name
-	sweeper.ToolTip = "Equip and hold to sweep the lunar field"
+	local T = playerLocale(player)
+	sweeper.Name = T(Rules.Tools[level].name)
+	sweeper.ToolTip = T("Equip and hold to sweep the lunar field")
 	sweeper.CanBeDropped = false
 	sweeper:SetAttribute("MoonSweeper", true)
 	local handle = toolPart(sweeper, "Handle", CFrame.new(), model.handle, model.color, level <= 2 and plastic or metal)
@@ -211,6 +217,14 @@ local function addPlayer(player)
 		session = session,
 	}
 	players[player] = state
+	local function updateOnboarding()
+		player:SetAttribute("MoonOnboarding", Onboarding.step(state.toolLevel.Value, state.rebirths.Value,
+			state.credits.Value, state.dust.Value, Rules.Tools[2].cost))
+	end
+	for _, value in { state.toolLevel, state.rebirths, state.credits, state.dust } do
+		value.Changed:Connect(updateOnboarding)
+	end
+	updateOnboarding()
 	player.CharacterAdded:Connect(function(character)
 		giveSweeper(player, state, character)
 	end)
@@ -294,8 +308,11 @@ game:BindToClose(function()
 	end
 end)
 
-local function broadcast(message)
-	notify:FireAllClients(message)
+local function broadcast(template, zone)
+	for player in players do
+		local T = playerLocale(player)
+		notify:FireClient(player, T(template, T(zone.definition.name:upper())))
+	end
 end
 
 local function restartField(zone)
@@ -305,12 +322,13 @@ local function restartField(zone)
 	end
 	cleanedTiles.Value -= zone.cleaned
 	zone.cleaned = 0
-	broadcast(zone.definition.name:upper() .. "  /  FRESH DUST DETECTED")
+	broadcast("%s  /  FRESH DUST DETECTED", zone)
 end
 
 local function notifyLocked(player, zone)
 	local definition = zone.definition
-	notify:FireClient(player, string.format("%s LOCKED  /  TOOL LEVEL %d REQUIRED", definition.name:upper(), definition.requiredTool))
+	local T = playerLocale(player)
+	notify:FireClient(player, T("%s LOCKED  /  TOOL LEVEL %d REQUIRED", T(definition.name:upper()), definition.requiredTool))
 end
 
 local function moveThroughAirlock(player, root, destination)
@@ -366,7 +384,7 @@ local function collectNearby(state, zone, flat, target, sweeper)
 		zone.cleaned += cleaned
 		cleanedTiles.Value += cleaned
 		if zone.cleaned == #zone.tiles then
-			broadcast(zone.definition.name:upper() .. " CLEAN  /  NEW DUST IN 12 SECONDS")
+			broadcast("%s CLEAN  /  NEW DUST IN 12 SECONDS", zone)
 			task.delay(12, restartField, zone)
 		end
 	end
@@ -453,11 +471,12 @@ for _, zone in zones do
 end
 
 onStation(depot, function(player, state)
+	local T = playerLocale(player)
 	if state.checkingSale then
 		return
 	end
 	if state.dust.Value == 0 then
-		notify:FireClient(player, "DEPOT  /  NO DUST TO SELL")
+		notify:FireClient(player, T("DEPOT  /  NO DUST TO SELL"))
 		return
 	end
 	state.checkingSale = true
@@ -474,25 +493,26 @@ onStation(depot, function(player, state)
 	state.cargoValue = 0
 	state.dust.Value = 0
 	state.credits.Value += income
-	local message = string.format("SHIPMENT SENT  /  +%d CR", income)
+	local message = T("SHIPMENT SENT  /  +%d CR", income)
 	if friendBonus > 0 then
-		message ..= string.format("  /  FRIEND BONUS +%d%%", friendBonus)
+		message ..= T("  /  FRIEND BONUS +%d%%", friendBonus)
 	end
 	if dailyBonus > 0 then
-		message ..= string.format("  /  DAILY BONUS +%d%%", dailyBonus)
+		message ..= T("  /  DAILY BONUS +%d%%", dailyBonus)
 	end
 	notify:FireClient(player, message, "sale", income, depot.Parent.Position, friendBonus, dailyBonus)
 end)
 
 local function upgrade(player, state, level, upgrades, label)
-	local newLevel, credits, reason = Rules.purchase(level.Value, state.credits.Value, upgrades)
+	local T = playerLocale(player)
+	local newLevel, credits, reason = Rules.purchase(level.Value, state.credits.Value, upgrades, T)
 	if reason then
-		notify:FireClient(player, label .. "  /  " .. reason)
+		notify:FireClient(player, T(label) .. "  /  " .. reason)
 		return false
 	end
 	level.Value = newLevel
 	state.credits.Value = credits
-	notify:FireClient(player, string.format("%s  /  LEVEL %d INSTALLED", label, newLevel), "upgrade")
+	notify:FireClient(player, T("%s  /  LEVEL %d INSTALLED", T(label), newLevel), "upgrade")
 	return true
 end
 
@@ -507,9 +527,10 @@ onStation(packShop, function(player, state)
 end)
 
 onStation(rebirthStation, function(player, state)
+	local T = playerLocale(player)
 	local reset = Rules.rebirth(state.toolLevel.Value, state.rebirths.Value)
 	if not reset then
-		notify:FireClient(player, "REBIRTH LOCKED  /  UPGRADE YOUR TOOL TO MAX")
+		notify:FireClient(player, T("REBIRTH LOCKED  /  UPGRADE YOUR TOOL TO MAX"))
 		return
 	end
 
@@ -522,5 +543,5 @@ onStation(rebirthStation, function(player, state)
 	recallDrone(player)
 	giveSweeper(player, state, player.Character)
 	local bonus = (Rules.rebirthMultiplier(reset.rebirths) - 1) * 100
-	notify:FireClient(player, string.format("REBIRTH %d COMPLETE  /  +%d%% BASE SALES", reset.rebirths, bonus))
+	notify:FireClient(player, T("REBIRTH %d COMPLETE  /  +%d%% BASE SALES", reset.rebirths, bonus))
 end)
