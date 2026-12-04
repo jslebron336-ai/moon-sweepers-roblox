@@ -60,7 +60,7 @@ local screen = make("ScreenGui", playerGui, {
 	Name = T("Lunar Outfitters"), ResetOnSpawn = false, DisplayOrder = 9, ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
 })
 local layout = make("Frame", screen, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
-local launcher = ActionDock.add(playerGui, 2, "◇", T("OUTFITS"), violet)
+local launcher = ActionDock.add(playerGui, 2, "outfits", T("OUTFITS"), violet)
 
 local overlay = make("Frame", layout, {
 	Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(4, 8, 19),

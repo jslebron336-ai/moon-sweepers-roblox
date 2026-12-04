@@ -1,6 +1,8 @@
 local touch = game:GetService("UserInputService").TouchEnabled
+local TweenService = game:GetService("TweenService")
 local Layout = require(script.Parent.MissionLayout)
 local TouchJump = require(script.Parent.TouchJump)
+local Style = require(script.Parent.ActionDockStyle)
 local Dock = {}
 local column
 local boundsChanged = Instance.new("BindableEvent")
@@ -27,7 +29,42 @@ local function make(class, parent, properties)
 	return item
 end
 
-function Dock.add(playerGui, order, glyph, title, tint)
+local function rounded(parent, pixels)
+	make("UICorner", parent, { CornerRadius = UDim.new(0, pixels) })
+end
+
+local function pressFeedback(button, face)
+	local scale = make("UIScale", face, { Scale = 1 })
+	local activeInput, stateChanged, sizeTween, positionTween
+	local function move(pressed)
+		if sizeTween then sizeTween:Cancel() end
+		if positionTween then positionTween:Cancel() end
+		local info = if pressed then TweenInfo.new(0.07, Enum.EasingStyle.Quad)
+			else TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+		sizeTween = TweenService:Create(scale, info, { Scale = if pressed then 0.94 else 1 })
+		positionTween = TweenService:Create(face, info, { Position = UDim2.new(0.5, 0, 0.5, if pressed then 1 else -2) })
+		sizeTween:Play()
+		positionTween:Play()
+	end
+	button.InputBegan:Connect(function(input)
+		local kind = input.UserInputType
+		if activeInput or (kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch
+			and input.KeyCode ~= Enum.KeyCode.ButtonA) then
+			return
+		end
+		activeInput = input
+		move(true)
+		stateChanged = input:GetPropertyChangedSignal("UserInputState"):Connect(function()
+			if input.UserInputState == Enum.UserInputState.End or input.UserInputState == Enum.UserInputState.Cancel then
+				stateChanged:Disconnect()
+				activeInput, stateChanged = nil, nil
+				move(false)
+			end
+		end)
+	end)
+end
+
+function Dock.add(playerGui, order, iconId, title, tint)
 	if not column then
 		local screen = make("ScreenGui", playerGui, {
 			Name = "Lunar Action Dock", ResetOnSpawn = false, DisplayOrder = 7,
@@ -68,14 +105,12 @@ function Dock.add(playerGui, order, glyph, title, tint)
 			column.ScrollingEnabled = scrolling
 			column.ScrollBarThickness = if scrolling then 4 else 0
 			for _, item in items do
-				item.icon.Size = if columns == 2 then UDim2.fromOffset(16, 16) else UDim2.fromOffset(28, 28)
-				item.icon.Position = if columns == 2 then UDim2.fromOffset(math.floor((cellWidth - 16) / 2), 3)
-					else UDim2.fromOffset(6, math.floor((cellHeight - 28) / 2))
-				item.icon.TextSize = if columns == 2 then 12 else 18
-				item.caption.Size = if columns == 2 then UDim2.new(1, -6, 0, 24) else UDim2.new(1, -46, 1, -8)
-				item.caption.Position = if columns == 2 then UDim2.fromOffset(3, 19) else UDim2.fromOffset(40, 4)
+				local ix, iy, iconSize, tx, ty, tw, th = Style.content(columns, cellWidth, cellHeight)
+				item.icon.Size = UDim2.fromOffset(iconSize, iconSize)
+				item.icon.Position = UDim2.fromOffset(ix, iy)
+				item.caption.Size = UDim2.fromOffset(tw, th)
+				item.caption.Position = UDim2.fromOffset(tx, ty)
 				item.caption.TextXAlignment = if columns == 2 then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
-				item.caption.TextScaled = columns == 2
 			end
 		end
 		if touch then
@@ -87,31 +122,62 @@ function Dock.add(playerGui, order, glyph, title, tint)
 
 	local button = make("TextButton", column, {
 		Name = title, LayoutOrder = order, Size = UDim2.fromOffset(width, height),
-		Text = "", BorderSizePixel = 0, BackgroundColor3 = tint,
+		Text = "", BorderSizePixel = 0, BackgroundTransparency = 1, AutoButtonColor = false,
 	})
-	make("UICorner", button, { CornerRadius = UDim.new(0, 10) })
-	make("UIGradient", button, { Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(155, 182, 205)), Rotation = 90 })
-	make("UIStroke", button, { Color = tint, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
-	local icon = make("TextLabel", button, {
-		Position = UDim2.fromOffset(6, (height - 28) / 2), Size = UDim2.fromOffset(28, 28),
-		Text = glyph, TextColor3 = tint, TextSize = 18, Font = Enum.Font.GothamBold,
-		BackgroundColor3 = Color3.fromRGB(32, 53, 72), BorderSizePixel = 0,
+	local ink = Color3.fromRGB(21, 31, 45)
+	local pearl = Color3.fromRGB(255, 249, 231)
+	local depth = make("Frame", button, {
+		Position = UDim2.fromOffset(1, Style.depth + 1), Size = UDim2.new(1, -2, 1, -Style.depth - 2),
+		BackgroundColor3 = ink:Lerp(tint, 0.28), BorderSizePixel = 0,
 	})
-	make("UICorner", icon, { CornerRadius = UDim.new(0, 7) })
-	local caption = make("TextLabel", button, {
-		Position = UDim2.fromOffset(40, 4), Size = UDim2.fromOffset(width - 46, height - 8),
-		Text = title, TextColor3 = Color3.fromRGB(18, 29, 47), TextSize = if touch then 17 else 14,
+	rounded(depth, 10)
+	local face = make("Frame", button, {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -Style.depth / 2),
+		Size = UDim2.new(1, -2, 1, -Style.depth - 2), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0,
+	})
+	rounded(face, 10)
+	make("UIGradient", face, { Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, pearl),
+		ColorSequenceKeypoint.new(0.32, pearl:Lerp(tint, 0.48)),
+		ColorSequenceKeypoint.new(1, tint),
+	}), Rotation = 90 })
+	make("UIStroke", face, { Color = ink:Lerp(tint, 0.38), Thickness = 1.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+	local icon = make("Frame", face, { BackgroundColor3 = ink, BorderSizePixel = 0 })
+	rounded(icon, 8)
+	make("UIStroke", icon, { Color = Color3.fromRGB(151, 105, 55), Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+	local image = make("ImageLabel", icon, {
+		Position = UDim2.fromOffset(2, 2), Size = UDim2.new(1, -4, 1, -4),
+		Image = Style.icons[iconId], ScaleType = Enum.ScaleType.Fit,
+		ImageColor3 = if iconId == "outfits" then Color3.new(1, 1, 1) else pearl, BackgroundTransparency = 1,
+	})
+	if iconId == "moons" then
+		for _, crater in {{0.28, 0.24, 0.22}, {0.55, 0.51, 0.25}, {0.27, 0.61, 0.12}} do
+			local mark = make("Frame", image, {
+				Position = UDim2.fromScale(crater[1], crater[2]), Size = UDim2.fromScale(crater[3], crater[3]),
+				BackgroundColor3 = Color3.fromRGB(166, 160, 149), BorderSizePixel = 0,
+			})
+			make("UICorner", mark, { CornerRadius = UDim.new(1, 0) })
+		end
+	end
+	local caption = make("TextLabel", face, {
+		Text = title, TextColor3 = ink, TextScaled = true,
 		Font = Enum.Font.SourceSansBold, TextWrapped = true, BackgroundTransparency = 1,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	})
-	make("UITextSizeConstraint", caption, { MinTextSize = 9, MaxTextSize = if touch then 17 else 14 })
+	make("UITextSizeConstraint", caption, { MinTextSize = 8, MaxTextSize = if touch then 17 else 15 })
 	local badge = make("Frame", button, {
-		Position = UDim2.new(1, -7, 0, 0), AnchorPoint = Vector2.new(0.5, 0.5),
-		Size = UDim2.fromOffset(11, 11), BackgroundColor3 = Color3.fromRGB(255, 81, 97),
+		Position = UDim2.new(1, -3, 0, 2), AnchorPoint = Vector2.new(1, 0), ZIndex = 2,
+		Size = UDim2.fromOffset(13, 13), BackgroundColor3 = Color3.fromRGB(241, 45, 65),
 		BorderSizePixel = 0, Visible = false,
 	})
 	make("UICorner", badge, { CornerRadius = UDim.new(1, 0) })
-	make("UIStroke", badge, { Color = Color3.fromRGB(30, 40, 57), Thickness = 2 })
+	make("UIStroke", badge, { Color = pearl, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+	local glint = make("Frame", badge, {
+		Position = UDim2.fromOffset(3, 2), Size = UDim2.fromOffset(5, 4), ZIndex = 2,
+		BackgroundColor3 = Color3.fromRGB(255, 181, 161), BorderSizePixel = 0,
+	})
+	rounded(glint, 2)
+	pressFeedback(button, face)
 	table.insert(items, {icon = icon, caption = caption})
 	fitDock()
 	return button, caption, badge
