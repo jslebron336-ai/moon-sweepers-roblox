@@ -4,13 +4,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local View = require(script.Parent.MissionView)
-local StationView = require(script.Parent.StationView)
 local Feedback = require(script.Parent.MissionFeedback)
 local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local T = require(shared:WaitForChild("PlayerLocale"))(player)
 local Rules = require(shared:WaitForChild("Rules"))
-local Stations = require(shared:WaitForChild("StationPresentation"))
 local sweep = shared:WaitForChild("Sweep")
 local notify = shared:WaitForChild("Notify")
 local zoneProgress = shared:WaitForChild("ZoneProgress")
@@ -31,7 +29,6 @@ local packLevel = inventory:WaitForChild("PackLevel")
 
 local touch = UserInputService.TouchEnabled
 local hud = View.create(player:WaitForChild("PlayerGui"), touch)
-local terminal = StationView.create(player.PlayerGui, touch)
 local fx = Feedback.create()
 local equipped
 local activeTool
@@ -76,7 +73,6 @@ local function release()
 	end
 	pressedStation, pressedInput = nil, nil
 	hud.hold(nil)
-	terminal.hold(nil)
 end
 
 local function action()
@@ -96,12 +92,8 @@ local function action()
 	if station ~= nearest and pressedInput then
 		release()
 	end
-	if station ~= nearest then
-		terminal.hold(nil)
-	end
 	station = nearest
 	if not station then
-		terminal.hide()
 		if touch then
 			hud.showAction(
 				if equipped then T("HOLD TO SWEEP") else T("EQUIP SWEEPER"),
@@ -114,26 +106,22 @@ local function action()
 	end
 
 	local id = station:GetAttribute("MissionStation")
-	local spec = Stations.byId[id]
 	local input = prompts[station]
 	local control = if touch then T("Hold to confirm")
 		elseif input == Enum.ProximityPromptInputType.Gamepad then T("Hold %s", station.GamepadKeyCode.Name:gsub("^Button", ""))
 		else T("Hold %s", station.KeyboardKeyCode.Name)
-	local title, detail, cost
+	local title, info, tint
 	if id == "depot" then
-		title, detail = T("SELL DUST"), if dust.Value > 0 then T(spec.detail) else T("Cargo empty")
-	elseif id == "rebirth" then
-		title, detail = T(spec.action), T("MAX TOOL REQUIRED  /  +%d%% BASE SALES", Rules.RebirthBonus * 100)
-	elseif id == "tools" or id == "storage" then
-		local tiers = if id == "tools" then Rules.Tools else Rules.Packs
-		local level = if id == "tools" then toolLevel.Value else packLevel.Value
-		title = T(spec.detail)
-		detail, cost = Stations.upgradeDetails(id, tiers, level, T)
+		title, info, tint = T("SELL DUST"), if dust.Value > 0 then T("Convert cargo to credits") else T("Cargo empty"), View.ice
+	elseif id == "drone" then
+		title, info, tint = T("OPEN DRONE BAY"), T("Kestrel Mk I"), View.ice
 	else
-		title, detail = T(spec.action), T(spec.detail)
+		local nextTier = if id == "tools" then Rules.Tools[toolLevel.Value + 1] else Rules.Packs[packLevel.Value + 1]
+		title = if id == "tools" then T("UPGRADE SWEEPER") else T("UPGRADE CARGO")
+		info, tint = if nextTier then T("%d CR", nextTier.cost) else T("MAX LEVEL"),
+			if id == "tools" then View.amber else View.lilac
 	end
-	hud.showAction(nil)
-	terminal.show(spec, T(spec.title), title, detail, cost, control)
+	hud.showAction(title, control .. "  ·  " .. info, tint)
 end
 
 local function render()
@@ -209,7 +197,7 @@ local function watchCharacter(character)
 end
 
 ProximityPromptService.PromptShown:Connect(function(prompt, input)
-	if Stations.byId[prompt:GetAttribute("MissionStation")] then
+	if prompt:GetAttribute("MissionStation") then
 		prompts[prompt] = input
 		action()
 	end
@@ -222,16 +210,16 @@ ProximityPromptService.PromptHidden:Connect(function(prompt)
 end)
 ProximityPromptService.PromptButtonHoldBegan:Connect(function(prompt, owner)
 	if prompt == station and owner == player then
-		terminal.hold(prompt.HoldDuration)
+		hud.hold(prompt.HoldDuration)
 	end
 end)
 ProximityPromptService.PromptButtonHoldEnded:Connect(function(prompt, owner)
 	if prompt == station and owner == player then
-		terminal.hold(nil)
+		hud.hold(nil)
 	end
 end)
 
-local function pressAction(input)
+hud.action.InputBegan:Connect(function(input)
 	if pressedInput or (input.UserInputType ~= Enum.UserInputType.Touch and input.UserInputType ~= Enum.UserInputType.MouseButton1) then
 		return
 	end
@@ -255,9 +243,7 @@ local function pressAction(input)
 			end
 		end
 	end
-end
-hud.action.InputBegan:Connect(pressAction)
-terminal.button.InputBegan:Connect(pressAction)
+end)
 
 UserInputService.InputEnded:Connect(function(input)
 	if input == pressedInput then

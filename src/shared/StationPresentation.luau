@@ -53,15 +53,4 @@ function Stations.objectiveId(objective, full, zone)
 	return if full and zone == 1 then "depot" else nil
 end
 
-function Stations.upgradeDetails(id, tiers, level, translate)
-	local nextTier = tiers[level + 1]
-	if not nextTier then
-		return translate("MAX LEVEL"), nil
-	end
-	local detail = if id == "tools"
-		then translate("%s · %d tiles / sweep", translate(nextTier.name), nextTier.tiles)
-		else translate("Capacity: %d → %d", tiers[level].capacity, nextTier.capacity)
-	return detail, translate("%d CR", nextTier.cost)
-end
-
 return Stations

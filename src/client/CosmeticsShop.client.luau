@@ -1,10 +1,10 @@
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
 
-local StationView = require(script.Parent.StationView)
 local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local T = require(shared:WaitForChild("PlayerLocale"))(player)
@@ -242,7 +242,11 @@ local function openShop()
 	setOpen(true)
 end
 launcher.Activated:Connect(openShop)
-StationView.connectPrompt(player, "outfits", overlay, openShop)
+ProximityPromptService.PromptTriggered:Connect(function(prompt, owner)
+	if owner == player and prompt:GetAttribute("StationMenu") == "outfits" then
+		openShop()
+	end
+end)
 close.Activated:Connect(function()
 	setOpen(false)
 end)

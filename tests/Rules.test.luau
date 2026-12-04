@@ -46,20 +46,13 @@ do
 end
 
 do
-	local en, zh = Strings.forLocale("en"), Strings.forLocale("zh-cn")
+	local zh = Strings.forLocale("zh-cn")
 	local titles = {}
 	for _, spec in Stations.byId do
 		assert(not titles[spec.title] and Strings.chinese[spec.title] and Strings.chinese[spec.action], spec.title)
 		assert(not spec.detail or Strings.chinese[spec.detail], spec.title)
 		titles[spec.title] = true
 	end
-	local detail, cost = Stations.upgradeDetails("tools", Rules.Tools, 1, en)
-	assert(detail == "Dust Broom · 3 tiles / sweep" and cost == "40 CR")
-	detail, cost = Stations.upgradeDetails("storage", Rules.Packs, 1, zh)
-	assert(detail == "容量：22 → 40" and cost == "60 信用点")
-	detail, cost = Stations.upgradeDetails("tools", Rules.Tools, #Rules.Tools, zh)
-	assert(detail == "已达最高等级" and cost == nil)
-	print("Moon Sweepers station details: all assertions passed")
 	for id, spec in Stations.byId do
 		assert(Stations.resolveId(id) == id and Stations.resolveId(spec.title) == id)
 	end

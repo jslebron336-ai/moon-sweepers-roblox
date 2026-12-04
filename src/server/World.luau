@@ -118,8 +118,12 @@ local function station(parent, id, x, z, key, rebirthBonus)
 	prompt.RequiresLineOfSight = false
 	prompt.MaxActivationDistance = 9
 	prompt.HoldDuration = if rebirthBonus then 1.5 else 0.3
-	prompt.Style = Enum.ProximityPromptStyle.Custom
-	prompt:SetAttribute("MissionStation", id)
+	if id == "outfits" or id == "dispatch" then
+		prompt:SetAttribute("StationMenu", id)
+	elseif id ~= "rebirth" then
+		prompt.Style = Enum.ProximityPromptStyle.Custom
+		prompt:SetAttribute("MissionStation", id)
+	end
 	prompt.Parent = console
 	return prompt
 end

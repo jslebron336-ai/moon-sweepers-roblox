@@ -1,9 +1,9 @@
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
 
-local StationView = require(script.Parent.StationView)
 local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local T = require(shared:WaitForChild("PlayerLocale"))(player)
@@ -178,7 +178,11 @@ local function openDispatch()
 	send("open")
 end
 badge.Activated:Connect(openDispatch)
-StationView.connectPrompt(player, "dispatch", overlay, openDispatch)
+ProximityPromptService.PromptTriggered:Connect(function(prompt, owner)
+	if owner == player and prompt:GetAttribute("StationMenu") == "dispatch" then
+		openDispatch()
+	end
+end)
 close.Activated:Connect(function()
 	overlay.Visible = false
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, backpackWasEnabled)
