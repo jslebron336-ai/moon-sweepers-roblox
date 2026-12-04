@@ -4,6 +4,7 @@ local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local Rules = require(shared.Rules)
 local World = require(script.Parent.World)
 local ProgressStore = require(script.Parent.ProgressStore)
+local FriendBonus = require(script.Parent.FriendBonus)
 
 local AUTOSAVE_INTERVAL = 60
 
@@ -19,7 +20,7 @@ end
 
 local sweep = create("RemoteEvent", "Sweep", shared)
 local notify = create("RemoteEvent", "Notify", shared)
-local zones, depot, toolShop, packShop, spawn = World.build(Rules.TileSize, Rules.Zones)
+local zones, depot, toolShop, packShop, rebirthStation, spawn = World.build(Rules.TileSize, Rules.Zones, Rules.RebirthBonus)
 local cleanedTiles = create("IntValue", "CleanedTiles", shared, 0)
 local totalTiles = 0
 for _, zone in zones do
@@ -164,6 +165,7 @@ local function addPlayer(player)
 	local state = {
 		credits = create("IntValue", "Credits", stats, profile and profile.credits or 0),
 		dust = create("IntValue", "Dust", stats, 0),
+		rebirths = create("IntValue", "Rebirths", stats, profile and profile.rebirths or 0),
 		cargoValue = 0,
 		toolLevel = create("IntValue", "ToolLevel", inventory, profile and profile.toolLevel or 1),
 		packLevel = create("IntValue", "PackLevel", inventory, profile and profile.packLevel or 1),
@@ -181,9 +183,12 @@ end
 
 local function saveProgress(state)
 	state.saving = true
-	local result = ProgressStore.save(state.session, state.credits.Value, state.toolLevel.Value, state.packLevel.Value)
+	local function saveSnapshot()
+		return ProgressStore.save(state.session, state.credits.Value, state.toolLevel.Value, state.packLevel.Value, state.rebirths.Value)
+	end
+	local result = saveSnapshot()
 	if result == "behind" then
-		result = ProgressStore.save(state.session, state.credits.Value, state.toolLevel.Value, state.packLevel.Value)
+		result = saveSnapshot()
 	end
 	if result == "conflict" then
 		state.session = nil
@@ -391,11 +396,17 @@ onStation(depot, function(player, state)
 		notify:FireClient(player, "DEPOT  /  NO DUST TO SELL")
 		return
 	end
-	local income = state.cargoValue
+	local friendCount = FriendBonus.count(player)
+	local friendBonus = Rules.friendBonusPercent(friendCount)
+	local income = Rules.salePayout(state.cargoValue, state.rebirths.Value, friendCount)
 	state.cargoValue = 0
 	state.dust.Value = 0
 	state.credits.Value += income
-	notify:FireClient(player, string.format("SHIPMENT SENT  /  +%d CR", income))
+	local message = string.format("SHIPMENT SENT  /  +%d CR", income)
+	if friendBonus > 0 then
+		message ..= string.format("  /  FRIEND BONUS +%d%%", friendBonus)
+	end
+	notify:FireClient(player, message)
 end)
 
 local function upgrade(player, state, level, upgrades, label)
@@ -418,4 +429,22 @@ end)
 
 onStation(packShop, function(player, state)
 	upgrade(player, state, state.packLevel, Rules.Packs, "BACKPACK")
+end)
+
+onStation(rebirthStation, function(player, state)
+	local reset = Rules.rebirth(state.toolLevel.Value, state.rebirths.Value)
+	if not reset then
+		notify:FireClient(player, "REBIRTH LOCKED  /  UPGRADE YOUR TOOL TO MAX")
+		return
+	end
+
+	state.credits.Value = reset.credits
+	state.dust.Value = reset.dust
+	state.cargoValue = reset.cargoValue
+	state.toolLevel.Value = reset.toolLevel
+	state.packLevel.Value = reset.packLevel
+	state.rebirths.Value = reset.rebirths
+	giveSweeper(player, state, player.Character)
+	local bonus = (Rules.rebirthMultiplier(reset.rebirths) - 1) * 100
+	notify:FireClient(player, string.format("REBIRTH %d COMPLETE  /  +%d%% BASE SALES", reset.rebirths, bonus))
 end)

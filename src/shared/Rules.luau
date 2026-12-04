@@ -3,6 +3,7 @@ local Rules = {}
 
 Rules.TileSize = 8
 Rules.SweepInterval = 0.3
+Rules.RebirthBonus = 0.5
 
 Rules.Tools = {
 	{ name = "Toothbrush", cost = 0, tiles = 1, reach = 9 },
@@ -15,7 +16,7 @@ Rules.Tools = {
 }
 
 Rules.Packs = {
-	{ capacity = 18, cost = 0 },
+	{ capacity = 22, cost = 0 },
 	{ capacity = 40, cost = 60 },
 	{ capacity = 90, cost = 180 },
 	{ capacity = 145, cost = 520 },
@@ -52,6 +53,34 @@ end
 
 function Rules.sale(dust: number, valuePerUnit: number?): number
 	return dust * (valuePerUnit or Rules.Zones[1].dustValue)
+end
+
+function Rules.rebirthMultiplier(rebirths: number): number
+	return 1 + rebirths * Rules.RebirthBonus
+end
+
+function Rules.friendBonusPercent(friendCount: number): number
+	return math.clamp(friendCount, 0, 3) * 10
+end
+
+function Rules.salePayout(cargoValue: number, rebirths: number, friendCount: number): number
+	return math.floor(cargoValue * Rules.rebirthMultiplier(rebirths) * (100 + Rules.friendBonusPercent(friendCount)) / 100)
+end
+
+type RebirthReset = {
+	credits: number,
+	dust: number,
+	cargoValue: number,
+	toolLevel: number,
+	packLevel: number,
+	rebirths: number,
+}
+
+function Rules.rebirth(toolLevel: number, rebirths: number): RebirthReset?
+	if toolLevel ~= #Rules.Tools then
+		return nil
+	end
+	return { credits = 0, dust = 0, cargoValue = 0, toolLevel = 1, packLevel = 1, rebirths = rebirths + 1 }
 end
 
 function Rules.purchase(level: number, credits: number, upgrades: {{ cost: number }}): (number, number, string?)
