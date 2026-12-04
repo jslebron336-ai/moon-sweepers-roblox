@@ -164,7 +164,10 @@ badge(182, ("%d STUD RANGE"):format(DroneConfig.reach))
 
 local balance = label(card, 17, 159, 315, 21, "", 13, white, true)
 local deploy = button(card, 17, 188, 316, 53, "", ice, navy, 15)
-local note = label(card, 17, 247, 316, 20, "One deployment per server visit.", 11, muted, false)
+local deploymentNote = if DroneConfig.FreeTrialEnabled
+	then ("First drone free at tool Lv %d after %g min."):format(DroneConfig.FreeTrialToolLevel, DroneConfig.FreeTrialSeconds / 60)
+	else "Drones are deployed for this server visit."
+local note = label(card, 17, 247, 316, 20, deploymentNote, 11, muted, false)
 note.TextXAlignment = Enum.TextXAlignment.Center
 
 local chime = make("Sound", SoundService, {
@@ -207,7 +210,7 @@ local function fit()
 	scale.Scale = math.clamp(math.min((size.X - 20) / 350, (size.Y - 12) / 282), 0.84, 1)
 	local portrait = size.X < 525
 	status.AnchorPoint = if portrait then Vector2.new(0.5, 1) else Vector2.new(1, 0)
-	status.Position = if portrait then UDim2.new(0.5, 0, 1, -90) else UDim2.new(1, -14, 0, if size.Y < 450 then 14 else 95)
+	status.Position = if portrait then UDim2.new(0.5, 0, 1, -174) else UDim2.new(1, -14, 0, if size.Y < 450 then 14 else 95)
 end
 
 layout:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
@@ -240,7 +243,7 @@ end)
 
 remote.OnClientEvent:Connect(function(action, message)
 	if action == "OPEN" then
-		note.Text = "One deployment per server visit."
+		note.Text = deploymentNote
 		note.TextColor3 = muted
 		setOpen(true)
 	elseif action == "DEPLOYED" then

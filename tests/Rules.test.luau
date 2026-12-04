@@ -233,3 +233,9 @@ assert(not MobileSweep.canSweep(true, true, true, false, false, false))
 assert(not MobileSweep.canSweep(true, true, true, true, true, false))
 assert(not MobileSweep.canSweep(true, true, true, true, false, true))
 print("Moon Sweepers move-to-sweep gates: all assertions passed")
+
+local trialSeconds, trialLevel = DroneConfig.FreeTrialSeconds, DroneConfig.FreeTrialToolLevel
+assert(not DroneConfig.canDeployFree(trialSeconds - 1, trialLevel))
+assert(not DroneConfig.canDeployFree(trialSeconds, trialLevel - 1))
+assert(DroneConfig.canDeployFree(trialSeconds, trialLevel))
+print("Moon Sweepers free drone trial: all assertions passed")

@@ -14,6 +14,14 @@ function DroneService.start(shared, prompt, getPilot, collect)
 	folder.Name = "Survey Drones"
 	folder.Parent = workspace
 	local deployed = {}
+	local trialStarts = {}
+
+	local function deploy(player)
+		deployed[player] = {nextSweep = 0, hitUntil = 0}
+		trialStarts[player] = false
+		player:SetAttribute("DroneDeployed", true)
+		shop:FireClient(player, "DEPLOYED")
+	end
 
 	local function canVisit(root)
 		return (root.Position - prompt.Parent.Position).Magnitude <= prompt.MaxActivationDistance + 1
@@ -37,10 +45,8 @@ function DroneService.start(shared, prompt, getPilot, collect)
 			shop:FireClient(player, "ERROR", message)
 			return
 		end
-		deployed[player] = {nextSweep = 0, hitUntil = 0}
-		player:SetAttribute("DroneDeployed", true)
 		state.credits.Value = balance
-		shop:FireClient(player, "DEPLOYED")
+		deploy(player)
 	end)
 
 	local function hide(drone)
@@ -59,9 +65,13 @@ function DroneService.start(shared, prompt, getPilot, collect)
 			player:SetAttribute("DroneDeployed", false)
 		end
 	end
-	Players.PlayerRemoving:Connect(recall)
+	Players.PlayerRemoving:Connect(function(player)
+		recall(player)
+		trialStarts[player] = nil
+	end)
 
 	local elapsed = 0
+	local nextTrialCheck = 0
 	RunService.Heartbeat:Connect(function(dt)
 		elapsed += dt
 		if elapsed < STEP then
@@ -71,6 +81,23 @@ function DroneService.start(shared, prompt, getPilot, collect)
 		elapsed = 0
 
 		local now = os.clock()
+		if DroneConfig.FreeTrialEnabled and now >= nextTrialCheck then
+			nextTrialCheck = now + 1
+			for _, player in Players:GetPlayers() do
+				local started = trialStarts[player]
+				if started == false then
+					continue
+				end
+				local root, state = getPilot(player)
+				if root then
+					if started == nil then
+						trialStarts[player] = now
+					elseif DroneConfig.canDeployFree(now - started, state.toolLevel.Value) then
+						deploy(player)
+					end
+				end
+			end
+		end
 		for player, drone in deployed do
 			local root, state = getPilot(player)
 			if not root then
