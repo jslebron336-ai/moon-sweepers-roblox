@@ -100,6 +100,8 @@ function World.build(tileSize)
 	local sell = station(moon, -20, "01  DEPOT", "Sell lunar dust", ice, Enum.KeyCode.E)
 	local tool = station(moon, 0, "02  TOOLS", "Upgrade sweeper", amber, Enum.KeyCode.F)
 	local pack = station(moon, 20, "03  STORAGE", "Upgrade backpack", lilac, Enum.KeyCode.E)
+	local drone = station(moon, -35, "04  DRONES", "Open drone bay", Color3.fromRGB(130, 227, 255), Enum.KeyCode.R)
+	drone.GamepadKeyCode = Enum.KeyCode.ButtonL1
 
 	local planet = part(moon, "Blue planet", Vector3.one * 99, Vector3.new(130, 106, 440), Color3.fromRGB(62, 119, 212), Enum.Material.Neon)
 	planet.Shape = Enum.PartType.Ball
@@ -132,7 +134,7 @@ function World.build(tileSize)
 		end
 	end
 
-	return tiles, sell, tool, pack, spawn
+	return tiles, sell, tool, pack, spawn, drone
 end
 
 function World.paint(tile)
