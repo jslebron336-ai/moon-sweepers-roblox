@@ -3,7 +3,6 @@ local Rules = {}
 
 Rules.TileSize = 8
 Rules.SweepInterval = 0.3
-Rules.SaleRate = 2
 
 Rules.Tools = {
 	{ name = "Toothbrush", cost = 0, tiles = 1, reach = 9 },
@@ -25,12 +24,34 @@ Rules.Packs = {
 	{ capacity = 420, cost = 2650 },
 }
 
+Rules.Zones = {
+	{
+		name = "Outpost Field", dustName = "Lunar dust", requiredTool = 1, dustValue = 2,
+		centerX = 0, firstRowZ = 6, columns = 19, rows = 12, gateX = 0,
+		accent = { 173, 158, 143 }, material = "Sand",
+	},
+	{
+		name = "Glacier Rift", dustName = "Frost dust", requiredTool = 3, dustValue = 3,
+		centerX = -245, firstRowZ = 14, columns = 13, rows = 9, gateX = -42,
+		accent = { 103, 203, 255 }, material = "Ice",
+	},
+	{
+		name = "Ember Basin", dustName = "Ember dust", requiredTool = 5, dustValue = 5,
+		centerX = 245, firstRowZ = 14, columns = 15, rows = 10, gateX = 42,
+		accent = { 255, 139, 90 }, material = "Sandstone",
+	},
+}
+
+function Rules.canEnterZone(toolLevel: number, zone: { requiredTool: number }): boolean
+	return toolLevel >= zone.requiredTool
+end
+
 function Rules.collect(dust: number, capacity: number, tileDust: number): number
 	return math.max(0, math.min(tileDust, capacity - dust))
 end
 
-function Rules.sale(dust: number): number
-	return dust * Rules.SaleRate
+function Rules.sale(dust: number, valuePerUnit: number?): number
+	return dust * (valuePerUnit or Rules.Zones[1].dustValue)
 end
 
 function Rules.purchase(level: number, credits: number, upgrades: {{ cost: number }}): (number, number, string?)

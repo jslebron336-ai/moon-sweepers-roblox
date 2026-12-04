@@ -24,11 +24,11 @@ local function part(parent, name, size, position, color, material)
 	return p
 end
 
-local function sign(parent, title, accent, position, size)
+local function sign(parent, title, accent, position, size, face)
 	local board = part(parent, title, size, position, dark)
 	board.CanCollide = false
 	local surface = Instance.new("SurfaceGui")
-	surface.Face = Enum.NormalId.Back
+	surface.Face = face or Enum.NormalId.Back
 	surface.CanvasSize = Vector2.new(480, 112)
 	surface.LightInfluence = 0
 	surface.Parent = board
@@ -62,7 +62,78 @@ local function station(parent, x, title, action, accent, key)
 	return prompt
 end
 
-function World.build(tileSize)
+local function airlock(parent, x, z, title, action, accent, face)
+	for _, side in { -1, 1 } do
+		part(parent, "Airlock pillar", Vector3.new(0.8, 6, 1.2), Vector3.new(x + side * 3, 2.9, z), metal, Enum.Material.Metal)
+	end
+	part(parent, "Airlock lintel", Vector3.new(6.8, 0.55, 1.2), Vector3.new(x, 5.9, z), metal, Enum.Material.Metal)
+	local barrier = part(parent, title, Vector3.new(5.2, 5.6, 0.35), Vector3.new(x, 2.7, z), accent, Enum.Material.Neon)
+	barrier.Transparency = 0.55
+	sign(parent, title, accent, Vector3.new(x, 7.2, z), Vector3.new(16, 1.8, 0.3), face)
+
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ObjectText = title
+	prompt.ActionText = action
+	prompt.RequiresLineOfSight = false
+	prompt.MaxActivationDistance = 8
+	prompt.HoldDuration = 0.3
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
+	prompt.Parent = barrier
+	return prompt
+end
+
+local function landing(x, z, direction)
+	local position = Vector3.new(x, 3.5, z)
+	return CFrame.lookAt(position, position + Vector3.new(0, 0, direction))
+end
+
+local function buildZone(moon, definition, tileSize)
+	local field = Instance.new("Folder")
+	field.Name = definition.name
+	field.Parent = moon
+	local starter = definition.requiredTool == 1
+	local accent = Color3.fromRGB(table.unpack(definition.accent))
+	local material = Enum.Material[definition.material]
+	local centerX, firstRowZ = definition.centerX, definition.firstRowZ
+	local halfWidth = starter and 104 or definition.columns * tileSize / 2 + 8
+	local minZ = starter and -54 or firstRowZ - 20
+	local maxZ = starter and 112 or firstRowZ + (definition.rows - 1) * tileSize + 8
+	local zone = {
+		definition = definition,
+		minX = centerX - halfWidth, maxX = centerX + halfWidth,
+		minZ = minZ, maxZ = maxZ,
+		tiles = {},
+		cleaned = 0,
+	}
+
+	if not starter then
+		part(field, "Bedrock", Vector3.new(halfWidth * 2, 7, maxZ - minZ),
+			Vector3.new(centerX, -3.6, (minZ + maxZ) / 2), accent:Lerp(dark, 0.8), Enum.Material.Slate)
+		local title = string.format("%s  /  LV %d", definition.name:upper(), definition.requiredTool)
+		zone.entry = airlock(moon, definition.gateX, -3, title, "Enter zone", accent, Enum.NormalId.Front)
+		zone.exit = airlock(field, centerX, firstRowZ - 16, "OUTPOST 07", "Return to depot", accent, Enum.NormalId.Back)
+		zone.arrival = landing(centerX, firstRowZ - 10, 1)
+		zone.returnPoint = landing(definition.gateX, -9, -1)
+		sign(field, string.format("%s  /  %d CR PER UNIT", definition.dustName:upper(), definition.dustValue),
+			accent, Vector3.new(centerX, 4.3, firstRowZ - 1), Vector3.new(21, 1.6, 0.3), Enum.NormalId.Front)
+	end
+
+	for row = 0, definition.rows - 1 do
+		for column = 1, definition.columns do
+			local x = centerX + (column - (definition.columns + 1) / 2) * tileSize
+			local position = Vector3.new(x, 0.06, firstRowZ + row * tileSize)
+			local color = accent:Lerp(dark, rng:NextNumber(0, 0.27))
+			local quantity = rng:NextInteger(2, 4)
+			local p = part(field, definition.dustName, Vector3.new(tileSize - 0.13, 0.32, tileSize - 0.13), position, color, material)
+			p.CanCollide = false
+			table.insert(zone.tiles, { part = p, remaining = quantity, original = quantity, dustyColor = color, dustyMaterial = material })
+		end
+	end
+	return zone
+end
+
+function World.build(tileSize, zoneDefinitions)
 	Lighting.ClockTime = 0
 	Lighting.Brightness = 1.8
 	Lighting.Ambient = Color3.fromRGB(102, 111, 142)
@@ -116,23 +187,22 @@ function World.build(tileSize)
 		part(moon, "Field marker", Vector3.new(1, 0.15, 0.65), Vector3.new(x, 0.18, 1), amber, Enum.Material.Neon)
 	end
 
-	local field = Instance.new("Folder")
-	field.Name = "Dust Field"
-	field.Parent = moon
-	local tiles = {}
-	for row = 0, 11 do
-		for column = -9, 9 do
-			local position = Vector3.new(column * tileSize, 0.06, 6 + row * tileSize)
-			local value = rng:NextInteger(127, 176)
-			local quantity = rng:NextInteger(2, 4)
-			local p = part(field, "Lunar dust", Vector3.new(tileSize - 0.13, 0.32, tileSize - 0.13),
-				position, Color3.fromRGB(value + 19, value + 4, value - 11), Enum.Material.Sand)
-			p.CanCollide = false
-			table.insert(tiles, { part = p, remaining = quantity, original = quantity, dustyColor = p.Color })
-		end
+	local zones = {}
+	for _, definition in zoneDefinitions do
+		table.insert(zones, buildZone(moon, definition, tileSize))
 	end
 
-	return tiles, sell, tool, pack, spawn
+	return zones, sell, tool, pack, spawn
+end
+
+function World.findZone(zones, position)
+	for _, zone in zones do
+		if position.X >= zone.minX and position.X <= zone.maxX
+			and position.Z >= zone.minZ and position.Z <= zone.maxZ then
+			return zone
+		end
+	end
+	return nil
 end
 
 function World.paint(tile)
@@ -141,7 +211,7 @@ function World.paint(tile)
 		tile.part.Material = Enum.Material.Slate
 	else
 		tile.part.Color = tile.dustyColor:Lerp(clean, (1 - tile.remaining / tile.original) * 0.5)
-		tile.part.Material = Enum.Material.Sand
+		tile.part.Material = tile.dustyMaterial
 	end
 end
 

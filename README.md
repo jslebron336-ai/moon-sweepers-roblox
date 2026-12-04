@@ -12,6 +12,8 @@ A Roblox MVP inspired by the [Steam game Moon Sweepers](https://store.steampower
    穿过青色跑道线进入积尘区。在快捷栏装备牙刷，长按鼠标左键清扫；触屏可先点 **EQUIP SWEEPER**，再长按 **SWEEP**。清扫后的地块变成蓝灰色。
 3. Return to the teal **01 DEPOT** and hold the interaction prompt to sell dust. Spend credits at **02 TOOLS** for a wider sweeper or **03 STORAGE** for more cargo. Costs and progress appear in the HUD. After a full clear, the field gets dusty again in 12 seconds.<br>
    回到青色 **01 DEPOT** 长按互动键出售月尘；到 **02 TOOLS** 升级清扫范围，或到 **03 STORAGE** 扩容。界面会显示下一档价格与全场清扫进度。清空场地后，月尘会在 12 秒后重新出现。
+4. Use the airlocks at either end of the outpost runway to reach **Glacier Rift** (tool level 3, 3 CR per unit) or **Ember Basin** (tool level 5, 5 CR per unit). Bring cargo back through the return airlock to sell it; each dust type pays its own rate, even in a mixed load.<br>
+   使用基地跑道两端的气闸进入**冰川裂谷**（工具 3 级，每单位 3 金币）或**余烬盆地**（工具 5 级，每单位 5 金币）。通过返程气闸回到基地出售，混装月尘也会按各自的价格结算。
 
 ## Build · 构建
 

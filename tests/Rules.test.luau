@@ -103,3 +103,23 @@ for tier = 2, #Rules.Tools do
 	assert(toolTier == tier and packTier == tier)
 end
 print("Moon Sweepers tier progression: all assertions passed")
+
+assert(#Rules.Zones >= 3 and #Rules.Zones <= 4)
+assert(Rules.canEnterZone(1, Rules.Zones[1]))
+for i = 2, #Rules.Zones do
+	local previous, zone = Rules.Zones[i - 1], Rules.Zones[i]
+	assert(zone.requiredTool > previous.requiredTool and zone.requiredTool <= #Rules.Tools)
+	assert(not Rules.canEnterZone(zone.requiredTool - 1, zone))
+	assert(Rules.canEnterZone(zone.requiredTool, zone) and Rules.canEnterZone(#Rules.Tools, zone))
+	assert(zone.dustValue > previous.dustValue)
+end
+
+local starterDust, frostDust = 10, 6
+local emberDust = Rules.collect(starterDust + frostDust, Rules.Packs[1].capacity, 4)
+assert(emberDust == 2, "Rare dust still uses normal cargo capacity")
+local cargoUnits = starterDust + frostDust + emberDust
+local cargoValue = Rules.sale(starterDust, Rules.Zones[1].dustValue)
+	+ Rules.sale(frostDust, Rules.Zones[2].dustValue)
+	+ Rules.sale(emberDust, Rules.Zones[3].dustValue)
+assert(cargoUnits == 18 and cargoValue == 48 and cargoValue > Rules.sale(cargoUnits))
+print("Moon Sweepers zone access and mixed cargo: all assertions passed")
