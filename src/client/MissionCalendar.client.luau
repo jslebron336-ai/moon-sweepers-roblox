@@ -44,7 +44,7 @@ local function button(parent, x, y, w, h, text)
 end
 
 local playerGui = player:WaitForChild("PlayerGui")
-local launcher, _, badge = ActionDock.add(playerGui, 1, "≡", T("DISPATCH"), cyan)
+local launcher, _, badge = ActionDock.add(playerGui, 1, "≡", T("MISSIONS"), cyan)
 local backdrop = make("ScreenGui", playerGui, {
 	Name = "Dispatch Backdrop", ResetOnSpawn = false, DisplayOrder = 10,
 	IgnoreGuiInset = true, ScreenInsets = Enum.ScreenInsets.None, ClipToDeviceSafeArea = false, Enabled = false,

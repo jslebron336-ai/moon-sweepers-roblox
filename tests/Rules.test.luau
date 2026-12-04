@@ -12,6 +12,35 @@ local RegolithTrail = require("../src/server/RegolithTrail")
 local Strings = require("../src/shared/Strings")
 local Onboarding = require("../src/shared/Onboarding")
 local MoonSlots = require("../src/shared/MoonSlots")
+local StationLayout = require("../src/server/StationLayout")
+local MobileActionLayout = require("../src/client/MobileActionLayout")
+
+do
+	assert(StationLayout.inside(0, 0, 4))
+	assert(not StationLayout.inside(7.1, 0, 0), "No terminal activation through side walls")
+	assert(not StationLayout.inside(0, 0, -3), "No terminal activation through the rear wall")
+	assert(not StationLayout.inside(0, 0, 12.2), "No terminal activation outside the entrance")
+	assert(not StationLayout.inside(0, 5.6, 0), "No terminal activation from the roof")
+	print("Moon Sweepers indoor service boundaries: all assertions passed")
+end
+
+do
+	for _, viewport in {
+		{ 568, 280 }, { 800, 350 }, { 850, 365 }, { 1194, 810 }, { 320, 540 },
+		{ 375, 600 }, { 430, 850 },
+	} do
+		local width, height = viewport[1], viewport[2]
+		local jumpLeft = width - 163
+		local dockLeft = width - MobileActionLayout.dockRightInset - MobileActionLayout.dockWidth
+		local sweepRight, bottom, sweepSize, autoRight, autoSize = MobileActionLayout.fit(width, height, jumpLeft)
+		assert(sweepRight <= jumpLeft - 12 and sweepRight <= dockLeft - 12)
+		assert(sweepRight - sweepSize - autoRight == 32)
+		assert(autoRight - autoSize > 0 and math.min(sweepSize, autoSize) >= 42)
+		assert(bottom >= 8 + 58 + 8)
+		assert(math.round(9 + 316 * MobileActionLayout.statsScale(width, height, 9, 316)) <= dockLeft - 12)
+	end
+	print("Moon Sweepers mobile control spacing: all assertions passed")
+end
 
 do
 	local en, zh = Strings.forLocale("en-us"), Strings.forLocale("ZH-CN")
@@ -33,6 +62,7 @@ do
 		assert(Strings.chinese[zone.name:upper()], zone.name)
 	end
 	assert(zh("NEED %d MORE CR", 12) == "还差 12 信用点")
+	assert(en("MISSIONS") == "MISSIONS" and zh("MISSIONS") == "任务")
 	print("Moon Sweepers English and Chinese strings: all assertions passed")
 
 	local firstCost = Rules.Tools[2].cost

@@ -1,7 +1,8 @@
 local touch = game:GetService("UserInputService").TouchEnabled
+local MobileActionLayout = require(script.Parent.MobileActionLayout)
 local Dock = {}
 local column
-local width, height = if touch then 128 else 118, if touch then 56 else 44
+local width, height = if touch then MobileActionLayout.dockWidth else 118, if touch then 56 else 44
 
 local function make(class, parent, properties)
 	local item = Instance.new(class)
@@ -19,7 +20,7 @@ function Dock.add(playerGui, order, glyph, title, tint)
 			ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
 		})
 		column = make("Frame", screen, {
-			AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 8),
+			AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -MobileActionLayout.dockRightInset, 0, 8),
 			Size = UDim2.fromOffset(width, 0), AutomaticSize = Enum.AutomaticSize.Y,
 			BackgroundTransparency = 1,
 		})
@@ -29,7 +30,7 @@ function Dock.add(playerGui, order, glyph, title, tint)
 			local narrow = size.X < 540 and size.Y > size.X
 			scale.Scale = if touch then math.clamp((size.Y - 164) / (height * 5 + 16), 0.79, 1)
 				else math.clamp(size.Y / 430, 0.67, 1)
-			column.Position = UDim2.new(1, -10, if narrow then 0.29 else 0, if touch then 3 else 8)
+			column.Position = UDim2.new(1, -MobileActionLayout.dockRightInset, if narrow then 0.29 else 0, if touch then 3 else 8)
 		end
 		screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 		fit()

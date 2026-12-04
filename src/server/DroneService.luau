@@ -3,6 +3,7 @@ local RunService = game:GetService("RunService")
 
 local DroneConfig = require(game:GetService("ReplicatedStorage").MoonSweepers.DroneConfig)
 local DroneModel = require(script.Parent.DroneModel)
+local World = require(script.Parent.World)
 local DroneService = {}
 
 local STEP = 1 / 20
@@ -17,7 +18,7 @@ function DroneService.start(shared, prompt, getPilot, collect)
 	local deployed = {}
 
 	local function canVisit(root)
-		return (root.Position - prompt.Parent.Position).Magnitude <= prompt.MaxActivationDistance + 1
+		return World.nearTerminal(prompt, root.Position, prompt.MaxActivationDistance + 1)
 	end
 
 	prompt.Triggered:Connect(function(player)
