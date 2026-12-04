@@ -37,7 +37,27 @@ do
 		assert(sweepRight - sweepSize - autoRight == 32)
 		assert(autoRight - autoSize > 0 and math.min(sweepSize, autoSize) >= 42)
 		assert(bottom >= 8 + 58 + 8)
-		assert(math.round(9 + 316 * MobileActionLayout.statsScale(width, height, 9, 316)) <= dockLeft - 12)
+		local statsScale = MobileActionLayout.statsScale(width, height, 9, 316)
+		assert(math.round(9 + 316 * statsScale) <= dockLeft - 12)
+		local stackClearance = MobileActionLayout.promptClearance(width, 206, bottom, sweepRight, sweepSize, autoRight, autoSize)
+		for _, button in { { sweepRight, sweepSize }, { autoRight, autoSize } } do
+			assert(width / 2 + 103 <= button[1] - button[2] or width / 2 - 103 >= button[1]
+				or stackClearance >= bottom + button[2] + 8)
+		end
+		local center, hammerWidth = MobileActionLayout.hammerRow(width)
+		assert(center - hammerWidth / 2 >= 8 and center + hammerWidth / 2 <= dockLeft - 12)
+		assert(hammerWidth / 3 - 4 >= 44 and MobileActionLayout.hammerBottom >= 76)
+		assert(MobileActionLayout.promptClearance(width, 206, bottom, 0, 0, 0, 0, true)
+			>= MobileActionLayout.hammerBottom + MobileActionLayout.hammerHeight + 8)
+	end
+	assert(MobileActionLayout.promptClearance(830, 184, 76, 610, 88, 490, 63) == 147)
+	assert(MobileActionLayout.promptClearance(830, 184, 76, 610, 88, 490, 0) == 75)
+	assert(MobileActionLayout.promptClearance(1180, 184, 76, 1010, 92, 886, 66) == 75)
+	for _, width in { 320, 414, 568, 896, 1180, 1366 } do
+		local columns, iconSize, dockTop = MobileActionLayout.launcher(width)
+		local dockBottom = dockTop + 49 + (4 / columns - 1) * (iconSize + 5) + iconSize
+		assert(MobileActionLayout.statsTop(width) >= dockBottom + 8)
+		assert(10 + columns * (iconSize + 5) < width / 2)
 	end
 	print("Moon Sweepers mobile control spacing: all assertions passed")
 end
@@ -70,7 +90,11 @@ do
 	assert(Onboarding.step(1, 0, 0, 1, firstCost) == "Sell")
 	assert(Onboarding.step(1, 0, 6, 0, firstCost) == "Sweep")
 	assert(Onboarding.step(1, 0, 44, 0, firstCost) == "Upgrade")
-	assert(Onboarding.step(2, 0, 4, 0, firstCost) == "Done")
+	assert(Onboarding.step(2, 0, 4, 0, firstCost) == "Backpack")
+	assert(Onboarding.step(2, 0, 0, 0, firstCost, 2) == "Build")
+	assert(Onboarding.step(2, 0, 0, 0, firstCost, 2, true) == "Drone")
+	assert(Onboarding.step(2, 0, 0, 0, firstCost, 2, true, true) == "Glacier")
+	assert(Onboarding.step(3, 0, 0, 0, firstCost, 2, true, true, true) == "Done")
 	assert(Onboarding.step(1, 1, 0, 0, firstCost) == "Done")
 	for _, case in {
 		{ "Sweep", false, false, 1, "Equip your sweeper" },
@@ -78,12 +102,21 @@ do
 		{ "Sell", true, false, 2, "Fill your pack, then go to 01 Depot" },
 		{ "Sell", true, true, 2, "Walk to 01 Depot to sell" },
 		{ "Upgrade", true, false, 3, "Upgrade at 02 Tools" },
+		{ "Backpack", true, false, 4, "Upgrade cargo at 03 Backpack" },
+		{ "Build", true, false, 5, "Equip your hammer and build an Auto-Sweeper" },
+		{ "Drone", true, false, 6, "Deploy a drone at 05 Drones" },
+		{ "Glacier", true, false, 7, "Get a Level 3 sweeper and enter Glacier Rift" },
 	} do
 		local number, instruction = Onboarding.objective(case[1], case[2], case[3])
 		assert(number == case[4] and instruction == case[5] and zh(instruction) ~= instruction)
 	end
 	assert(Onboarding.objective("Done", true, false) == nil)
 	assert(Onboarding.objective(nil, false, false) == nil)
+	for _, step in { "Sweep", "Sell", "Upgrade", "Backpack", "Build", "Drone", "Glacier", "Done" } do
+		assert(Onboarding.waypointStep(step, false) == step)
+		assert(Onboarding.waypointStep(step, true) == "Sell")
+	end
+	assert(Onboarding.waypointStep(nil, false) == nil)
 	assert(zh("Cargo %d/%d", 11, 22) == "货舱 11/22")
 	assert(zh("%s · %d m", zh("Deposit"), 18) == "存入 · 18 米")
 	assert(en("%.1f / %.1f KG", 11 * Rules.DustKgPerUnit, 22 * Rules.DustKgPerUnit) == "1.1 / 2.2 KG")
@@ -92,6 +125,11 @@ do
 	assert(SaveData.decode(profile, #Rules.Tools, #Rules.Packs, Rules.validSavedBuilds).onboardingSkipped)
 	profile.onboardingSkipped = nil
 	assert(not SaveData.decode(profile, #Rules.Tools, #Rules.Packs, Rules.validSavedBuilds).onboardingSkipped)
+	local milestones = bit32.bor(Onboarding.BuiltSweeper, Onboarding.DeployedDrone, Onboarding.ReachedGlacier)
+	local progressed = SaveData.encode(0, 3, 2, "progress", nil, nil, nil, false, milestones)
+	assert(SaveData.decode(progressed, #Rules.Tools, #Rules.Packs, Rules.validSavedBuilds).onboardingMilestones == milestones)
+	progressed.onboardingMilestones = nil
+	assert(SaveData.decode(progressed, #Rules.Tools, #Rules.Packs, Rules.validSavedBuilds).onboardingMilestones == 0)
 	print("Moon Sweepers onboarding: all assertions passed")
 end
 
@@ -192,6 +230,14 @@ do
 	assert(x and z and math.abs(x - 6) < 1e-9 and math.abs(z - 8) < 1e-9)
 	assert(CameraConfig.clampAim(0 / 0, 0, 10) == nil)
 	assert(CameraConfig.clampAim(math.huge, 0, 10) == nil)
+	for _, width in { 320, 375, 600, 768 } do
+		for _, swing in { -1, 0, 1 } do
+			local projected = CameraConfig.toolInset(width, 960, 70, 1.35, true, swing)
+				/ (1.35 * math.tan(math.rad(35)) * width / 960)
+			assert(projected > 0.6 and projected < 0.8)
+		end
+	end
+	assert(CameraConfig.toolInset(1920, 1080, 70, 1.35, false, 0) == 0.77)
 	local preference = SaveData.encode(0, 1, 1, "camera", 0, {}, "ThirdPerson")
 	assert(assert(decode(preference)).cameraMode == "ThirdPerson")
 	preference.cameraMode = "invalid"

@@ -1,4 +1,5 @@
 local StarterGui = game:GetService("StarterGui")
+local ToolPreview = require(script.Parent.ToolPreview)
 local MobileHotbar = {}
 local active = Color3.fromRGB(112, 245, 223)
 local idle = Color3.fromRGB(54, 75, 103)
@@ -31,8 +32,9 @@ function MobileHotbar.mount(player, viewport)
 		for _, entry in buttons do
 			local tool = findTool(entry.attribute)
 			entry.button.Visible = tool ~= nil
+			entry.showIcon(tool)
 			if tool then
-				entry.button.Text = tool.Name
+				entry.button.Name = tool.Name
 				entry.border.Color = if tool.Parent == player.Character then active else idle
 			end
 		end
@@ -45,6 +47,9 @@ function MobileHotbar.mount(player, viewport)
 		button.BackgroundColor3 = Color3.fromRGB(20, 35, 53)
 		button.BorderSizePixel = 0
 		button.TextWrapped = true
+		button.Text = tostring(index)
+		button.TextXAlignment = Enum.TextXAlignment.Left
+		button.TextYAlignment = Enum.TextYAlignment.Top
 		button.TextSize = 15
 		button.Font = Enum.Font.SourceSansBold
 		button.TextColor3 = Color3.new(1, 1, 1)
@@ -55,7 +60,8 @@ function MobileHotbar.mount(player, viewport)
 		local border = Instance.new("UIStroke", button)
 		border.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		border.Thickness = 2
-		table.insert(buttons, { button = button, border = border, attribute = attribute })
+		local showIcon = ToolPreview.icon(button, UDim2.fromOffset(6, 4), UDim2.new(1, -12, 1, -8))
+		table.insert(buttons, { button = button, border = border, attribute = attribute, showIcon = showIcon })
 		button.Activated:Connect(function()
 			local character = player.Character
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")

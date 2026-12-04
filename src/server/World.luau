@@ -253,8 +253,13 @@ local function buildZone(moon, definition, tileSize)
 			Enum.KeyCode.E, { subtitle = "RETURN AIRLOCK  /  DEPOT & UPGRADES" })
 		zone.arrival = landing(centerX, firstRowZ - 6, 1)
 		zone.returnPoint = landing(definition.gateX, -17.5, -1)
+		local signX, signZ = centerX + 17, firstRowZ - 5
+		for _, offset in { -7, 7 } do
+			part(field, "Dust sign post", Vector3.new(0.24, 4, 0.24),
+				Vector3.new(signX + offset, 2, signZ), metal, Enum.Material.Metal)
+		end
 		sign(field, string.format("%s  /  %d CR PER UNIT", definition.dustName:upper(), definition.dustValue),
-			accent, Vector3.new(centerX, 4.3, firstRowZ - 1), Vector3.new(21, 1.6, 0.3), Enum.NormalId.Front,
+			accent, Vector3.new(signX, 4.3, signZ), Vector3.new(17, 1.6, 0.3), Enum.NormalId.Front,
 			nil, { title = Z("%s  /  %d CR PER UNIT", Z(definition.dustName:upper()), definition.dustValue) })
 	end
 
@@ -330,14 +335,14 @@ function World.build(tileSize, zoneDefinitions, rebirthBonus)
 	spawn.Parent = moon
 
 	local sell = station(moon, -34, -22, 1, "01  DEPOT", "Sell lunar dust", ice, "↓", Enum.KeyCode.E)
-	local tool = station(moon, -17, -22, 1, "02  TOOLS", "Upgrade sweeper", amber, "⚒", Enum.KeyCode.F)
+	local tool = station(moon, -17, -22, 1, "02  TOOLS", "Upgrade sweeper", amber, "⚒", Enum.KeyCode.T)
 	local pack = station(moon, 0, -22, 1, "03  BACKPACK", "Upgrade backpack", lilac, "▣", Enum.KeyCode.E)
-	local rebirth = station(moon, 17, -22, 1, "04  REBIRTH", "Reset credits, gear & cargo", lime, "↻", Enum.KeyCode.E, {
+	local rebirth = station(moon, 17, -22, 1, "04  REBIRTH", "Reset credits, gear & cargo", lime, "+", Enum.KeyCode.E, {
 		subtitle = string.format("MAX TOOL REQUIRED  /  +%d%% BASE SALES", rebirthBonus * 100),
 		chineseSubtitle = Z("MAX TOOL REQUIRED  /  +%d%% BASE SALES", rebirthBonus * 100),
 		holdDuration = 1.5,
 	})
-	local drone = station(moon, 34, -22, 1, "05  DRONES", "Open drone bay", Color3.fromRGB(130, 227, 255), "✦", Enum.KeyCode.R)
+	local drone = station(moon, 34, -22, 1, "05  DRONES", "Open drone bay", Color3.fromRGB(130, 227, 255), "✦", Enum.KeyCode.G)
 	drone.GamepadKeyCode = Enum.KeyCode.ButtonL1
 	local outfits = station(moon, 51, -22, 1, "06  OUTFITS", "Open outfit shop", Color3.fromRGB(255, 165, 208), "◇", Enum.KeyCode.E)
 	outfits:SetAttribute("MoonOutfitTerminal", true)

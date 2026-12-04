@@ -4,6 +4,9 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
+local UserInputService = game:GetService("UserInputService")
+local Layout = require(script.Parent.MobileActionLayout)
+local Style = require(script.Parent.ButtonStyle)
 
 local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
@@ -113,22 +116,57 @@ local function refresh()
 end
 
 local controls = {
-	{ "Switch", Enum.KeyCode.Q, 0, function()
+	{ "Switch", Enum.KeyCode.Q, function()
 		selection = selection % #Rules.BuildOrder + 1
 	end },
-	{ "Rotate", Enum.KeyCode.R, 58, function()
+	{ "Rotate", Enum.KeyCode.R, function()
 		if nearest and nearest:GetAttribute("OwnerUserId") == player.UserId then
 			send("Rotate", nearest, ((nearest:GetAttribute("Rotation") or 0) + 1) % 4)
 		else
 			rotation = (rotation + 1) % 4
 		end
 	end },
-	{ "Remove", Enum.KeyCode.X, 116, function()
+	{ "Remove", Enum.KeyCode.X, function()
 		if nearest and nearest:GetAttribute("OwnerUserId") == player.UserId then
 			send("Remove", nearest, 0)
 		end
 	end },
 }
+
+local touchGui
+if UserInputService.TouchEnabled then
+	local make = Style.make
+	touchGui = make("ScreenGui", player:WaitForChild("PlayerGui"), {
+		Name = "Lunar Build Controls", ResetOnSpawn = false, Enabled = false, DisplayOrder = 3,
+		ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
+	})
+	local row = make("Frame", touchGui, { AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1 })
+	local function fit()
+		local center, width = Layout.hammerRow(touchGui.AbsoluteSize.X)
+		row.Position = UDim2.new(0, center, 1, -Layout.hammerBottom)
+		row.Size = UDim2.fromOffset(width, Layout.hammerHeight)
+	end
+	touchGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	fit()
+	for index, control in controls do
+		local title, _, run = table.unpack(control, 1, 3)
+		local button = make("TextButton", row, {
+			Position = UDim2.fromScale((index - 1) / #controls, 0), Size = UDim2.new(1 / #controls, -4, 1, 0),
+			Text = "", BackgroundColor3 = Color3.fromRGB(255, 201, 115),
+		})
+		local face = Style.face(button, UDim.new(0, 8), false, true)
+		local caption = make("TextLabel", face, {
+			Size = UDim2.new(1, -4, 1, -5), Position = UDim2.fromOffset(2, 0),
+			Text = T(title), TextColor3 = Style.ink, TextScaled = true,
+			Font = Enum.Font.SourceSansBold, BackgroundTransparency = 1,
+		})
+		make("UITextSizeConstraint", caption, { MaxTextSize = 16 })
+		button.Activated:Connect(function()
+			run()
+			refresh()
+		end)
+	end
+end
 
 local activation
 local function equip(tool)
@@ -136,12 +174,15 @@ local function equip(tool)
 		return
 	end
 	hammer = tool
+	if touchGui then
+		touchGui.Enabled = tool ~= nil
+	end
 	if activation then
 		activation:Disconnect()
 		activation = nil
 	end
 	for _, control in controls do
-		local title, key, offset, run = table.unpack(control)
+		local title, key, run = table.unpack(control, 1, 3)
 		local id = "MoonBuild" .. title
 		if tool then
 			ContextActionService:BindAction(id, function(_, input)
@@ -150,9 +191,7 @@ local function equip(tool)
 					refresh()
 				end
 				return Enum.ContextActionResult.Sink
-			end, true, key)
-			ContextActionService:SetTitle(id, T(title))
-			ContextActionService:SetPosition(id, UDim2.new(1, -60 - offset, 1, -164))
+			end, false, key)
 		else
 			ContextActionService:UnbindAction(id)
 		end
