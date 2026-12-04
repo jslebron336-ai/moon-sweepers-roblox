@@ -335,7 +335,10 @@ sweep.OnServerEvent:Connect(function(player)
 	local flat = Vector3.new(position.X, 0, position.Z)
 	local facing = root.CFrame.LookVector
 	local target = flat + Vector3.new(facing.X, 0, facing.Z) * 4
-	collectNearby(state, flat, target, Rules.Tools[state.toolLevel.Value])
+	local hit = collectNearby(state, flat, target, Rules.Tools[state.toolLevel.Value])
+	if hit then
+		sweep:FireClient(player, hit)
+	end
 end)
 
 DroneService.start(shared, droneShop, getPilot, collectNearby)
@@ -359,7 +362,7 @@ onStation(depot, function(player, state)
 	local income = Rules.sale(state.dust.Value)
 	state.dust.Value = 0
 	state.credits.Value += income
-	notify:FireClient(player, string.format("SHIPMENT SENT  /  +%d CR", income))
+	notify:FireClient(player, string.format("SHIPMENT SENT  /  +%d CR", income), "sale", income, depot.Parent.Position)
 end)
 
 local function upgrade(player, state, level, upgrades, label)
@@ -370,7 +373,7 @@ local function upgrade(player, state, level, upgrades, label)
 	end
 	level.Value = newLevel
 	state.credits.Value = credits
-	notify:FireClient(player, string.format("%s  /  LEVEL %d INSTALLED", label, newLevel))
+	notify:FireClient(player, string.format("%s  /  LEVEL %d INSTALLED", label, newLevel), "upgrade")
 	return true
 end
 

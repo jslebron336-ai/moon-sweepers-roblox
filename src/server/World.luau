@@ -102,6 +102,10 @@ function World.build(tileSize)
 	local pack = station(moon, 20, "03  STORAGE", "Upgrade backpack", lilac, Enum.KeyCode.E)
 	local drone = station(moon, -35, "04  DRONES", "Open drone bay", Color3.fromRGB(130, 227, 255), Enum.KeyCode.R)
 	drone.GamepadKeyCode = Enum.KeyCode.ButtonL1
+	for id, prompt in { depot = sell, tools = tool, storage = pack, drone = drone } do
+		prompt.Style = Enum.ProximityPromptStyle.Custom
+		prompt:SetAttribute("MissionStation", id)
+	end
 
 	local planet = part(moon, "Blue planet", Vector3.one * 99, Vector3.new(130, 106, 440), Color3.fromRGB(62, 119, 212), Enum.Material.Neon)
 	planet.Shape = Enum.PartType.Ball
