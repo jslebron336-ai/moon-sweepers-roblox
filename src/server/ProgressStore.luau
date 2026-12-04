@@ -3,6 +3,7 @@ local HttpService = game:GetService("HttpService")
 local shared = game:GetService("ReplicatedStorage"):WaitForChild("MoonSweepers")
 local Rules = require(shared:WaitForChild("Rules"))
 local CameraConfig = require(shared:WaitForChild("CameraConfig"))
+local MoonSlots = require(shared.MoonSlots)
 local SaveData = require(script.Parent.SaveData)
 
 local STORE_NAME = "MoonSweepersProgress"
@@ -30,8 +31,8 @@ local function retry(operation)
 	return false, lastError
 end
 
-function ProgressStore.load(userId)
-	local key = "player_" .. userId
+function ProgressStore.load(userId, slot)
+	local key = MoonSlots.key(userId, slot)
 	local ok, raw = retry(function(store)
 		return store:GetAsync(key)
 	end)

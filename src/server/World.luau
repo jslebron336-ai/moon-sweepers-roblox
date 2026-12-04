@@ -19,8 +19,8 @@ local ice = Color3.fromRGB(92, 238, 227)
 local amber = Color3.fromRGB(255, 200, 102)
 local lilac = Color3.fromRGB(190, 162, 255)
 local lime = Color3.fromRGB(195, 249, 120)
-local dustColor = Color3.fromRGB(49, 44, 48)
-local trailColor = Color3.fromRGB(235, 228, 222)
+local dustColor = Color3.fromRGB(79, 72, 82)
+local trailColor = Color3.fromRGB(252, 249, 247)
 local pixelsPerStud = 6
 
 local function part(parent, name, size, position, color, material)
@@ -321,13 +321,15 @@ local function buildZone(moon, definition, tileSize)
 			stamp.ImageColor3 = trailColor:Lerp(accent, 0.09)
 			stamp.ZIndex = 2
 			stamp.Visible = false
-			local dust = stamp:Clone()
+			local dust = Instance.new("Frame")
 			dust.Name = "Surface dust"
+			dust.AnchorPoint = stamp.AnchorPoint
+			dust.Position = stamp.Position
+			dust.BorderSizePixel = 0
 			dust.ZIndex = 1
-			dust.Size = UDim2.fromOffset(tileSize * pixelsPerStud * 1.7, tileSize * pixelsPerStud * 1.7)
-			dust.ImageColor3 = dustColor:Lerp(accent, 0.14)
-			dust.ImageTransparency = RegolithTrail.dustTransparency(quantity, quantity)
-			dust.Visible = true
+			dust.Size = UDim2.fromOffset(tileSize * pixelsPerStud, tileSize * pixelsPerStud)
+			dust.BackgroundColor3 = dustColor:Lerp(accent, 0.2 + variation)
+			dust.BackgroundTransparency = RegolithTrail.dustTransparency(quantity, quantity)
 			dust.Parent = canvas
 			stamp.Parent = canvas
 			local tile = {
@@ -414,7 +416,7 @@ end
 
 function World.paint(tile)
 	local stamp = tile.stamp
-	tile.dust.ImageTransparency = RegolithTrail.dustTransparency(tile.remaining, tile.original)
+	tile.dust.BackgroundTransparency = RegolithTrail.dustTransparency(tile.remaining, tile.original)
 	if tile.remaining == tile.original then
 		stamp.Visible = false
 		return
