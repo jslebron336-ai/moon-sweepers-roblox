@@ -2,14 +2,13 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local DroneConfig = require(game:GetService("ReplicatedStorage").MoonSweepers.DroneConfig)
-local Rules = require(game:GetService("ReplicatedStorage").MoonSweepers.Rules)
 local DroneModel = require(script.Parent.DroneModel)
 local World = require(script.Parent.World)
 local DroneService = {}
 
 local STEP = 1 / 20
 
-function DroneService.start(shared, prompt, getPilot, collect)
+function DroneService.start(shared, prompt, getPilot, capacity, collect)
 	local playerLocale = require(shared.PlayerLocale)
 	local shop = Instance.new("RemoteEvent")
 	shop.Name = "DroneShop"
@@ -100,7 +99,7 @@ function DroneService.start(shared, prompt, getPilot, collect)
 			if now >= drone.nextSweep then
 				drone.nextSweep = now + DroneConfig.SweepInterval
 				local flat = Vector3.new(pose.X, 0, pose.Z)
-				local hasRoom = state.dust.Value < Rules.Packs[state.packLevel.Value].capacity
+				local hasRoom = state.dust.Value < capacity(state)
 				drone.hit = if hasRoom and math.abs(root.Position.Y) <= 9 then collect(state, flat, flat, DroneConfig, root) else nil
 				player:SetAttribute("DroneWorking", drone.hit ~= nil)
 				drone.hitUntil = now + 0.34

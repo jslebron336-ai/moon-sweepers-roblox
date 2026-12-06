@@ -8,6 +8,7 @@ local CameraConfig = require(shared.CameraConfig)
 local SweepPattern = require(shared.SweepPattern)
 local Onboarding = require(shared.Onboarding)
 local MapData = require(shared.MoonMapData)
+local Meta = require(shared.LunarMeta)
 local playerLocale = require(shared.PlayerLocale)
 local World = require(script.Parent.World)
 local ProgressStore = require(script.Parent.ProgressStore)
@@ -18,6 +19,7 @@ local DepotSale = require(script.Parent.DepotSale)
 local BuildService = require(script.Parent.BuildService)
 local MoonParty = require(script.Parent.MoonParty)
 local MoonAnalytics = require(script.Parent.MoonAnalytics)
+local LunarMetaStore = require(script.Parent.LunarMetaStore)
 
 local AUTOSAVE_INTERVAL = 60
 local analytics = MoonAnalytics.start(AnalyticsService, not RunService:IsStudio(), game.PlaceVersion)
@@ -39,8 +41,14 @@ local notify = create("RemoteEvent", "Notify", shared)
 local cameraPreference = create("RemoteEvent", "CameraPreference", shared)
 local skipOnboarding = create("RemoteEvent", "SkipOnboarding", shared)
 local upgradeShop = create("RemoteEvent", "UpgradeShop", shared)
+local metaFlag = workspace:GetAttribute("MoonMetaEnabled")
+local metaEnabled = metaFlag == true or (metaFlag == nil and RunService:IsStudio())
+local metaStore = if metaEnabled then LunarMetaStore.open(Meta) else nil
+local metaAction = if metaEnabled then create("RemoteEvent", "LunarMetaAction", shared) else nil
+shared:SetAttribute("MoonMetaEnabled", metaEnabled)
 local missions = MissionCalendar.start(shared)
-local zones, depot, toolShop, packShop, rebirthStation, spawn, droneShop = World.build(Rules.TileSize, Rules.Zones, Rules.RebirthBonus)
+local zones, depot, toolShop, packShop, rebirthStation, spawn, droneShop, metaStation =
+	World.build(Rules.TileSize, Rules.Zones, Rules.RebirthBonus, metaEnabled)
 shared:SetAttribute("GuideSweep", zones[1].tiles[math.ceil(Rules.Zones[1].columns / 2)].position + Vector3.new(0, 0.8, 0))
 shared:SetAttribute("GuideSell", depot.Parent.Position)
 shared:SetAttribute("GuideUpgrade", toolShop.Parent.Position)
@@ -70,6 +78,36 @@ local players = {}
 local loading = {}
 local serverClosing = false
 local buildService
+
+local function effect(state, stat)
+	return if state.meta then Meta.effect(state.meta.record, stat) else 0
+end
+
+local function syncMeta(state)
+	local session, player = state.meta, state.player
+	local profile = session.record
+	local earned = Meta.shardsFor(profile.tiles, session.earned - session.saved)
+	player:SetAttribute("MoonShards", profile.shards + earned)
+	for _, item in Meta.Balance.upgrades do
+		player:SetAttribute("MoonMetaLevel_" .. item.stat, profile.levels[item.stat] or 0)
+		player:SetAttribute("MoonMetaEffect_" .. item.stat, Meta.effect(profile, item.stat))
+	end
+	player:SetAttribute("MoonClassesUnlocked", profile.unlocked)
+	player:SetAttribute("MoonClassEquipped", profile.equipped)
+end
+
+local function applyMetaSpeed(state)
+	local humanoid = state.humanoid
+	if humanoid then
+		local bonus = state.baseSpeed * (Meta.factor(effect(state, "speed")) - 1)
+		humanoid.WalkSpeed += bonus - state.metaSpeed
+		state.metaSpeed = bonus
+	end
+end
+
+local function capacity(state)
+	return Meta.capacity(Rules.Packs[state.packLevel.Value].capacity, effect(state, "capacity"))
+end
 
 local vec = Vector3.new
 local rgb = Color3.fromRGB
@@ -192,7 +230,6 @@ local function giveSweeper(player, state, character)
 		else "Equip and hold to sweep the lunar field")
 	sweeper.CanBeDropped = false
 	sweeper:SetAttribute("MoonSweeper", true)
-	sweeper:SetAttribute("MoonSweepReach", config.reach)
 	sweeper:SetAttribute("MoonToolLevel", level)
 	local modelScale = if level == 1 then 1.5 else 1.18
 	local handle = toolPart(sweeper, "Handle", CFrame.new(), model.handle * modelScale, model.color, level <= 2 and plastic or metal)
@@ -259,6 +296,7 @@ local function addPlayer(player)
 		return
 	end
 	local session = ProgressStore.load(player.UserId, slot)
+	local meta = metaStore and metaStore.load(player)
 	local stillJoining = loading[player]
 	loading[player] = nil
 	if not stillJoining or serverClosing or player.Parent ~= Players then
@@ -288,8 +326,10 @@ local function addPlayer(player)
 		packLevel = create("IntValue", "PackLevel", inventory, profile and profile.packLevel or 1),
 		lastSweep = -math.huge,
 		session = session,
+		meta = meta,
 	}
 	players[player] = state
+	if meta then syncMeta(state) end
 	if profile and (profile.revision == "" or bit32.btest(state.onboardingMilestones, MoonAnalytics.stepBit(1))) then
 		local observe = analytics.onboarding(player, state.onboardingMilestones)
 		state.funnel = function(step)
@@ -347,6 +387,12 @@ local function addPlayer(player)
 	updateOnboarding()
 	local function onCharacter(character)
 		player:SetAttribute("MoonReturnAirlock", nil)
+		if state.meta then
+			local humanoid = character:WaitForChild("Humanoid")
+			if player.Character ~= character or state.closing then return end
+			state.humanoid, state.baseSpeed, state.metaSpeed = humanoid, humanoid.WalkSpeed, 0
+			applyMetaSpeed(state)
+		end
 		giveSweeper(player, state, character)
 		BuildService.giveHammer(state, character)
 		if state.funnel then
@@ -388,13 +434,16 @@ MoonParty.start(function(player)
 	while state.saving and not state.closing do
 		task.wait()
 	end
+	while state.meta and state.meta.busy and not state.closing do task.wait() end
 	local function resume()
 		state.traveling = nil
 	end
 	if not state.closing and state.session then
 		local ok, result = pcall(saveProgress, state)
 		if ok and result == "saved" and not state.closing then
-			return resume
+			if not state.meta or metaStore.flush(state.meta) then
+				if not state.closing then return resume end
+			end
 		end
 		state.saving = false
 	end
@@ -412,6 +461,10 @@ local function closePlayer(player)
 	buildService.detach(state)
 	while state.saving do
 		task.wait()
+	end
+	while state.meta and state.meta.busy do task.wait() end
+	if state.meta and not metaStore.flush(state.meta, nil, nil, nil, true) then
+		warn("Moon Sweepers: Lunar Meta could not save on exit.")
 	end
 	if state.session then
 		saveProgress(state)
@@ -438,6 +491,14 @@ task.spawn(function()
 		for _, state in players do
 			if state.session and not state.closing and not state.traveling and not state.saving then
 				task.spawn(saveProgress, state)
+			end
+			if state.meta and not state.closing and not state.traveling and not state.meta.busy then
+				task.spawn(function()
+					if metaStore.flush(state.meta) and not state.closing then
+						syncMeta(state)
+						applyMetaSpeed(state)
+					end
+				end)
 			end
 		end
 	end
@@ -540,19 +601,26 @@ local function awardTiles(state, count)
 		return
 	end
 	local player = state.player
-	local bonus = Rules.EarlyLoop.tileBonus * count
+	local shards
+	if state.meta then
+		local session = state.meta
+		shards = Meta.shardsFor(session.record.tiles + session.earned - session.saved, count)
+		state.meta.earned += count
+		syncMeta(state)
+	end
+	local bonus = (Rules.EarlyLoop.tileBonus + effect(state, "tileBonus")) * count
 	state.credits.Value += bonus
 	analytics.economy(state, "Source", bonus, gameplay, "TileCompletion")
 	if player:GetAttribute("MoonOnboarding") == "Tile" then
 		state.markOnboarding(Onboarding.CleanedTile)
 	end
-	notify:FireClient(player, "", "tile", bonus)
+	notify:FireClient(player, "", "tile", bonus, nil, nil, nil, shards)
 end
 
 local function collectNearby(state, zone, flat, target, sweeper)
 	local startingDust = state.dust.Value
 	local dust = startingDust
-	local capacity = Rules.Packs[state.packLevel.Value].capacity
+	local capacity = capacity(state)
 	if dust >= capacity or zone.cleaned == #zone.tiles then
 		return
 	end
@@ -619,7 +687,7 @@ buildService = BuildService.start(shared, Rules, zones, getPilot, function(state
 	if space <= 0 or zone.cleaned == #zone.tiles then
 		return 0
 	end
-	local nearest, distance = nil, reach
+	local nearest, distance = nil, reach * Meta.factor(effect(state, "machine"))
 	local flat = Vector3.new(origin.X, 0.06, origin.Z)
 	for _, tile in zone.tiles do
 		if tile.remaining > 0 then
@@ -643,7 +711,7 @@ buildService = BuildService.start(shared, Rules, zones, getPilot, function(state
 	return amount
 end, function(state, zone, stored, kind)
 	local T = playerLocale(state.player)
-	local capacity = Rules.Packs[state.packLevel.Value].capacity
+	local capacity = capacity(state)
 	local left, cargo, amount = Rules.transferDust(stored, state.dust.Value, capacity)
 	if amount <= 0 then
 		return stored, T(if stored > 0 then "Your backpack is full." else "No dust has arrived yet.")
@@ -676,7 +744,7 @@ local function performSweep(player, aim, passive)
 		return
 	end
 	local level = state.toolLevel.Value
-	local config = Rules.Tools[level]
+	local config = Meta.tool(Rules.Tools[level], effect(state, "reach"), effect(state, "tiles"))
 	if passive and config.pattern ~= "Pull" then
 		return
 	end
@@ -726,14 +794,14 @@ task.spawn(function()
 	end
 end)
 
-local recallDrone = DroneService.start(shared, droneShop, getPilot, function(state, flat, target, sweeper, root)
+local recallDrone = DroneService.start(shared, droneShop, getPilot, capacity, function(state, flat, target, sweeper, root)
 	local zone = World.findZone(zones, root.Position)
 	if zone and Rules.canEnterZone(state.toolLevel.Value, zone.definition) then
 		if World.findZone(zones, flat) ~= zone then
 			flat = Vector3.new(root.Position.X, 0, root.Position.Z)
 			target = flat
 		end
-		local hit = collectNearby(state, zone, flat, target, sweeper)
+		local hit = collectNearby(state, zone, flat, target, Meta.tool(sweeper, effect(state, "drone")))
 		if hit then
 			sweep:FireClient(state.player, hit)
 			return Vector3.new(hit.X, Rules.PlayableGroundY + 0.28, hit.Z)
@@ -748,6 +816,31 @@ local function onStation(prompt, action)
 		if not serverClosing and state and not state.closing and not state.traveling and root
 			and World.nearTerminal(prompt, root.Position, prompt.MaxActivationDistance + 1) then
 			action(player, state, root)
+		end
+	end)
+end
+
+if metaStation then
+	onStation(metaStation, function(player)
+		metaAction:FireClient(player, "open")
+	end)
+	metaAction.OnServerEvent:Connect(function(player, action, stat, target)
+		if (action ~= "upgrade" and action ~= "unlock" and action ~= "equip") or type(stat) ~= "string"
+			or type(target) ~= "number" or target % 1 ~= 0 then return end
+		local root, state = getPilot(player)
+		if not root or not state.meta or state.meta.busy or os.clock() < (state.nextMetaAction or 0)
+			or not World.nearTerminal(metaStation, root.Position, metaStation.MaxActivationDistance + 1) then return end
+		local session = state.meta
+		local cost = Meta.actionCost(session.record, action, stat, target)
+		if not cost or cost > session.record.shards + Meta.shardsFor(session.record.tiles, session.earned - session.saved) then
+			return
+		end
+		state.nextMetaAction = os.clock() + Meta.Balance.requestInterval
+		if metaStore.flush(state.meta, action, stat, target) then
+			syncMeta(state)
+			applyMetaSpeed(state)
+		else
+			metaAction:FireClient(player, "error")
 		end
 	end)
 end
@@ -778,6 +871,7 @@ local function settleSale(player, state, friendCount)
 	local income = Rules.salePayout(state.cargoValue, state.rebirths.Value, friendCount)
 	local dailyBonus = missions.saleBonus(player)
 	income += math.floor(income * dailyBonus / 100)
+	income = Meta.capacity(income, effect(state, "payout"))
 	state.cargoValue = 0
 	state.dust.Value = 0
 	state.credits.Value += income

@@ -18,6 +18,49 @@ local DroneDeployNotice = require("../src/client/DroneDeployNotice")
 local MoonAnalytics = require("../src/server/MoonAnalytics")
 local UpgradeTree = require("../src/shared/UpgradeTree")
 local MoonMapData = require("../src/shared/MoonMapData")
+local LunarMeta = require("../src/shared/LunarMeta")
+
+do
+	local profile = LunarMeta.normalize(nil)
+	local balance = LunarMeta.Balance
+	assert(#balance.upgrades == 8 and #balance.classes == 10)
+	for _, upgrade in balance.upgrades do
+		assert(#upgrade.costs == 4 and LunarMeta.effect(profile, upgrade.stat) == 0)
+	end
+	LunarMeta.credit(profile, "first moon", 16)
+	LunarMeta.credit(profile, "first moon", 16)
+	LunarMeta.credit(profile, "first moon", 10)
+	LunarMeta.transact(profile, "unlock", "", 2)
+	LunarMeta.transact(profile, "equip", "", 1)
+	assert(profile.shards == 16 and profile.unlocked == 0 and profile.equipped == 0)
+	LunarMeta.transact(profile, "unlock", "", 1)
+	LunarMeta.transact(profile, "unlock", "", 1)
+	assert(profile.shards == 4 and profile.unlocked == 1 and profile.equipped == 1)
+	assert(LunarMeta.capacity(Rules.Packs[1].capacity, LunarMeta.effect(profile, "capacity")) == 23)
+	LunarMeta.transact(profile, "upgrade", "capacity", 1)
+	assert(profile.levels.capacity == nil and profile.shards == 4)
+	LunarMeta.credit(profile, "second moon", 90)
+	LunarMeta.transact(profile, "upgrade", "capacity", 2)
+	LunarMeta.transact(profile, "upgrade", "capacity", 1)
+	assert(profile.shards == 64 and profile.levels.capacity == 1)
+	assert(LunarMeta.capacity(22, LunarMeta.effect(profile, "capacity")) == 25)
+	LunarMeta.transact(profile, "unlock", "", 2)
+	assert(profile.equipped == 2 and LunarMeta.effect(profile, "speed") == 5 and LunarMeta.effect(profile, "capacity") == 10)
+	LunarMeta.transact(profile, "equip", "", 1)
+	assert(profile.shards == 40 and LunarMeta.effect(profile, "capacity") == 15)
+	LunarMeta.transact(profile, "equip", "", 0)
+	assert(profile.unlocked == 2 and LunarMeta.effect(profile, "capacity") == 10)
+	local tool = LunarMeta.tool(Rules.Tools[6], 10, 2)
+	assert(tool.reach == Rules.Tools[6].reach * 1.1 and tool.spread == Rules.Tools[6].spread * 1.1 and tool.tiles == 19)
+	assert(LunarMeta.tool(Rules.Tools[6]) == Rules.Tools[6])
+	local chinese = Strings.forLocale("zh-cn")
+	for _, upgrade in balance.upgrades do
+		assert(chinese(upgrade.name) ~= upgrade.name)
+		assert(LunarMeta.effectText(chinese, upgrade.stat, upgrade.step) ~= string.format(upgrade.format, upgrade.step))
+	end
+	for _, class in balance.classes do assert(chinese(class.title) ~= class.title) end
+	print("Moon Sweepers Lunar Shards and deterministic class progression: all assertions passed")
+end
 
 do
 	assert(UpgradeTree.state(2, 2) == "Owned")

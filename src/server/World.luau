@@ -301,7 +301,7 @@ local function buildZone(moon, definition, tileSize)
 	return zone
 end
 
-function World.build(tileSize, zoneDefinitions, rebirthBonus)
+function World.build(tileSize, zoneDefinitions, rebirthBonus, metaEnabled)
 	LunarSky.configureLighting()
 	Landscape.light()
 
@@ -346,6 +346,10 @@ function World.build(tileSize, zoneDefinitions, rebirthBonus)
 	drone.GamepadKeyCode = Enum.KeyCode.ButtonL1
 	local outfits = station(moon, 51, -22, 1, "06  OUTFITS", "Open outfit shop", Color3.fromRGB(255, 165, 208), "◇", Enum.KeyCode.E)
 	outfits:SetAttribute("MoonOutfitTerminal", true)
+	local metaStation
+	if metaEnabled then
+		metaStation = station(moon, -51, -22, 1, "07  LUNAR ARCHIVE", "Open Lunar Archive", lime, "◇", Enum.KeyCode.E)
+	end
 	for id, prompt in { depot = sell, tools = tool, storage = pack, drone = drone } do
 		prompt.Style = Enum.ProximityPromptStyle.Custom
 		prompt:SetAttribute("MissionStation", id)
@@ -362,7 +366,7 @@ function World.build(tileSize, zoneDefinitions, rebirthBonus)
 		table.insert(zones, buildZone(moon, definition, tileSize))
 	end
 
-	return zones, sell, tool, pack, rebirth, spawn, drone
+	return zones, sell, tool, pack, rebirth, spawn, drone, metaStation
 end
 
 function World.findZone(zones, position)
