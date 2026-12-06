@@ -18,8 +18,101 @@ local DroneDeployNotice = require("../src/client/DroneDeployNotice")
 local MoonAnalytics = require("../src/server/MoonAnalytics")
 local UpgradeTree = require("../src/shared/UpgradeTree")
 local MoonMapData = require("../src/shared/MoonMapData")
+local HotbarTools = require("../src/client/HotbarTools")
 
 do
+	local function signal()
+		local listeners = {}
+		return {
+			Connect = function(_, callback)
+				listeners[callback] = true
+				return { Disconnect = function() listeners[callback] = nil end }
+			end,
+			fire = function(_, child)
+				for callback in listeners do callback(child) end
+			end,
+		}
+	end
+	local function instance(class, children, attribute)
+		return {
+			IsA = function(_, name) return class == name end,
+			GetChildren = function() return children end,
+			GetAttribute = function(_, name) return attribute == name end,
+			ChildAdded = signal(), ChildRemoved = signal(),
+		}
+	end
+	local sweeper = instance("Tool", {}, "MoonSweeper")
+	local stale = instance("Tool", {}, "MoonSweeper")
+	local hammer = instance("Tool", {}, "MoonBuildHammer")
+	local old = instance("Backpack", { stale })
+	local children = {}
+	local replacement = instance("Backpack", children)
+	local characterChildren = {}
+	local player = instance("Player", {})
+	player.Character = instance("Model", {})
+	player.CharacterAdded, player.CharacterRemoving = signal(), signal()
+	local backpack = old
+	player.FindFirstChildOfClass = function(_, class)
+		assert(class == "Backpack")
+		return backpack
+	end
+	local shown, updates
+	updates = 0
+	HotbarTools.watch(player, function()
+		shown = HotbarTools.find(player, "MoonSweeper")
+		updates += 1
+	end)
+	assert(shown == stale)
+	backpack = nil
+	player.ChildRemoved:fire(old)
+	assert(shown == nil)
+	local detached = updates
+	old.ChildAdded:fire(stale)
+	assert(updates == detached)
+	player.Character = instance("Model", characterChildren)
+	player.CharacterAdded:fire(player.Character)
+	backpack = replacement
+	player.ChildAdded:fire(replacement)
+	children[1], sweeper.Parent = sweeper, backpack
+	replacement.ChildAdded:fire(sweeper)
+	assert(shown == sweeper and HotbarTools.cycle(player) == "MoonSweeper")
+	children[1], hammer.Parent = hammer, backpack
+	characterChildren[1], sweeper.Parent = sweeper, player.Character
+	player.Character.ChildAdded:fire(sweeper)
+	assert(shown == sweeper and HotbarTools.cycle(player) == "MoonBuildHammer")
+	children[1], sweeper.Parent = sweeper, backpack
+	characterChildren[1], hammer.Parent = hammer, player.Character
+	assert(HotbarTools.cycle(player) == "MoonSweeper")
+	print("Moon Sweepers respawn hotbar and controller cycling: all assertions passed")
+end
+
+do
+	local origin = { X = 0, Z = 0 }
+	local near = { remaining = 0, original = 3, position = origin }
+	local nextTile = { remaining = 1, original = 3, position = { X = 8, Z = 0 } }
+	local far = { remaining = 3, original = 3, position = { X = 0, Z = 16 } }
+	local tiles = { near, far, nextTile }
+	assert(Onboarding.dirtyTile(tiles, origin) == nextTile)
+	nextTile.remaining = 0
+	assert(Onboarding.dirtyTile(tiles, nextTile.position) == far)
+	far.remaining = 0
+	assert(Onboarding.dirtyTile(tiles, far.position) == nil)
+	near.remaining = near.original
+	assert(Onboarding.dirtyTile(tiles, origin) == near)
+	print("Moon Sweepers live dirty-tile waypoint selection: all assertions passed")
+end
+
+do
+	local rows = {
+		tools = { level = { Value = 1 }, tiers = Rules.Tools },
+		storage = { level = { Value = 2 }, tiers = Rules.Packs },
+	}
+	local row, tier = UpgradeTree.openSelection(rows, "Build", rows.storage, 3)
+	assert(row == rows.storage and tier == 3)
+	row, tier = UpgradeTree.openSelection(rows, "Build")
+	assert(row == rows.tools and tier == 2)
+	row, tier = UpgradeTree.openSelection(rows, "Backpack")
+	assert(row == rows.storage and tier == 3)
 	assert(UpgradeTree.state(2, 2) == "Owned")
 	assert(UpgradeTree.state(2, 3) == "Available")
 	assert(UpgradeTree.state(2, 4) == "Locked")

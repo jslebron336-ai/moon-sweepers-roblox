@@ -20,7 +20,7 @@ function Navigation.target(player, step)
 			return "Upgrade", shared:GetAttribute("GuideUpgrade")
 		end
 	end
-	local target = if step == "Tile" then player:GetAttribute("MoonTileTarget") or shared:GetAttribute("GuideSweep")
+	local target = if step == "Tile" then player:GetAttribute("MoonTileTarget")
 		elseif Navigation.labels[step] then shared:GetAttribute("Guide" .. step) else nil
 	if step == "Build" then
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")

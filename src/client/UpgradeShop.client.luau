@@ -91,6 +91,7 @@ end)
 
 local rows = {}
 local selected, selectedTier
+local routedSelection = false
 local graph = block(card, 11, 84, 438, 143, rgb(13, 23, 43), 11)
 local root = block(graph, 7, 55, 44, 44, gold, 22)
 block(root, 10, 11, 24, 17, Style.ink, 3)
@@ -210,6 +211,7 @@ buy.Activated:Connect(function()
 	local row, tier = selected, selectedTier
 	if not row or tier ~= row.level.Value + 1 then return end
 	if not canBuyHere(row.target) then
+		routedSelection = true
 		player:SetAttribute("MoonUpgradeWaypoint", row.target)
 		setOpen(false)
 	elseif credits.Value >= price(row, tier) then
@@ -236,9 +238,8 @@ credits.Changed:Connect(render)
 player:GetAttributeChangedSignal("MoonFreePackUpgrade"):Connect(render)
 launcher.Activated:Connect(function()
 	refreshStations()
-	local step = player:GetAttribute("MoonOnboarding")
-	selected = rows[if step == "Backpack" then "storage" else "tools"]
-	selectedTier = math.min(selected.level.Value + 1, #selected.tiers)
+	selected, selectedTier = Tree.openSelection(rows, player:GetAttribute("MoonOnboarding"), if routedSelection then selected else nil, selectedTier)
+	routedSelection = false
 	render()
 	setOpen(true)
 end)
@@ -250,6 +251,7 @@ task.spawn(function()
 	end
 end)
 player.CharacterAdded:Connect(function()
+	routedSelection = false
 	setOpen(false)
 	player:SetAttribute("MoonUpgradeWaypoint", nil)
 end)

@@ -29,4 +29,10 @@ function Tree.comparison(rules, branch, tier, previewBox)
 	}
 end
 
+function Tree.openSelection(rows, step, routedRow, routedTier)
+	if routedRow then return routedRow, routedTier end
+	local row = rows[if step == "Backpack" then "storage" else "tools"]
+	return row, math.min(row.level.Value + 1, #row.tiers)
+end
+
 return Tree
