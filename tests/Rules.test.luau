@@ -19,6 +19,7 @@ local MoonAnalytics = require("../src/server/MoonAnalytics")
 local UpgradeTree = require("../src/shared/UpgradeTree")
 local MoonMapData = require("../src/shared/MoonMapData")
 local LunarMeta = require("../src/shared/LunarMeta")
+local LunarMetaStore = require("../src/server/LunarMetaStore")
 local HotbarTools = require("../src/client/HotbarTools")
 
 do
@@ -61,6 +62,65 @@ do
 	end
 	for _, class in balance.classes do assert(chinese(class.title) ~= class.title) end
 	print("Moon Sweepers Lunar Shards and deterministic class progression: all assertions passed")
+end
+
+do
+	local function fixture()
+		local record, calls, serial = nil, 0, 0
+		local failures, delays = {}, {}
+		local function snapshot()
+			if not record then return nil end
+			local copy = table.clone(record)
+			copy.sessions, copy.levels = table.clone(record.sessions), table.clone(record.levels)
+			return copy
+		end
+		local store = {
+			GetAsync = snapshot,
+			UpdateAsync = function(_, _, transform)
+				calls += 1
+				if failures[calls] == "before" then error("throttled before commit") end
+				record = transform(snapshot())
+				if failures[calls] == "after" then error("response lost after commit") end
+				return snapshot()
+			end,
+		}
+		local meta = LunarMetaStore.create(LunarMeta, store, function()
+			serial += 1
+			return tostring(serial)
+		end, function(seconds) table.insert(delays, seconds) end)
+		return meta, failures, delays, function() return calls end
+	end
+
+	local player = { UserId = 7 }
+	local meta, failures, delays, calls = fixture()
+	local session = meta.load(player)
+	session.earned = 5
+	assert(meta.flush(session))
+	session.earned = 12
+	failures[2], failures[3] = "before", "after"
+	assert(meta.close(session))
+	local reloaded = meta.load(player).record
+	assert(reloaded.shards == 12 and reloaded.tiles == 12 and reloaded.sessions[session.id] == nil)
+	assert(calls() == 5 and #delays == 2 and delays[1] == 1 and delays[2] == 2)
+	assert(meta.close(session) and calls() == 5)
+
+	meta, failures, delays, calls = fixture()
+	session = meta.load(player)
+	session.earned = 12
+	failures[1], failures[2], failures[3] = "after", "before", "before"
+	assert(not meta.close(session))
+	assert(calls() == 3 and #delays == 2 and not session.busy and session.saved == 0)
+	reloaded = meta.load(player).record
+	assert(reloaded.shards == 12 and reloaded.tiles == 12 and reloaded.sessions[session.id] == 12)
+
+	meta, failures, delays, calls = fixture()
+	session = meta.load(player)
+	session.earned = 12
+	failures[2] = "before"
+	assert(meta.close(session))
+	reloaded = meta.load(player).record
+	assert(calls() == 2 and #delays == 0 and reloaded.shards == 12 and reloaded.sessions[session.id] == 12)
+	print("Moon Sweepers Lunar Shards exit retries and ambiguous writes: all assertions passed")
 end
 
 do

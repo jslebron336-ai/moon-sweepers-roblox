@@ -1,12 +1,7 @@
-local DataStoreService = game:GetService("DataStoreService")
-local HttpService = game:GetService("HttpService")
-local RunService = game:GetService("RunService")
-
+local MAX_EXIT_ATTEMPTS = 3
 local Store = {}
 
-function Store.open(Meta)
-	local preview = RunService:IsStudio() and game.PlaceId == 0
-	local store = if preview then nil else DataStoreService:GetDataStore("MoonSweepersLunarMetaV1")
+function Store.create(Meta, store, newSessionId, waitForRetry)
 	local records = {}
 	local function load(player)
 		local key = tostring(player.UserId)
@@ -16,32 +11,68 @@ function Store.open(Meta)
 			warn("Moon Sweepers: Lunar Meta could not load.")
 			return nil
 		end
-		return { key = key, id = HttpService:GenerateGUID(false), record = Meta.normalize(raw), earned = 0, saved = 0 }
+		return { key = key, id = newSessionId(), record = Meta.normalize(raw), earned = 0, saved = 0 }
 	end
-	local function flush(session, action, stat, target, closing)
-		if not session or session.busy then return false end
-		if not action and session.earned == session.saved and (not closing or session.saved == 0) then return true end
-		session.busy = true
-		local cumulative = session.earned
-		local function transform(raw)
+	local function update(session, transform)
+		if store then return pcall(store.UpdateAsync, store, session.key, transform) end
+		local record = transform(records[session.key])
+		records[session.key] = record
+		return true, record
+	end
+	local function write(session, cumulative, action, stat, target)
+		local ok, record = update(session, function(raw)
 			local profile = Meta.normalize(raw)
 			Meta.credit(profile, session.id, cumulative)
 			if action then Meta.transact(profile, action, stat, target) end
-			if closing then profile.sessions[session.id] = nil end
 			return profile
-		end
-		local ok, record
-		if store then
-			ok, record = pcall(store.UpdateAsync, store, session.key, transform)
-		else
-			ok, record = true, transform(records[session.key])
-			records[session.key] = record
-		end
+		end)
 		if ok then session.record, session.saved = record, cumulative end
+		return ok
+	end
+	local function flush(session, action, stat, target)
+		if not session or session.busy or session.closed then return false end
+		if not action and session.earned == session.saved then return true end
+		session.busy = true
+		local ok = write(session, session.earned, action, stat, target)
 		session.busy = false
 		return ok
 	end
-	return { load = load, flush = flush }
+	local function close(session)
+		if session.closed then return true end
+		if session.busy then return false end
+		session.busy = true
+		local cumulative = session.earned
+		local saved = cumulative == session.saved
+		if not saved then
+			for attempt = 1, MAX_EXIT_ATTEMPTS do
+				saved = write(session, cumulative)
+				if saved then break end
+				if attempt < MAX_EXIT_ATTEMPTS then waitForRetry(2 ^ (attempt - 1)) end
+			end
+		end
+		if saved then
+			session.closed = true
+			if cumulative > 0 then
+				-- Keep the watermark until the final credit is acknowledged.
+				update(session, function(raw)
+					local profile = Meta.normalize(raw)
+					profile.sessions[session.id] = nil
+					return profile
+				end)
+			end
+		end
+		session.busy = false
+		return saved
+	end
+	return { load = load, flush = flush, close = close }
+end
+
+function Store.open(Meta)
+	local RunService = game:GetService("RunService")
+	local HttpService = game:GetService("HttpService")
+	local preview = RunService:IsStudio() and game.PlaceId == 0
+	local store = if preview then nil else game:GetService("DataStoreService"):GetDataStore("MoonSweepersLunarMetaV1")
+	return Store.create(Meta, store, function() return HttpService:GenerateGUID(false) end, task.wait)
 end
 
 return Store

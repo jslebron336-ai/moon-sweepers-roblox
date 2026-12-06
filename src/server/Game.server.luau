@@ -474,7 +474,7 @@ local function closePlayer(player)
 		task.wait()
 	end
 	while state.meta and state.meta.busy do task.wait() end
-	if state.meta and not metaStore.flush(state.meta, nil, nil, nil, true) then
+	if state.meta and not metaStore.close(state.meta) then
 		warn("Moon Sweepers: Lunar Meta could not save on exit.")
 	end
 	if state.session then
