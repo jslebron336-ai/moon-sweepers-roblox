@@ -23,6 +23,14 @@ local LunarMetaStore = require("../src/server/LunarMetaStore")
 local HotbarTools = require("../src/client/HotbarTools")
 local Fleet = require("../src/shared/Fleet")
 local Factory = require("../src/shared/Factory")
+local FeatureFlags = require("../src/server/FeatureFlags")
+
+do
+	assert(FeatureFlags.enabled(nil), "An unset flag must enable the feature in Studio and live")
+	assert(FeatureFlags.enabled(true))
+	assert(not FeatureFlags.enabled(false), "Explicit false must remain a kill switch")
+	print("Moon Sweepers feature defaults and kill switches: all assertions passed")
+end
 
 do
 	local balance = Factory.Balance
