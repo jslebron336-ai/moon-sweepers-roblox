@@ -58,6 +58,7 @@ function Map.mount(player, playerGui, shared, rules, T)
 	})
 	make("UIStroke", field, { Color = rgb(78, 105, 130), Transparency = 0.25 })
 
+	local legends = {}
 	for i, legend in {
 		{ "■", "Dusty", dirty:Lerp(paper, 0.28) }, { "■", "Partial", partial }, { "■", "Clean", clean },
 		{ "▲", "You", cyan }, { "●", "Crew", crew }, { "■", "Machines", automation },
@@ -68,6 +69,7 @@ function Map.mount(player, playerGui, shared, rules, T)
 			UDim2.new(0.25, -10, 0, 22), 16, legend[3])
 		item.TextScaled = true
 		make("UITextSizeConstraint", item, { MaxTextSize = 16 })
+		legends[i] = item
 	end
 
 	local selected, zoom = 1, 1
@@ -80,8 +82,7 @@ function Map.mount(player, playerGui, shared, rules, T)
 		zoom = math.clamp(value, 1, 4)
 		if not min or not max or window.X <= 0 or window.Y <= 0 then return end
 		local span = max - min
-		local factor = math.min((window.X - 14) / span.X, (window.Y - 14) / span.Y) * zoom
-		if factor <= 0 then return end
+		local factor = data.scale(window.X, window.Y, span.X, span.Y, rules.TileSize) * zoom
 		local w, h = span.X * factor, span.Y * factor
 		local width, height = math.max(window.X, w + 14), math.max(window.Y, h + 14)
 		field.Size = UDim2.fromOffset(w, h)
@@ -102,6 +103,18 @@ function Map.mount(player, playerGui, shared, rules, T)
 	end
 	zoomButton("−", -91, 1 / 1.5, "Zoom out")
 	zoomButton("+", -49, 1.5, "Zoom in")
+	local function fitHeight()
+		local compact = card.AbsoluteSize.Y < 240
+		scroller.Size = UDim2.new(1, -20, 1, if compact then -119 else -152)
+		for i, item in legends do
+			local column, row = if compact then i - 1 else (i - 1) % 4, if compact then 0 else math.floor((i - 1) / 4)
+			local columns = if compact then 8 else 4
+			item.Position = UDim2.new(column / columns, 8, 1, (if compact then -26 else -58) + row * 23)
+			item.Size = UDim2.new(1 / columns, -10, 0, 22)
+		end
+	end
+	card:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitHeight)
+	fitHeight()
 	scroller:GetPropertyChangedSignal("AbsoluteWindowSize"):Connect(function() zoomTo(zoom, true) end)
 	local dragStart, cartStart
 	scroller.InputBegan:Connect(function(input)

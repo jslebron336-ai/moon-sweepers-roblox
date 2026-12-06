@@ -1,5 +1,9 @@
 local Map = {}
 
+function Map.scale(width, height, spanX, spanZ, tileSize)
+	return math.max(3 / tileSize, math.min((width - 14) / spanX, (height - 14) / spanZ))
+end
+
 function Map.encode(tiles)
 	local cells = table.create(#tiles)
 	for i, tile in tiles do
