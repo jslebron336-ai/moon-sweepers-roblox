@@ -1,5 +1,6 @@
 --!strict
 local chinese: { [string]: string } = {
+	["Cargo saved for your next machine of this type this session."] = "货物已暂存，本次游玩中建造同类型设备时会返还。",
 	["Conveyor Belt"] = "传送带",
 	["Belt Splitter"] = "传送带分流器",
 	["Belt Merger"] = "传送带合流器",

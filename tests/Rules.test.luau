@@ -48,7 +48,7 @@ do
 	local foreign = add("Solar3", col - 1, 1, 0, nil, {})
 	assert(#Factory.step(nodes, 0) == 0 and crusher.power == 0 and foreign.power == 8)
 	local solar = add("Solar3", col - 1, 1, 0)
-	assert(Factory.step(nodes, 0)[1] == nil and crusher.output.Sand == 1 and solar.power == 2 and farSolar.power == 8)
+	assert(Factory.step(nodes, 0)[1] == nil and crusher.output.Sand == 1 and solar.power == 6 and farSolar.power == 8)
 	Factory.step(nodes, 1)
 	assert(press.input.Sand == 1 and (belt.input.Sand or 0) == 0, "Production and transport each advance one step per tick")
 	Factory.step(nodes, 2)
@@ -75,6 +75,43 @@ do
 	assert(#Factory.step(nodes, 0) == 2 and merger.input.Dust == 1 and merger.input.Sand == 1)
 	assert(#Factory.step(nodes, 1) == 2 and outlet.input.Dust == 1 and outlet.input.Sand == 1)
 	assert(#Factory.step(nodes, 2) == 2 and Factory.quantity(outlet.input) == 0)
+
+	table.clear(nodes)
+	local secondOwner = {}
+	local firstOutlet = add("Belt", col, 1, 2, { Dust = 1 })
+	local secondOutlet = add("Belt", col + 1, 1, 2, { Blocks = 1 }, secondOwner)
+	local thirdBelt = add("Belt", col + 2, 1, 0, { Sand = 1 }, secondOwner)
+	local exports = Factory.step(nodes, 0)
+	assert(#exports == 2 and exports[1].portColumn == col and exports[2].portColumn == col + 1)
+	assert(exports[1].from == firstOutlet and exports[1].from.owner == owner and exports[1].material == "Dust")
+	assert(exports[2].from == secondOutlet and exports[2].from.owner == secondOwner and exports[2].material == "Blocks")
+	assert(thirdBelt.input.Sand == 1, "A belt pointing away from the shared lane cannot export")
+
+	for _, outputBlocked in { false, true } do
+		table.clear(nodes)
+		local panel = add("Solar2", col, 1, 0)
+		local nonProducing = add("Crusher", col - 1, 2, 3, if outputBlocked then { Dust = 2 } else {})
+		if outputBlocked then nonProducing.output.Sand = balance.buildings.Crusher.output end
+		local working = add("Press", col, 2, 1, { Dust = 2, Sand = 2 })
+		Factory.step(nodes, 0)
+		assert(working.made == 1 and working.power == 4 and panel.power == 0 and nonProducing.made == 0)
+	end
+
+	local stock = {}
+	local oldPress = add("Press", col, 2, 2, { Dust = 3, Sand = 2 })
+	oldPress.output.Blocks = balance.buildings.Press.output
+	assert(Factory.salvage(stock, oldPress))
+	assert(Factory.salvage(stock, oldPress))
+	local otherPress = add("Press", col + 1, 2, 2, nil, secondOwner)
+	Factory.restoreCargo({}, otherPress)
+	assert(Factory.quantity(otherPress.input) + Factory.quantity(otherPress.output) == 0)
+	local rebuilt = add("Press", col, 2, 2)
+	Factory.restoreCargo(stock, rebuilt)
+	assert(rebuilt.input.Dust == 6 and rebuilt.input.Sand == 4 and rebuilt.output.Blocks == balance.buildings.Press.output)
+	local rebuiltAgain = add("Press", col - 1, 2, 2)
+	Factory.restoreCargo(stock, rebuiltAgain)
+	assert(Factory.quantity(rebuiltAgain.input) == 0 and rebuiltAgain.output.Blocks == balance.buildings.Press.output and not stock.Press)
+	assert(not Factory.salvage(stock, add("Belt", col, 1, 2)))
 
 	local saved = SaveData.encode(0, 1, 1, "factory", 0, { crusher.build, press.build, solar.build })
 	assert(SaveData.sameBuilds(assert(SaveData.decode(saved, #Rules.Tools, #Rules.Packs, Rules.validSavedBuilds)).builds, saved.builds))

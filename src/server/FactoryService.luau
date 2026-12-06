@@ -77,6 +77,9 @@ function FactoryService.start(shared, Factory, rules, depot, getPilot, T, sell, 
 	local receiver = part(yard, "Belt In", vec(B.cell - 0.7, 1.4, B.cell - 0.7), frame(origin + vec(0, 0.55, 0)), light)
 	receiver:SetAttribute("Delivered", 0)
 	receiver.CanCollide = true
+	local intake = part(yard, "Shared intake lane", vec(deck.Size.X, deck.Size.Y, B.cell),
+		frame(vec(origin.X, deck.Position.Y, origin.Z)), dark, Enum.Material.DiamondPlate)
+	intake.CanCollide = true
 	for col = 1, B.columns do
 		for row = 1, B.rows do
 			local x, z = Factory.delta(col, row)
@@ -104,7 +107,7 @@ function FactoryService.start(shared, Factory, rules, depot, getPilot, T, sell, 
 			elseif (node.sent or 0) > 0 or (node.made or 0) > 0 or spec.supply then light else metal
 	end
 
-	local function spawnNode(state, build)
+	local function spawnNode(state, build, stock)
 		local key = Factory.key(build.column, build.row)
 		local spec = B.buildings[build.kind]
 		local model = Instance.new("Model")
@@ -117,6 +120,7 @@ function FactoryService.start(shared, Factory, rules, depot, getPilot, T, sell, 
 		local x, z = Factory.delta(build.column, build.row)
 		local strip = chassis(model, build, spec, origin + vec(x, 0.28, z), B.cell)
 		local node = { owner = state, build = build, model = model, input = {}, output = if spec.recipe then {} else nil, strip = strip }
+		if stock then Factory.restoreCargo(stock, node) end
 		nodes[key] = node
 		update(node)
 		if spec.capacity then
@@ -194,7 +198,7 @@ function FactoryService.start(shared, Factory, rules, depot, getPilot, T, sell, 
 			if count >= B.limit then feedback:FireClient(player, "Factory building limit reached.") return end
 			if state.credits.Value < spec.price then feedback:FireClient(player, "You need %d CR.", spec.price) return end
 			table.insert(state.builds, build)
-			spawnNode(state, build)
+			spawnNode(state, build, state.factorySalvage)
 			state.credits.Value -= spec.price
 			purchased(state, kind, spec.price)
 		elseif node and node.owner == state then
@@ -205,10 +209,12 @@ function FactoryService.start(shared, Factory, rules, depot, getPilot, T, sell, 
 			elseif verb == "Remove" then
 				local index = table.find(state.builds, node.build)
 				if not index then return end
+				state.factorySalvage = state.factorySalvage or {}
+				local salvaged = Factory.salvage(state.factorySalvage, node)
 				table.remove(state.builds, index)
 				node.model:Destroy()
 				nodes[key] = nil
-				feedback:FireClient(player, "Machine removed.")
+				feedback:FireClient(player, if salvaged then "Cargo saved for your next machine of this type this session." else "Machine removed.")
 			end
 		end
 	end)
@@ -224,12 +230,28 @@ function FactoryService.start(shared, Factory, rules, depot, getPilot, T, sell, 
 			for _, transfer in Factory.step(active, phase) do
 				local from = transfer.from
 				local to = if transfer.to then transfer.to.model.PrimaryPart else receiver
-				local cargo = part(yard, "In transit", vec(0.38, 0.38, 0.38), frame(from.model.PrimaryPart.Position + vec(0, 0.78, 0)),
+				local lift = vec(0, 0.78, 0)
+				local start, finish = from.model.PrimaryPart.Position + lift, to.Position + lift
+				local cargo = part(yard, "In transit", vec(0.38, 0.38, 0.38), frame(start),
 					materialColors[transfer.material], Enum.Material.Neon)
 				cargo.CanQuery, cargo.CastShadow = false, false
-				TweenService:Create(cargo, TweenInfo.new(B.tick, Enum.EasingStyle.Linear), { Position = to.Position + vec(0, 0.78, 0) }):Play()
+				local function animate(position, duration)
+					local tween = TweenService:Create(cargo, TweenInfo.new(duration, Enum.EasingStyle.Linear), { Position = position })
+					tween:Play()
+					return tween
+				end
+				if transfer.portColumn and transfer.portColumn ~= B.portColumn then
+					local corner = vec(start.X, finish.Y, finish.Z)
+					local approach = (corner - start).Magnitude
+					local approachTime = B.tick * approach / (approach + (finish - corner).Magnitude)
+					animate(corner, approachTime).Completed:Once(function()
+						if cargo.Parent then animate(finish, B.tick - approachTime) end
+					end)
+				else
+					animate(finish, B.tick)
+				end
 				Debris:AddItem(cargo, B.tick)
-				if not transfer.to then
+				if transfer.portColumn then
 					local value = B.values[transfer.material] or rules.Zones[1].dustValue
 					exports[from.owner] = (exports[from.owner] or 0) + value
 					delivered += 1
@@ -245,7 +267,10 @@ function FactoryService.start(shared, Factory, rules, depot, getPilot, T, sell, 
 	return {
 		attach = function(state) owners[state] = true restore(state) end,
 		detach = function(state) owners[state] = nil clear(state) end,
-		reset = clear,
+		reset = function(state)
+			state.factorySalvage = nil
+			clear(state)
+		end,
 	}
 end
 

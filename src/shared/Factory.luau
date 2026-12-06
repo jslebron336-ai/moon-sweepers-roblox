@@ -74,11 +74,47 @@ function Factory.room(node, material)
 	return spec.capacity - Factory.quantity(node.input)
 end
 
+function Factory.salvage(stock, node)
+	if Factory.quantity(node.input) == 0 and (not node.output or Factory.quantity(node.output) == 0) then
+		return false
+	end
+	local kind = node.build.kind
+	local saved = stock[kind] or { input = {}, output = {} }
+	for _, material in B.materials do
+		saved.input[material] = (saved.input[material] or 0) + (node.input[material] or 0)
+		saved.output[material] = (saved.output[material] or 0) + (node.output and node.output[material] or 0)
+	end
+	stock[kind] = saved
+	return true
+end
+
+function Factory.restoreCargo(stock, node)
+	local kind = node.build.kind
+	local saved = stock[kind]
+	if not saved then return end
+	for _, material in B.materials do
+		local input = math.min(saved.input[material], Factory.room(node, material))
+		node.input[material] = (node.input[material] or 0) + input
+		saved.input[material] -= input
+		if node.output then
+			local output = math.min(saved.output[material], B.buildings[kind].output - Factory.quantity(node.output))
+			node.output[material] = (node.output[material] or 0) + output
+			saved.output[material] -= output
+		end
+	end
+	if Factory.quantity(saved.input) + Factory.quantity(saved.output) == 0 then stock[kind] = nil end
+end
+
 local function accepts(build, side)
 	local relative = (side - build.rotation) % #directions
 	if relative == 0 then return false end
 	if build.kind == "Splitter" or build.kind == "Crusher" then return relative == 2 end
 	return true
+end
+
+local function covers(source, node)
+	return source.owner == node.owner and math.abs(node.build.column - source.build.column)
+		+ math.abs(node.build.row - source.build.row) <= B.buildings[source.build.kind].range
 end
 
 function Factory.step(nodes, phase)
@@ -92,17 +128,23 @@ function Factory.step(nodes, phase)
 	end
 	table.sort(ordered)
 
+	local idle = {}
 	for _, key in ordered do
 		local node = nodes[key]
-		local build, sources, total = node.build, {}, 0
-		local spec = B.buildings[build.kind]
+		local sources, total = {}, 0
+		local spec = B.buildings[node.build.kind]
 		if not spec.demand then continue end
+		local ready = Factory.quantity(node.output) < spec.output
+		for material, units in spec.recipe do
+			if (node.input[material] or 0) < units then ready = false break end
+		end
+		if not ready then
+			table.insert(idle, node)
+			continue
+		end
 		for _, sourceKey in ordered do
-			local source = nodes[sourceKey]
 			local supply = left[sourceKey]
-			if supply and supply > 0 and node.owner == source.owner
-				and math.abs(build.column - source.build.column) + math.abs(build.row - source.build.row)
-					<= B.buildings[source.build.kind].range then
+			if supply and supply > 0 and covers(nodes[sourceKey], node) then
 				table.insert(sources, sourceKey)
 				total += supply
 			end
@@ -117,15 +159,18 @@ function Factory.step(nodes, phase)
 			need -= used
 			if need == 0 then break end
 		end
-		local ready = Factory.quantity(node.output) < spec.output
-		for material, units in spec.recipe do
-			if (node.input[material] or 0) < units then ready = false break end
+		for material, units in spec.recipe do node.input[material] -= units end
+		node.output[spec.product] = (node.output[spec.product] or 0) + 1
+		node.made = 1
+	end
+	for _, node in idle do
+		local total = 0
+		for sourceKey, supply in left do
+			if covers(nodes[sourceKey], node) then
+				total += supply
+			end
 		end
-		if ready then
-			for material, units in spec.recipe do node.input[material] -= units end
-			node.output[spec.product] = (node.output[spec.product] or 0) + 1
-			node.made = 1
-		end
+		node.power = math.min(total, B.buildings[node.build.kind].demand)
 	end
 
 	for index = 1, #ordered do
@@ -143,7 +188,7 @@ function Factory.step(nodes, phase)
 				local dx, dz = Factory.direction(exit)
 				local col, row = build.column + dx, build.row + dz
 				if col < 1 or col > B.columns then continue end
-				local port = col == B.portColumn and row == 0
+				local port = row == 0
 				local to = nodes[Factory.key(col, row)]
 				if not port and (not to or to.owner ~= node.owner or not accepts(to.build, exit + 2)) then continue end
 				local material
@@ -157,7 +202,7 @@ function Factory.step(nodes, phase)
 				buffer[material] -= 1
 				available[key][material] -= 1
 				if not port then to.input[material] = (to.input[material] or 0) + 1 end
-				table.insert(transfers, { from = node, to = if port then nil else to, material = material })
+				table.insert(transfers, { from = node, to = to, portColumn = if port then col else nil, material = material })
 				node.cursor, node.sent, moved = exitIndex, node.sent + 1, true
 				break
 			end
