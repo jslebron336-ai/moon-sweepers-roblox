@@ -129,10 +129,11 @@ end)
 local function toggleCamera()
 	choose(if mode == "FirstPerson" then "ThirdPerson" else "FirstPerson")
 end
+task.spawn(require(script.Parent.MoonMap).mount, player, playerGui, shared, Rules, T)
 if toggle then
 	toggle.Activated:Connect(toggleCamera)
 else
-	task.spawn(require(script.Parent.DesktopShortcuts).mount, player, playerGui, shared, Rules, T, toggleCamera)
+	task.spawn(require(script.Parent.DesktopShortcuts).mount, player, playerGui, T, toggleCamera)
 end
 UserInputService.InputChanged:Connect(function(input, processed)
 	if not processed and mode == "FirstPerson" and input.UserInputType == Enum.UserInputType.MouseWheel and input.Position.Z < 0 then

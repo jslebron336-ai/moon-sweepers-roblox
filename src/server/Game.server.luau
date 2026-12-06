@@ -7,6 +7,7 @@ local Rules = require(shared.Rules)
 local CameraConfig = require(shared.CameraConfig)
 local SweepPattern = require(shared.SweepPattern)
 local Onboarding = require(shared.Onboarding)
+local MapData = require(shared.MoonMapData)
 local playerLocale = require(shared.PlayerLocale)
 local World = require(script.Parent.World)
 local ProgressStore = require(script.Parent.ProgressStore)
@@ -54,8 +55,15 @@ local totalTiles = 0
 for index, zone in zones do
 	totalTiles += #zone.tiles
 	zone.index = index
-	zone.progress = create("IntValue", tostring(index), zoneProgress, 0)
+	zone.progress = create("IntValue", tostring(index), nil, 0)
 	zone.progress:SetAttribute("Total", #zone.tiles)
+	zone.progress:SetAttribute("MapCells", MapData.encode(zone.tiles))
+	local mapDepot = if zone.exit then zone.exit.Parent.Position else depot.Parent.Position
+	local padding = Rules.TileSize / 2
+	zone.progress:SetAttribute("MapMin", Vector2.new(math.min(zone.minX, mapDepot.X - padding), math.min(zone.minZ, mapDepot.Z - padding)))
+	zone.progress:SetAttribute("MapMax", Vector2.new(math.max(zone.maxX, mapDepot.X + padding), math.max(zone.maxZ, mapDepot.Z + padding)))
+	zone.progress:SetAttribute("MapDepot", mapDepot)
+	zone.progress.Parent = zoneProgress
 end
 create("IntValue", "TotalTiles", shared, totalTiles)
 local players = {}
@@ -456,6 +464,15 @@ local function broadcast(template, zone)
 	end
 end
 
+local function publishMap(zone)
+	if zone.mapPending then return end
+	zone.mapPending = true
+	task.delay(0.2, function()
+		zone.mapPending = false
+		zone.progress:SetAttribute("MapCells", MapData.encode(zone.tiles))
+	end)
+end
+
 local function restartField(zone)
 	for _, tile in zone.tiles do
 		tile.remaining = tile.original
@@ -464,6 +481,7 @@ local function restartField(zone)
 	cleanedTiles.Value -= zone.cleaned
 	zone.cleaned = 0
 	zone.progress.Value = 0
+	publishMap(zone)
 	broadcast("%s  /  FRESH DUST DETECTED", zone)
 end
 
@@ -577,6 +595,7 @@ local function collectNearby(state, zone, flat, target, sweeper)
 	end
 	state.dust.Value = dust
 	if dust > startingDust then
+		publishMap(zone)
 		zone.contributors[state.player.UserId] = true
 		missions.recordDust(state.player, dust - startingDust)
 		if state.funnel then
@@ -615,6 +634,7 @@ buildService = BuildService.start(shared, Rules, zones, getPilot, function(state
 	end
 	local amount = math.min(space, nearest.remaining)
 	local completed = clearTileDust(nearest, amount)
+	publishMap(zone)
 	zone.contributors[state.player.UserId] = true
 	awardTiles(state, if completed then 1 else 0)
 	updateFieldProgress(zone, if completed then 1 else 0)

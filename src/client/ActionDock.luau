@@ -89,6 +89,7 @@ function Dock.add(playerGui, order, kind, title, tint, key)
 		end
 		button.Size = if isShop then UDim2.fromOffset(112, 44) else UDim2.fromOffset(size, size)
 		button.Position = if isShop then UDim2.fromOffset(10, top)
+			elseif kind == "map" then UDim2.fromOffset(MobileActionLayout.mapPosition(panel.AbsoluteSize.X))
 			else UDim2.fromOffset(10 + (order - 1) % columns * (size + 5), top + 49 + math.floor((order - 1) / columns) * (size + 5))
 	end
 	panel:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
