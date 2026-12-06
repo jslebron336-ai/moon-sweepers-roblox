@@ -189,15 +189,20 @@ end
 do
 	local first, second = { credits = { Value = 105 } }, { credits = { Value = 70 } }
 	local bay = { funded = 0, reservations = {} }
-	FleetFunding.reserve(bay, first, 50)
-	FleetFunding.reserve(bay, second, 40)
-	assert(bay.funded == 90 and first.credits.Value == 55)
+	assert(FleetFunding.reserve(bay, first, 50, 90))
+	first.traveling = true
+	assert(not FleetFunding.reserve(bay, second, 40, 90), "An in-flight travel save must not race a completed bay debit")
+	assert(bay.funded == 50 and FleetFunding.savedCredits(first) == 105)
+	first.traveling = nil
+	assert(FleetFunding.reserve(bay, second, 30, 90), "A rejected trip leaves the original contribution in place")
+	assert(bay.funded == 80 and first.credits.Value == 55)
 	assert(FleetFunding.savedCredits(first) == 105 and FleetFunding.savedCredits(second) == 70,
 		"An unfinished bay must not reduce a restart snapshot")
-	FleetFunding.cancel(first, function(changed) assert(changed == bay and changed.funded == 40) end)
+	FleetFunding.cancel(first, function(changed) assert(changed == bay and changed.funded == 30) end)
 	FleetFunding.cancel(first, function() error("Double refund") end)
 	assert(first.credits.Value == 105 and bay.reservations[first] == nil)
-	FleetFunding.reserve(bay, first, 50)
+	assert(FleetFunding.reserve(bay, first, 50, 90))
+	assert(FleetFunding.reserve(bay, second, 10, 90))
 	local settled = {}
 	FleetFunding.commit(bay, function(state, amount) settled[state] = amount end)
 	assert(settled[first] == 50 and settled[second] == 40)

@@ -461,7 +461,6 @@ MoonParty.start(function(player)
 		return nil, "Sell your cargo at the depot before traveling."
 	end
 	state.traveling = true
-	if cancelFleetFunding then cancelFleetFunding(state) end
 	while state.saving and not state.closing do
 		task.wait()
 	end

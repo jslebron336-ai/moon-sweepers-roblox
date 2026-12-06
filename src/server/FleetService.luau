@@ -137,8 +137,7 @@ function Service.start(shared, Fleet, T, zone, depot, rules, getPilot, sweep, se
 			if not pay.Enabled or not start or os.clock() - start < config.hold - config.tick
 				or drivers[player] or not root or not near(root, pad.Position, config.promptRange) then return end
 			local amount = Fleet.contribution(state.credits.Value, bay.funded, spec.price)
-			if amount <= 0 then return end
-			Funding.reserve(bay, state, amount)
+			if amount <= 0 or not Funding.reserve(bay, state, amount, spec.price) then return end
 			local key = tostring(player.UserId)
 			local entry = contributors:FindFirstChild(key)
 			if not entry then

@@ -1,11 +1,17 @@
 local Funding = {}
 
-function Funding.reserve(bay, state, amount)
+function Funding.reserve(bay, state, amount, price)
+	if bay.funded + amount >= price then
+		for contributor in bay.reservations do
+			if contributor.traveling then return false end
+		end
+	end
 	state.fleetReservations = state.fleetReservations or {}
 	state.fleetReservations[bay] = (state.fleetReservations[bay] or 0) + amount
 	bay.reservations[state] = state.fleetReservations[bay]
 	bay.funded += amount
 	state.credits.Value -= amount
+	return true
 end
 
 function Funding.savedCredits(state)
