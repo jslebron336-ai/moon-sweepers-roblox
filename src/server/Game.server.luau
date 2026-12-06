@@ -470,16 +470,23 @@ local function closePlayer(player)
 	end
 	state.closing = true
 	buildService.detach(state)
+	local metaDone = state.meta == nil
+	if not metaDone then
+		task.spawn(function()
+			while state.meta.busy do task.wait() end
+			if not metaStore.close(state.meta) then
+				warn("Moon Sweepers: Lunar Meta could not save on exit.")
+			end
+			metaDone = true
+		end)
+	end
 	while state.saving do
 		task.wait()
-	end
-	while state.meta and state.meta.busy do task.wait() end
-	if state.meta and not metaStore.close(state.meta) then
-		warn("Moon Sweepers: Lunar Meta could not save on exit.")
 	end
 	if state.session then
 		saveProgress(state)
 	end
+	while not metaDone do task.wait() end
 	players[player] = nil
 end
 
