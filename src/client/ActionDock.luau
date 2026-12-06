@@ -103,11 +103,16 @@ function Dock.add(playerGui, order, kind, title, tint, key)
 	drawIcon(icon, kind)
 	if shortcut then
 		local label = make("TextLabel", body, {
-			Position = UDim2.fromOffset(45, 0), Size = UDim2.fromOffset(62, 39),
-			Text = title .. " [" .. key .. "]", TextColor3 = Style.ink, TextScaled = true,
+			Position = UDim2.fromOffset(44, 0), Size = UDim2.fromOffset(44, 39),
+			Text = title, TextColor3 = Style.ink, TextScaled = true,
 			Font = Enum.Font.SourceSansBold, BackgroundTransparency = 1, TextXAlignment = Enum.TextXAlignment.Left,
 		})
 		make("UITextSizeConstraint", label, { MaxTextSize = 17 })
+		make("TextLabel", body, {
+			Position = UDim2.fromOffset(88, 0), Size = UDim2.fromOffset(22, 39),
+			Text = "[" .. key .. "]", TextColor3 = Style.ink, TextSize = 14,
+			Font = Enum.Font.SourceSansBold, BackgroundTransparency = 1,
+		})
 	elseif isShop then
 		make("TextLabel", body, {
 			Position = UDim2.fromOffset(45, 0), Size = UDim2.fromOffset(62, 39),
