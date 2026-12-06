@@ -1,5 +1,6 @@
 local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
+local DepotSale = require(script.Parent.DepotSale)
 
 local Service = {}
 local vec, rgb = Vector3.new, Color3.fromRGB
@@ -63,7 +64,7 @@ local function prompt(parent, name, action, T, hold, range)
 	return item
 end
 
-function Service.start(shared, Fleet, T, zone, depot, rules, getPilot, sweep, sell, charge)
+function Service.start(shared, Fleet, T, zone, depot, rules, getPilot, sweep, sell, charge, countFriends)
 	local config = Fleet.Balance
 	local folder = Instance.new("Folder")
 	folder.Name = "Lunar Fleet"
@@ -85,6 +86,7 @@ function Service.start(shared, Fleet, T, zone, depot, rules, getPilot, sweep, se
 		if not player then return end
 		drivers[player] = nil
 		bay.driver, bay.root, bay.throttle, bay.steer = nil, nil, 0, 0
+		bay.ride = nil
 		bay.item:SetAttribute("Driver", nil)
 		player:SetAttribute("MoonFleetVehicle", nil)
 		bay.mount.Enabled = true
@@ -163,6 +165,7 @@ function Service.start(shared, Fleet, T, zone, depot, rules, getPilot, sweep, se
 				driverRoot.CFrame = bay.frame * bay.riderOffset
 				humanoid.Sit = index > 1
 				bay.driver, bay.root, bay.inputAt = driver, driverRoot, 0
+				bay.ride = {}
 				drivers[driver] = bay
 				bay.mount.Enabled = false
 				item:SetAttribute("Driver", driver.DisplayName)
@@ -173,13 +176,23 @@ function Service.start(shared, Fleet, T, zone, depot, rules, getPilot, sweep, se
 
 	unloadPrompt.Triggered:Connect(function(player)
 		local bay = drivers[player]
-		local root, state = getPilot(player)
-		if not bay or not root or bay.hopper <= 0 or not near(root, unloadPosition, config.unloadRadius)
-			or (bay.frame.Position - unloadPosition).Magnitude > config.unloadRadius then return end
-		local amount = bay.hopper
-		bay.hopper = 0
-		bay.item:SetAttribute("Hopper", 0)
-		sell(state, amount)
+		if not bay then return end
+		local ride = bay.ride
+		local state
+		DepotSale.try(ride, function()
+			local root, current = getPilot(player)
+			state = current
+			return bay.ride == ride and root ~= nil and root == bay.root and bay.hopper > 0
+				and near(root, unloadPosition, config.unloadRadius)
+				and (bay.frame.Position - unloadPosition).Magnitude <= config.unloadRadius
+		end, function()
+			return countFriends(player)
+		end, function(friendCount)
+			local amount = bay.hopper
+			bay.hopper = 0
+			bay.item:SetAttribute("Hopper", 0)
+			sell(state, amount, friendCount)
+		end)
 	end)
 
 	input.OnServerEvent:Connect(function(player, throttle, steer)

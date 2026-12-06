@@ -177,8 +177,9 @@ function Rules.friendBonusPercent(friendCount: number): number
 	return math.clamp(friendCount, 0, 3) * 10
 end
 
-function Rules.salePayout(cargoValue: number, rebirths: number, friendCount: number): number
-	return math.floor(cargoValue * Rules.rebirthMultiplier(rebirths) * (100 + Rules.friendBonusPercent(friendCount)) / 100)
+function Rules.salePayout(cargoValue: number, rebirths: number, friendCount: number, dailyBonus: number?): number
+	local income = math.floor(cargoValue * Rules.rebirthMultiplier(rebirths) * (100 + Rules.friendBonusPercent(friendCount)) / 100)
+	return income + math.floor(income * (dailyBonus or 0) / 100)
 end
 
 type RebirthReset = {

@@ -896,13 +896,15 @@ for _, zone in zones do
 	end
 end
 
+local function shipmentPayout(state, cargoValue, friendCount)
+	local dailyBonus = missions.saleBonus(state.player)
+	local income = Rules.salePayout(cargoValue, state.rebirths.Value, friendCount, dailyBonus)
+	return Meta.capacity(income, effect(state, "payout")), Rules.friendBonusPercent(friendCount), dailyBonus
+end
+
 local function settleSale(player, state, friendCount)
 	local T = playerLocale(player)
-	local friendBonus = Rules.friendBonusPercent(friendCount)
-	local income = Rules.salePayout(state.cargoValue, state.rebirths.Value, friendCount)
-	local dailyBonus = missions.saleBonus(player)
-	income += math.floor(income * dailyBonus / 100)
-	income = Meta.capacity(income, effect(state, "payout"))
+	local income, friendBonus, dailyBonus = shipmentPayout(state, state.cargoValue, friendCount)
 	state.cargoValue = 0
 	state.dust.Value = 0
 	state.credits.Value += income
@@ -946,17 +948,16 @@ if fleetEnabled then
 				updateFieldProgress(zone, completed)
 			end
 			return amount
-		end, function(state, amount)
-			local income = Rules.salePayout(Rules.sale(amount, zones[1].definition.dustValue), state.rebirths.Value, 0)
-			income = Meta.capacity(income, effect(state, "payout"))
+		end, function(state, amount, friendCount)
+			local income, friendBonus, dailyBonus = shipmentPayout(state, Rules.sale(amount, zones[1].definition.dustValue), friendCount)
 			state.credits.Value += income
 			analytics.economy(state, "Source", income, gameplay, "FleetUnload")
 			notify:FireClient(state.player, playerLocale(state.player)("FLEET UNLOADED  /  +%d CR", income),
-				"sale", income, depot.Parent.Position, 0, 0)
+				"sale", income, depot.Parent.Position, friendBonus, dailyBonus)
 		end, function(state, amount)
 			state.credits.Value -= amount
 			analytics.economy(state, "Sink", amount, shop, "FleetContribution")
-		end)
+		end, FriendBonus.count)
 end
 
 local function trySell(player, state, radius, automatic)

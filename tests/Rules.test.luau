@@ -588,6 +588,9 @@ end
 
 do
 	assert(CameraConfig.validMode(CameraConfig.DefaultMode) and not CameraConfig.validMode({}))
+	assert(CameraConfig.isFirstPerson(CameraConfig.DefaultMode, false))
+	assert(not CameraConfig.isFirstPerson(CameraConfig.DefaultMode, true), "Vehicle zoom must not trigger walking camera shortcuts")
+	assert(not CameraConfig.isFirstPerson("ThirdPerson", false))
 	local x, z = CameraConfig.clampAim(30, 40, 10)
 	assert(x and z and math.abs(x - 6) < 1e-9 and math.abs(z - 8) < 1e-9)
 	assert(CameraConfig.clampAim(0 / 0, 0, 10) == nil)
@@ -792,6 +795,9 @@ assert(Rules.friendBonusPercent(10) == 30, "Only the first three friends increas
 assert(Rules.salePayout(100, 0, 0) == 100 and Rules.salePayout(100, 0, 1) == 110)
 assert(Rules.salePayout(100, 1, 4) == 195, "The friend bonus stacks with rebirth")
 assert(Rules.salePayout(5, 1, 2) == 9, "Apply both bonuses before rounding")
+assert(Rules.salePayout(Rules.sale(50, Rules.Zones[1].dustValue), 0, 1, 10) == 121,
+	"Fleet dust sales stack the daily bonus on top of the friend bonus")
+assert(Rules.salePayout(5, 1, 2, 20) == 10, "Round the friend and rebirth payout before applying the daily bonus")
 print("Moon Sweepers first delivery and co-op bonus: all assertions passed")
 
 local day = MissionLedger.day(172799)
