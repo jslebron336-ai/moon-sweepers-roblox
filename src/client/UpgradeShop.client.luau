@@ -94,14 +94,17 @@ local function render()
 	for _, row in rows do
 		local tier = row.level.Value
 		local nextTier = row.tiers[tier + 1]
+		local free = row.id == "storage" and tier + 1 == Rules.EarlyLoop.freePackLevel
+			and player:GetAttribute("MoonFreePackUpgrade") == true
+		local cost = if free then 0 elseif nextTier then nextTier.cost else 0
 		row.heading.Text = if nextTier then T("Level %d → %d", tier, tier + 1) else T("MAX LEVEL")
 		row.detail.Text = if not nextTier then "" elseif row.id == "tools"
 			then T(nextTier.name) .. " · " .. T("%d CR", nextTier.cost)
-			else T("%.1f KG", nextTier.capacity * Rules.DustKgPerUnit) .. " · " .. T("%d CR", nextTier.cost)
-		row.label.Text = if not row.near then T("FIND STATION") elseif nextTier and credits.Value < nextTier.cost
-			then T("NEED %d MORE CR", nextTier.cost - credits.Value) else T("BUY")
+			else T("%.1f KG", nextTier.capacity * Rules.DustKgPerUnit) .. " · " .. (if free then T("FREE") else T("%d CR", cost))
+		row.label.Text = if not row.near then T("FIND STATION") elseif free then T("CLAIM")
+			elseif nextTier and credits.Value < cost then T("NEED %d MORE CR", cost - credits.Value) else T("BUY")
 		row.button.Visible = nextTier ~= nil
-		row.button.Interactable = not row.near or (nextTier ~= nil and credits.Value >= nextTier.cost)
+		row.button.Interactable = not row.near or (nextTier ~= nil and credits.Value >= cost)
 	end
 end
 
@@ -165,6 +168,7 @@ local function refreshStations()
 	return changed
 end
 credits.Changed:Connect(render)
+player:GetAttributeChangedSignal("MoonFreePackUpgrade"):Connect(render)
 launcher.Activated:Connect(function()
 	refreshStations()
 	render()

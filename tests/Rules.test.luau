@@ -145,8 +145,11 @@ do
 	assert(Onboarding.step(1, 0, 0, 1, firstCost) == "Sell")
 	assert(Onboarding.step(1, 0, 6, 0, firstCost) == "Sweep")
 	assert(Onboarding.step(1, 0, 44, 0, firstCost) == "Upgrade")
+	assert(Onboarding.step(1, 0, 44, 22, firstCost, 1, false, false, false, false, false) == "Sell")
 	assert(Onboarding.step(2, 0, 4, 0, firstCost) == "Backpack")
 	assert(Onboarding.step(2, 0, 0, 0, firstCost, 2) == "Build")
+	assert(Onboarding.step(2, 0, 0, 0, firstCost, 2, false, false, false, false) == "Tile")
+	assert(Onboarding.step(2, 0, 0, 0, firstCost, 2, false, false, false, true) == "Build")
 	assert(Onboarding.step(2, 0, 0, 0, firstCost, 2, true) == "Drone")
 	assert(Onboarding.step(2, 0, 0, 0, firstCost, 2, true, true) == "Glacier")
 	assert(Onboarding.step(3, 0, 0, 0, firstCost, 2, true, true, true) == "Done")
@@ -157,13 +160,14 @@ do
 		{ "Sell", true, false, 2, "Fill your pack, then go to 01 Depot" },
 		{ "Sell", true, true, 2, "Walk to 01 Depot to sell" },
 		{ "Upgrade", true, false, 3, "Upgrade at 02 Tools" },
-		{ "Backpack", true, false, 4, "Upgrade cargo at 03 Backpack" },
-		{ "Build", true, false, 5, "Equip your hammer and build an Auto-Sweeper" },
-		{ "Drone", true, false, 6, "Deploy a drone at 05 Drones" },
-		{ "Glacier", true, false, 7, "Get a Level 3 sweeper and enter Glacier Rift" },
+		{ "Backpack", true, false, 4, "Claim your free upgrade at 03 Backpack" },
+		{ "Tile", true, false, 5, "Clean a whole tile: +%d CR · %d%%" },
+		{ "Build", true, false, 6, "Equip your hammer and build an Auto-Sweeper" },
+		{ "Drone", true, false, 7, "Deploy a drone at 05 Drones" },
+		{ "Glacier", true, false, 8, "Get a Level 3 sweeper and enter Glacier Rift" },
 	} do
 		local number, instruction = Onboarding.objective(case[1], case[2], case[3])
-		assert(number == case[4] and instruction == case[5] and zh(instruction) ~= instruction)
+		assert(number == case[4] and instruction == case[5] and zh(instruction, 4, 75) ~= en(instruction, 4, 75))
 	end
 	assert(Onboarding.objective("Done", true, false) == nil)
 	assert(Onboarding.objective(nil, false, false) == nil)
@@ -177,20 +181,47 @@ do
 	assert(Onboarding.waypointStep("Sweep", false, nil, false) == "Sweep")
 	assert(Onboarding.waypointStep("Sweep", true, "Backpack", true) == "Return")
 	assert(Onboarding.waypointStep("Sweep", true, "Backpack", false) == "Sell")
+	assert(Onboarding.waypointStep("Tile", false, nil, true) == "Return")
+	assert(Onboarding.waypointStep("Tile", true) == "Sell")
 	assert(zh("Cargo %d/%d", 11, 22) == "货舱 11/22")
 	assert(zh("%s · %d m", zh("Deposit"), 18) == "存入 · 18 米")
 	assert(en("%.1f / %.1f KG", 11 * Rules.DustKgPerUnit, 22 * Rules.DustKgPerUnit) == "1.1 / 2.2 KG")
+	assert(en("%.2f / %.2f KG", 1.1, 2.2) == "1.10 / 2.20 KG")
+	assert(zh("Clean a whole tile: +%d CR · %d%%", 4, 75) == "清扫整格：+4 信用点 · 75%")
 	assert(zh("Skip") == "跳过")
 	local profile = SaveData.encode(0, 1, 1, "skip", nil, nil, nil, true)
 	assert(SaveData.decode(profile, #Rules.Tools, #Rules.Packs, Rules.validSavedBuilds).onboardingSkipped)
 	profile.onboardingSkipped = nil
 	assert(not SaveData.decode(profile, #Rules.Tools, #Rules.Packs, Rules.validSavedBuilds).onboardingSkipped)
 	local milestones = bit32.bor(Onboarding.BuiltSweeper, Onboarding.DeployedDrone, Onboarding.ReachedGlacier)
+	milestones = bit32.bor(milestones, Onboarding.CleanedTile, Onboarding.SoldDust)
 	local progressed = SaveData.encode(0, 3, 2, "progress", nil, nil, nil, false, milestones)
 	assert(SaveData.decode(progressed, #Rules.Tools, #Rules.Packs, Rules.validSavedBuilds).onboardingMilestones == milestones)
 	progressed.onboardingMilestones = nil
 	assert(SaveData.decode(progressed, #Rules.Tools, #Rules.Packs, Rules.validSavedBuilds).onboardingMilestones == 0)
 	print("Moon Sweepers onboarding: all assertions passed")
+end
+
+do
+	assert(Rules.finishTile(6, 100) == 6 and Rules.tilePercent(6, 100) == 94)
+	assert(Rules.finishTile(5, 100) == 0 and Rules.finishTile(1, 20) == 0)
+	assert(Rules.finishTile(1, 4) == 1 and Rules.tilePercent(0, 4) == 100)
+	assert(Rules.freePackUpgrade(2, 1, 0, false))
+	assert(not Rules.freePackUpgrade(1, 1, 0, false))
+	assert(not Rules.freePackUpgrade(2, 2, 0, false))
+	assert(not Rules.freePackUpgrade(2, 1, 1, false))
+	assert(not Rules.freePackUpgrade(2, 1, 0, true))
+	assert(Rules.Packs[Rules.EarlyLoop.freePackLevel].capacity == 40 and Rules.Packs[2].cost == 60)
+	local narrow = SweepPattern.previewBox(nil, 9, nil, 1, Rules.TileSize)
+	local fan = SweepPattern.previewBox("Fan", 13, 0.5, 3, Rules.TileSize)
+	local pull = SweepPattern.previewBox("Pull", 19, nil, 7, Rules.TileSize)
+	local strip, depth, offset = SweepPattern.previewBox("Strip", 31, 9, 17, Rules.TileSize)
+	assert(narrow < fan and fan < pull and strip == 18 and depth == 31 and offset == 15.5)
+	local x, z = SweepPattern.target("Fan", 13, 0, 1, 20, 0, CameraConfig.clampAim)
+	assert(x == 13 and z == 0)
+	x, z = SweepPattern.target("Pull", 19, 0, 1, 20, 0, CameraConfig.clampAim)
+	assert(x == 0 and z == 4)
+	print("Moon Sweepers tile snap, free canister, and sweep preview: all assertions passed")
 end
 
 local dust = 0

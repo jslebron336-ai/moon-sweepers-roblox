@@ -185,6 +185,7 @@ local function giveSweeper(player, state, character)
 	sweeper.CanBeDropped = false
 	sweeper:SetAttribute("MoonSweeper", true)
 	sweeper:SetAttribute("MoonSweepReach", config.reach)
+	sweeper:SetAttribute("MoonToolLevel", level)
 	local modelScale = if level == 1 then 1.5 else 1.18
 	local handle = toolPart(sweeper, "Handle", CFrame.new(), model.handle * modelScale, model.color, level <= 2 and plastic or metal)
 	local headOrigin = CFrame.new(0, 0, -model.handle.Z / 2)
@@ -307,10 +308,20 @@ local function addPlayer(player)
 			end
 		end
 		local milestones = state.onboardingMilestones
-		player:SetAttribute("MoonOnboarding", if state.onboardingSkipped then "Done" else
+		player:SetAttribute("MoonFreePackUpgrade", Rules.freePackUpgrade(state.toolLevel.Value, state.packLevel.Value,
+			state.rebirths.Value, state.onboardingSkipped))
+		local step = if state.onboardingSkipped then "Done" else
 			Onboarding.step(state.toolLevel.Value, state.rebirths.Value, state.credits.Value, state.dust.Value,
 				Rules.Tools[2].cost, state.packLevel.Value, builtSweeper or bit32.btest(milestones, Onboarding.BuiltSweeper),
-				bit32.btest(milestones, Onboarding.DeployedDrone), bit32.btest(milestones, Onboarding.ReachedGlacier)))
+				bit32.btest(milestones, Onboarding.DeployedDrone), bit32.btest(milestones, Onboarding.ReachedGlacier),
+				bit32.btest(milestones, Onboarding.CleanedTile),
+				bit32.btest(milestones, Onboarding.SoldDust) or bit32.btest(milestones, MoonAnalytics.stepBit(3)))
+		if step ~= "Tile" then
+			state.guideTile = nil
+			player:SetAttribute("MoonTileTarget", nil)
+			player:SetAttribute("MoonTilePercent", nil)
+		end
+		player:SetAttribute("MoonOnboarding", step)
 	end
 	state.updateOnboarding = updateOnboarding
 	state.markOnboarding = function(milestone)
@@ -491,6 +502,35 @@ local function updateFieldProgress(zone, cleaned)
 	end
 end
 
+local function clearTileDust(tile, amount)
+	tile.remaining = Rules.finishTile(tile.remaining - amount, tile.original)
+	World.paint(tile)
+	for player, state in players do
+		if state.guideTile == tile then
+			if tile.remaining == 0 then
+				state.guideTile = nil
+				player:SetAttribute("MoonTileTarget", nil)
+			end
+			player:SetAttribute("MoonTilePercent", if tile.remaining > 0 then Rules.tilePercent(tile.remaining, tile.original) else nil)
+		end
+	end
+	return tile.remaining == 0
+end
+
+local function awardTiles(state, count)
+	if count == 0 then
+		return
+	end
+	local player = state.player
+	local bonus = Rules.EarlyLoop.tileBonus * count
+	state.credits.Value += bonus
+	analytics.economy(state, "Source", bonus, gameplay, "TileCompletion")
+	if player:GetAttribute("MoonOnboarding") == "Tile" then
+		state.markOnboarding(Onboarding.CleanedTile)
+	end
+	notify:FireClient(player, "", "tile", bonus)
+end
+
 local function collectNearby(state, zone, flat, target, sweeper)
 	local startingDust = state.dust.Value
 	local dust = startingDust
@@ -526,11 +566,13 @@ local function collectNearby(state, zone, flat, target, sweeper)
 		end
 		dust += collected
 		state.cargoValue += Rules.sale(collected, zone.definition.dustValue)
-		tile.remaining -= collected
 		firstHit = firstHit or tile.position
-		World.paint(tile)
-		if tile.remaining == 0 then
+		if clearTileDust(tile, collected) then
 			cleaned += 1
+		elseif state.player:GetAttribute("MoonOnboarding") == "Tile" then
+			state.guideTile = tile
+			state.player:SetAttribute("MoonTilePercent", Rules.tilePercent(tile.remaining, tile.original))
+			state.player:SetAttribute("MoonTileTarget", tile.position + Vector3.new(0, Rules.PlayableGroundY, 0))
 		end
 	end
 	state.dust.Value = dust
@@ -541,6 +583,7 @@ local function collectNearby(state, zone, flat, target, sweeper)
 			state.funnel(2)
 		end
 	end
+	awardTiles(state, cleaned)
 	updateFieldProgress(zone, cleaned)
 	return firstHit
 end
@@ -571,10 +614,10 @@ buildService = BuildService.start(shared, Rules, zones, getPilot, function(state
 		return 0
 	end
 	local amount = math.min(space, nearest.remaining)
-	nearest.remaining -= amount
+	local completed = clearTileDust(nearest, amount)
 	zone.contributors[state.player.UserId] = true
-	World.paint(nearest)
-	updateFieldProgress(zone, nearest.remaining == 0 and 1 or 0)
+	awardTiles(state, if completed then 1 else 0)
+	updateFieldProgress(zone, if completed then 1 else 0)
 	missions.recordDust(state.player, amount)
 	sweep:FireClient(state.player, nearest.position)
 	return amount
@@ -639,13 +682,10 @@ local function performSweep(player, aim, passive)
 	end
 	local flat = Vector3.new(position.X, 0, position.Z)
 	local facing = root.CFrame.LookVector
-	local target = flat + Vector3.new(facing.X, 0, facing.Z) * 4
-	if config.pattern ~= "Pull" and typeof(aim) == "Vector2" then
-		local x, z = CameraConfig.clampAim(aim.X - flat.X, aim.Y - flat.Z, config.reach)
-		if x and z then
-			target = flat + Vector3.new(x, 0, z)
-		end
-	end
+	local x, z = SweepPattern.target(config.pattern, config.reach, facing.X, facing.Z,
+		if typeof(aim) == "Vector2" then aim.X - flat.X else nil,
+		if typeof(aim) == "Vector2" then aim.Y - flat.Z else nil, CameraConfig.clampAim)
+	local target = flat + Vector3.new(x, 0, z)
 	local hit = collectNearby(state, zone, flat, target, config)
 	if hit then
 		sweep:FireClient(player, hit, level)
@@ -721,6 +761,7 @@ local function settleSale(player, state, friendCount)
 	state.cargoValue = 0
 	state.dust.Value = 0
 	state.credits.Value += income
+	state.markOnboarding(Onboarding.SoldDust)
 	analytics.economy(state, "Source", income, gameplay, "DepotSale")
 	if state.funnel then
 		state.funnel(3)
@@ -784,15 +825,24 @@ end)
 local function upgrade(player, state, level, upgrades, label)
 	local T = playerLocale(player)
 	local previousLevel = level.Value
-	local newLevel, credits, reason = Rules.purchase(level.Value, state.credits.Value, upgrades, T)
+	local toolUpgrade = level == state.toolLevel
+	local free = not toolUpgrade and Rules.freePackUpgrade(state.toolLevel.Value, previousLevel,
+		state.rebirths.Value, state.onboardingSkipped)
+	local newLevel, credits, reason
+	if free then
+		newLevel, credits = Rules.EarlyLoop.freePackLevel, state.credits.Value
+	else
+		newLevel, credits, reason = Rules.purchase(previousLevel, state.credits.Value, upgrades, T)
+	end
 	if reason then
 		notify:FireClient(player, T(label) .. "  /  " .. reason)
 		return false
 	end
 	level.Value = newLevel
 	state.credits.Value = credits
-	local toolUpgrade = level == state.toolLevel
-	analytics.economy(state, "Sink", upgrades[newLevel].cost, shop, (if toolUpgrade then "Tool" else "Pack") .. newLevel)
+	if not free then
+		analytics.economy(state, "Sink", upgrades[newLevel].cost, shop, (if toolUpgrade then "Tool" else "Pack") .. newLevel)
+	end
 	if toolUpgrade then
 		if state.funnel and newLevel == 2 then
 			state.funnel(4)

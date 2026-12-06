@@ -67,7 +67,7 @@ function SaveData.decode(raw: any, maxToolLevel: number, maxPackLevel: number, v
 	end
 	return SaveData.encode(raw.credits, math.min(raw.toolLevel, maxToolLevel), math.min(raw.packLevel, maxPackLevel),
 		raw.revision, rebirths, builds, if validCameraMode and validCameraMode(raw.cameraMode) then raw.cameraMode else nil,
-		raw.onboardingSkipped == true, if isIntegerInRange(raw.onboardingMilestones, 0, 511) then raw.onboardingMilestones else 0)
+		raw.onboardingSkipped == true, if isIntegerInRange(raw.onboardingMilestones, 0, 2047) then raw.onboardingMilestones else 0)
 end
 
 function SaveData.sameBuilds(left: { Build }, right: { Build }): boolean

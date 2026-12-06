@@ -1,13 +1,14 @@
 local StarterGui = game:GetService("StarterGui")
+local UserInputService = game:GetService("UserInputService")
 local ToolPreview = require(script.Parent.ToolPreview)
 local MobileHotbar = {}
 local active = Color3.fromRGB(112, 245, 223)
 local idle = Color3.fromRGB(54, 75, 103)
 
-function MobileHotbar.mount(player, viewport)
+function MobileHotbar.mount(player, viewport, touch)
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
 	local container = Instance.new("Frame")
-	container.Name = "Mobile Hotbar"
+	container.Name = "Tool Hotbar"
 	container.AnchorPoint = Vector2.new(0.5, 1)
 	container.Position = UDim2.new(0.5, 0, 1, -8)
 	container.Size = UDim2.fromOffset(136, 58)
@@ -39,6 +40,18 @@ function MobileHotbar.mount(player, viewport)
 			end
 		end
 	end
+	local function equip(attribute)
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local tool = findTool(attribute)
+		if humanoid and tool then
+			if tool.Parent == character then
+				humanoid:UnequipTools()
+			else
+				humanoid:EquipTool(tool)
+			end
+		end
+	end
 	for index, attribute in { "MoonSweeper", "MoonBuildHammer" } do
 		local button = Instance.new("TextButton")
 		button.Name = attribute
@@ -63,14 +76,16 @@ function MobileHotbar.mount(player, viewport)
 		local showIcon = ToolPreview.icon(button, UDim2.fromOffset(6, 4), UDim2.new(1, -12, 1, -8))
 		table.insert(buttons, { button = button, border = border, attribute = attribute, showIcon = showIcon })
 		button.Activated:Connect(function()
-			local character = player.Character
-			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-			local tool = findTool(attribute)
-			if humanoid and tool then
-				if tool.Parent == character then
-					humanoid:UnequipTools()
-				else
-					humanoid:EquipTool(tool)
+			equip(attribute)
+		end)
+	end
+	if not touch then
+		UserInputService.InputBegan:Connect(function(input, processed)
+			if not processed then
+				if input.KeyCode == Enum.KeyCode.One then
+					equip("MoonSweeper")
+				elseif input.KeyCode == Enum.KeyCode.Two then
+					equip("MoonBuildHammer")
 				end
 			end
 		end)

@@ -119,12 +119,20 @@ function View.create(playerGui, touch, player)
 		return T("%d CR", value)
 	end)
 	local setCargo = counter(cargoLabel, function(value, capacity)
-		return T("%.1f / %.1f KG", value * Rules.DustKgPerUnit, capacity * Rules.DustKgPerUnit)
+		return T(if touch then "%.1f / %.1f KG" else "%.2f / %.2f KG",
+			value * Rules.DustKgPerUnit, capacity * Rules.DustKgPerUnit)
 	end)
 	local sector = panel(viewport, 0, 0, 103, 55, navy, 9)
 	sector.AnchorPoint = Vector2.new(1, 0)
 	outline(sector)
 	local zoneHeading = text(sector, 7, 35, 89, 13, "", 10, white, Enum.Font.SourceSansBold)
+	local tileAward = panel(sector, 103, 60, 148, 24, navy, 7)
+	tileAward.AnchorPoint = Vector2.new(1, 0)
+	tileAward.Visible = false
+	outline(tileAward, View.ice)
+	local tileAwardText = text(tileAward, 5, 0, 138, 24, "", 13, View.ice, Enum.Font.SourceSansBold)
+	tileAwardText.TextXAlignment = Enum.TextXAlignment.Center
+	local pendingTileBonus, tileSequence = 0, 0
 	zoneHeading.TextScaled = true
 	local progress = text(sector, 7, 5, 89, 29, "", 25, View.ice, Enum.Font.GothamBold)
 	progress.TextXAlignment, zoneHeading.TextXAlignment = Enum.TextXAlignment.Center, Enum.TextXAlignment.Center
@@ -251,7 +259,7 @@ function View.create(playerGui, touch, player)
 		compassScale.Scale = bannerScale
 		objective.Position = UDim2.new(0.5, 0, 0, 12 + 31 * bannerScale)
 		hudScale.Scale = factor
-		card.Position = pos(10, MobileActionLayout.statsTop(size.X))
+		card.Position = if touch then pos(10, MobileActionLayout.statsTop(size.X)) else UDim2.new(0, 10, 1, -154)
 		sector.Position = UDim2.new(1, -10, 0, if size.X < 555 then 105 else 8)
 		restingScale = math.clamp(size.X / 335, 0.9, 1)
 		local clearance = if touch then 75 else 68
@@ -412,6 +420,19 @@ function View.create(playerGui, touch, player)
 			task.delay(2.8, function()
 				if id == sequence then
 					toast.Visible = false
+				end
+			end)
+		end,
+		tileBonus = function(amount)
+			pendingTileBonus += amount
+			tileSequence += 1
+			local id = tileSequence
+			tileAwardText.Text = T("Tile clean   +%d CR", pendingTileBonus)
+			tileAward.Visible = true
+			task.delay(2, function()
+				if id == tileSequence then
+					tileAward.Visible = false
+					pendingTileBonus = 0
 				end
 			end)
 		end,

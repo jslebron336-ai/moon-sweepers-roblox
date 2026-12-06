@@ -8,6 +8,19 @@ Rules.DepotAutoSellRadius = 8
 Rules.PlayableGroundY = 2
 Rules.DustKgPerUnit = 0.1
 Rules.MetresPerStud = 0.28
+Rules.EarlyLoop = table.freeze({ tileSnapPercent = 95, tileBonus = 4, freePackLevel = 2 })
+
+function Rules.finishTile(remaining: number, original: number): number
+	return if (original - remaining) * 100 >= original * Rules.EarlyLoop.tileSnapPercent then 0 else remaining
+end
+
+function Rules.tilePercent(remaining: number, original: number): number
+	return math.floor((original - remaining) * 100 / original)
+end
+
+function Rules.freePackUpgrade(toolLevel: number, packLevel: number, rebirths: number, skipped: boolean?): boolean
+	return not skipped and rebirths == 0 and toolLevel > 1 and packLevel + 1 == Rules.EarlyLoop.freePackLevel
+end
 
 function Rules.zoneCompletionReward(zone: { dustValue: number }): number
 	return 10 * zone.dustValue
