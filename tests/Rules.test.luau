@@ -21,6 +21,29 @@ local MoonMapData = require("../src/shared/MoonMapData")
 local LunarMeta = require("../src/shared/LunarMeta")
 local LunarMetaStore = require("../src/server/LunarMetaStore")
 local HotbarTools = require("../src/client/HotbarTools")
+local Fleet = require("../src/shared/Fleet")
+
+do
+	local push, rover = table.unpack(Fleet.Balance.vehicles)
+	assert(Fleet.contribution(80, 0, push.price) == Fleet.Balance.contribution)
+	assert(Fleet.contribution(13, 50, push.price) == 13)
+	assert(Fleet.contribution(80, push.price - 8, push.price) == 8)
+	assert(Fleet.contribution(80, push.price, push.price) == 0)
+	assert(Fleet.contribution(0, 0, push.price) == 0)
+	assert(Fleet.status(push.price - 1, push.price) == "Funding")
+	assert(Fleet.status(push.price, push.price) == "Parked")
+	assert(Fleet.status(push.price, push.price, "Pilot") == "Driving")
+	assert(Fleet.containsTile(push.width, push.depth, push.width / 2, -push.depth / 2))
+	assert(not Fleet.containsTile(push.width, push.depth, -push.width / 2 - 0.1, 0))
+	assert(not Fleet.containsTile(push.width, push.depth, 0, push.depth / 2 + 0.1))
+	assert(rover.width > push.width and rover.hopper > push.hopper and rover.speed > push.speed)
+	local reverse, right = Fleet.inputs(-1, 1)
+	assert(reverse == -1 and right == 1)
+	assert(Fleet.inputs(1, 0 / 0) == nil and Fleet.inputs("1", 0) == nil)
+	local zh = Strings.forLocale("zh-cn")
+	assert(zh(push.name) ~= push.name and zh(rover.name) ~= rover.name and zh("Parked") ~= "Parked")
+	print("Moon Sweepers fleet funding, sweep footprints and drive input: all assertions passed")
+end
 
 do
 	local profile = LunarMeta.normalize(nil)
@@ -565,6 +588,9 @@ end
 
 do
 	assert(CameraConfig.validMode(CameraConfig.DefaultMode) and not CameraConfig.validMode({}))
+	assert(CameraConfig.isFirstPerson(CameraConfig.DefaultMode, false))
+	assert(not CameraConfig.isFirstPerson(CameraConfig.DefaultMode, true), "Vehicle zoom must not trigger walking camera shortcuts")
+	assert(not CameraConfig.isFirstPerson("ThirdPerson", false))
 	local x, z = CameraConfig.clampAim(30, 40, 10)
 	assert(x and z and math.abs(x - 6) < 1e-9 and math.abs(z - 8) < 1e-9)
 	assert(CameraConfig.clampAim(0 / 0, 0, 10) == nil)
@@ -769,6 +795,9 @@ assert(Rules.friendBonusPercent(10) == 30, "Only the first three friends increas
 assert(Rules.salePayout(100, 0, 0) == 100 and Rules.salePayout(100, 0, 1) == 110)
 assert(Rules.salePayout(100, 1, 4) == 195, "The friend bonus stacks with rebirth")
 assert(Rules.salePayout(5, 1, 2) == 9, "Apply both bonuses before rounding")
+assert(Rules.salePayout(Rules.sale(50, Rules.Zones[1].dustValue), 0, 1, 10) == 121,
+	"Fleet dust sales stack the daily bonus on top of the friend bonus")
+assert(Rules.salePayout(5, 1, 2, 20) == 10, "Round the friend and rebirth payout before applying the daily bonus")
 print("Moon Sweepers first delivery and co-op bonus: all assertions passed")
 
 local day = MissionLedger.day(172799)

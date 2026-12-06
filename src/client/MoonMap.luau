@@ -2,6 +2,7 @@ local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local Dock = require(script.Parent.ActionDock)
 local Style = require(script.Parent.ButtonStyle)
+local FleetView = require(script.Parent.FleetView)
 
 local Map = {}
 local make, rgb = Style.make, Color3.fromRGB
@@ -22,6 +23,9 @@ end
 
 function Map.mount(player, playerGui, shared, rules, T)
 	local data = require(shared:WaitForChild("MoonMapData"))
+	while shared:GetAttribute("MoonFleetEnabled") == nil do shared:GetAttributeChangedSignal("MoonFleetEnabled"):Wait() end
+	local fleet = if shared:GetAttribute("MoonFleetEnabled") then workspace:WaitForChild("Lunar Fleet") else nil
+	local vehicles = fleet and require(shared:WaitForChild("Fleet"))
 	local progress = shared:WaitForChild("ZoneProgress")
 	local screen = make("ScreenGui", playerGui, {
 		Name = "Lunar Survey Map", ResetOnSpawn = false, DisplayOrder = 9, Enabled = false,
@@ -73,6 +77,8 @@ function Map.mount(player, playerGui, shared, rules, T)
 	end
 
 	local selected, zoom = 1, 1
+	local fleetSelected, fleetButton, fleetPanel = false, nil, nil
+	local fleetRows = {}
 	local min, max
 	local tabs, cells, markers = {}, {}, {}
 	local function zoomTo(value, center)
@@ -105,12 +111,17 @@ function Map.mount(player, playerGui, shared, rules, T)
 	zoomButton("+", -49, 1.5, "Zoom in")
 	local function fitHeight()
 		local compact = card.AbsoluteSize.Y < 240
-		scroller.Size = UDim2.new(1, -20, 1, if compact then -119 else -152)
+		local footer = if fleetSelected then math.floor(card.AbsoluteSize.Y * 0.38) + 100 elseif compact then 119 else 152
+		scroller.Size = UDim2.new(1, -20, 1, -footer)
+		if fleetPanel then
+			fleetPanel.Size = UDim2.new(1, -20, 0, footer - 100)
+		end
 		for i, item in legends do
 			local column, row = if compact then i - 1 else (i - 1) % 4, if compact then 0 else math.floor((i - 1) / 4)
 			local columns = if compact then 8 else 4
 			item.Position = UDim2.new(column / columns, 8, 1, (if compact then -26 else -58) + row * 23)
 			item.Size = UDim2.new(1 / columns, -10, 0, 22)
+			item.Visible = not fleetSelected
 		end
 	end
 	card:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitHeight)
@@ -155,6 +166,17 @@ function Map.mount(player, playerGui, shared, rules, T)
 			end
 		end
 		plot("depot", tabs[selected].progress:GetAttribute("MapDepot"), "+", depot, 2)
+		if fleetSelected then
+			local unload = fleet:FindFirstChild("Fleet unloading pad")
+			if unload then plot("unload", unload.Position, "↓", depot, 3) end
+			for i, spec in vehicles.Balance.vehicles do
+				local bay = fleet:FindFirstChild(spec.id)
+				if bay then
+					plot(bay, bay:GetAttribute("Position"), tostring(i), if i == 1 then cyan else automation, 5)
+				end
+			end
+			return
+		end
 		local code = player:GetAttribute("MoonPartyCode")
 		for _, member in Players:GetPlayers() do
 			local root = member.Character and member.Character:FindFirstChild("HumanoidRootPart")
@@ -190,15 +212,21 @@ function Map.mount(player, playerGui, shared, rules, T)
 		end
 	end
 
-	local function selectZone(index)
+	local function selectZone(index, showFleet)
 		selected = index
+		fleetSelected = showFleet == true
+		if fleetPanel then
+			fleetPanel.Visible = fleetSelected
+			fleetButton.BackgroundColor3 = if fleetSelected then rgb(45, 93, 111) else rgb(30, 47, 69)
+		end
+		fitHeight()
 		local tab = tabs[index]
 		min, max = tab.progress:GetAttribute("MapMin"), tab.progress:GetAttribute("MapMax")
 		if not min or not max then return end
 		for _, cell in cells do cell:Destroy() end
 		table.clear(cells)
 		local zone = rules.Zones[index]
-		gate.Text = if index == (player:GetAttribute("MoonZoneIndex") or 1) then T("CURRENT ZONE")
+		gate.Text = if fleetSelected then T("Fleet") elseif index == (player:GetAttribute("MoonZoneIndex") or 1) then T("CURRENT ZONE")
 			else T("Requires tool level %d", zone.requiredTool)
 		local span = max - min
 		for i = 1, zone.columns * zone.rows do
@@ -210,7 +238,7 @@ function Map.mount(player, playerGui, shared, rules, T)
 			})
 		end
 		for id, row in tabs do
-			row.button.BackgroundColor3 = if id == index then rgb(45, 93, 111) else rgb(30, 47, 69)
+			row.button.BackgroundColor3 = if not fleetSelected and id == index then rgb(45, 93, 111) else rgb(30, 47, 69)
 		end
 		updateCells(index)
 		updateMarkers()
@@ -219,7 +247,8 @@ function Map.mount(player, playerGui, shared, rules, T)
 
 	for column, index in { 2, 1, 3 } do
 		local zone = rules.Zones[index]
-		local button = label(card, "TextButton", "", UDim2.new((column - 1) / 3, 10, 0, 42), UDim2.new(1 / 3, -10, 0, 40), 16)
+		local columns = if fleet then 4 else 3
+		local button = label(card, "TextButton", "", UDim2.new((column - 1) / columns, 10, 0, 42), UDim2.new(1 / columns, -10, 0, 40), 16)
 		button.BackgroundTransparency = 0
 		round(button, 7)
 		local name = label(button, "TextLabel", T(zone.name), UDim2.fromOffset(3, 0), UDim2.new(1, -6, 0, 21), 16)
@@ -234,6 +263,50 @@ function Map.mount(player, playerGui, shared, rules, T)
 			if screen.Enabled then updateCells(index) end
 		end)
 		button.Activated:Connect(function() selectZone(index) end)
+	end
+	if fleet then
+		fleetButton = label(card, "TextButton", T("Fleet"), UDim2.new(0.75, 10, 0, 42), UDim2.new(0.25, -10, 0, 40), 16)
+		fleetButton.BackgroundTransparency = 0
+		round(fleetButton, 7)
+		fleetButton.Activated:Connect(function() selectZone(1, true) end)
+		fleetPanel = make("ScrollingFrame", card, {
+			AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 10, 1, -8),
+			BackgroundTransparency = 1, ScrollBarThickness = 4, BorderSizePixel = 0, Visible = false,
+			CanvasSize = UDim2.fromOffset(0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		})
+		make("UIListLayout", fleetPanel, { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder })
+		for i, spec in vehicles.Balance.vehicles do
+			local row = make("Frame", fleetPanel, {
+				LayoutOrder = i, Size = UDim2.new(1, -7, 0, 66), BackgroundColor3 = rgb(30, 47, 69), BorderSizePixel = 0,
+			})
+			round(row, 6)
+			local heading = FleetView.label(row, tostring(i) .. "   " .. T(spec.name), 17)
+			heading.TextColor3 = if i == 1 then cyan else automation
+			local state = FleetView.label(row, "", 15)
+			state.Position = UDim2.fromOffset(0, 22)
+			local detail = make("Frame", row, { Position = UDim2.fromOffset(9, 44), Size = UDim2.new(1, -18, 0, 9), BackgroundTransparency = 1 })
+			fleetRows[i] = { row = row, state = state, detail = detail }
+		end
+	end
+
+	local function updateFleet()
+		for i, spec in vehicles.Balance.vehicles do
+			local bay = fleet:FindFirstChild(spec.id)
+			if not bay then continue end
+			local funded, driver = bay:GetAttribute("Funded") or 0, bay:GetAttribute("Driver")
+			local row = fleetRows[i]
+			local status = vehicles.status(funded, spec.price, driver)
+			row.state.Text = if status == "Funding" then T("%d / %d CR funded", funded, spec.price)
+				elseif status == "Driving" then T("Driving: %s", driver) else T("Parked")
+			local entries = bay:FindFirstChild("Contributors")
+			if entries and (row.funded ~= funded or row.entryCount ~= #entries:GetChildren()) then
+				row.funded, row.entryCount = funded, #entries:GetChildren()
+				row.detail:ClearAllChildren()
+				local _, names = FleetView.bar(row.detail, bay, spec, T)
+				for index, entry in names do entry.Position = UDim2.fromOffset(0, 9 + (index - 1) * 19) end
+				row.row.Size = UDim2.new(1, -7, 0, 58 + #names * 19)
+			end
+		end
 	end
 	local function open(enabled)
 		screen.Enabled = enabled
@@ -256,7 +329,10 @@ function Map.mount(player, playerGui, shared, rules, T)
 	player.CharacterAdded:Connect(function() open(false) end)
 	task.spawn(function()
 		while screen.Parent do
-			if screen.Enabled then updateMarkers() end
+			if screen.Enabled then
+				updateMarkers()
+				if fleetSelected then updateFleet() end
+			end
 			task.wait(0.15)
 		end
 	end)

@@ -20,6 +20,7 @@ local BuildService = require(script.Parent.BuildService)
 local MoonParty = require(script.Parent.MoonParty)
 local MoonAnalytics = require(script.Parent.MoonAnalytics)
 local LunarMetaStore = require(script.Parent.LunarMetaStore)
+local Fleet = require(shared.Fleet)
 
 local AUTOSAVE_INTERVAL = 60
 local analytics = MoonAnalytics.start(AnalyticsService, not RunService:IsStudio(), game.PlaceVersion)
@@ -46,6 +47,9 @@ local metaEnabled = metaFlag == true or (metaFlag == nil and RunService:IsStudio
 local metaStore = if metaEnabled then LunarMetaStore.open(Meta) else nil
 local metaAction = if metaEnabled then create("RemoteEvent", "LunarMetaAction", shared) else nil
 shared:SetAttribute("MoonMetaEnabled", metaEnabled)
+local fleetFlag = workspace:GetAttribute("MoonFleetEnabled")
+local fleetEnabled = fleetFlag == true or (fleetFlag == nil and RunService:IsStudio())
+shared:SetAttribute("MoonFleetEnabled", fleetEnabled)
 local missions = MissionCalendar.start(shared)
 local zones, depot, toolShop, packShop, rebirthStation, spawn, droneShop, metaStation =
 	World.build(Rules.TileSize, Rules.Zones, Rules.RebirthBonus, metaEnabled)
@@ -438,6 +442,9 @@ MoonParty.start(function(player)
 	if not state or state.closing or not state.session then
 		return nil
 	end
+	if player:GetAttribute("MoonFleetVehicle") then
+		return nil, "Park your vehicle before traveling."
+	end
 	if state.dust.Value > 0 then
 		return nil, "Sell your cargo at the depot before traveling."
 	end
@@ -763,7 +770,7 @@ end)
 
 local function performSweep(player, aim, passive)
 	local root, state = getPilot(player)
-	if not root or not state.sweeper or state.sweeper.Parent ~= player.Character then
+	if not root or player:GetAttribute("MoonFleetVehicle") or not state.sweeper or state.sweeper.Parent ~= player.Character then
 		return
 	end
 	local level = state.toolLevel.Value
@@ -837,6 +844,7 @@ local function onStation(prompt, action)
 		local state = players[player]
 		local root = livingRoot(player)
 		if not serverClosing and state and not state.closing and not state.traveling and root
+			and not player:GetAttribute("MoonFleetVehicle")
 			and World.nearTerminal(prompt, root.Position, prompt.MaxActivationDistance + 1) then
 			action(player, state, root)
 		end
@@ -888,13 +896,15 @@ for _, zone in zones do
 	end
 end
 
+local function shipmentPayout(state, cargoValue, friendCount)
+	local dailyBonus = missions.saleBonus(state.player)
+	local income = Rules.salePayout(cargoValue, state.rebirths.Value, friendCount, dailyBonus)
+	return Meta.capacity(income, effect(state, "payout")), Rules.friendBonusPercent(friendCount), dailyBonus
+end
+
 local function settleSale(player, state, friendCount)
 	local T = playerLocale(player)
-	local friendBonus = Rules.friendBonusPercent(friendCount)
-	local income = Rules.salePayout(state.cargoValue, state.rebirths.Value, friendCount)
-	local dailyBonus = missions.saleBonus(player)
-	income += math.floor(income * dailyBonus / 100)
-	income = Meta.capacity(income, effect(state, "payout"))
+	local income, friendBonus, dailyBonus = shipmentPayout(state, state.cargoValue, friendCount)
 	state.cargoValue = 0
 	state.dust.Value = 0
 	state.credits.Value += income
@@ -911,6 +921,43 @@ local function settleSale(player, state, friendCount)
 		message ..= T("  /  DAILY BONUS +%d%%", dailyBonus)
 	end
 	notify:FireClient(player, message, "sale", income, depot.Parent.Position, friendBonus, dailyBonus)
+end
+
+if fleetEnabled then
+	require(script.Parent.FleetService).start(shared, Fleet, require(shared.Strings).forLocale("zh-cn"), zones[1],
+		depot.Parent, Rules, getPilot, function(state, frame, spec, space)
+			local zone = zones[1]
+			if zone.cleaned == #zone.tiles then return 0 end
+			local amount, completed = 0, 0
+			for _, tile in zone.tiles do
+				if tile.remaining > 0 then
+					local offset = frame:PointToObjectSpace(tile.position)
+					if Fleet.containsTile(spec.width, spec.depth, offset.X, -offset.Z) then
+						local collected = math.min(space - amount, tile.remaining)
+						if clearTileDust(zone, tile, collected) then completed += 1 end
+						amount += collected
+						if amount == space then break end
+					end
+				end
+			end
+			if amount > 0 then
+				publishMap(zone)
+				zone.contributors[state.player.UserId] = true
+				missions.recordDust(state.player, amount)
+				awardTiles(state, completed)
+				updateFieldProgress(zone, completed)
+			end
+			return amount
+		end, function(state, amount, friendCount)
+			local income, friendBonus, dailyBonus = shipmentPayout(state, Rules.sale(amount, zones[1].definition.dustValue), friendCount)
+			state.credits.Value += income
+			analytics.economy(state, "Source", income, gameplay, "FleetUnload")
+			notify:FireClient(state.player, playerLocale(state.player)("FLEET UNLOADED  /  +%d CR", income),
+				"sale", income, depot.Parent.Position, friendBonus, dailyBonus)
+		end, function(state, amount)
+			state.credits.Value -= amount
+			analytics.economy(state, "Sink", amount, shop, "FleetContribution")
+		end, FriendBonus.count)
 end
 
 local function trySell(player, state, radius, automatic)

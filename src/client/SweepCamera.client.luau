@@ -11,6 +11,7 @@ local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local config = require(shared:WaitForChild("CameraConfig"))
 local Rules = require(shared:WaitForChild("Rules"))
 local Meta = require(shared:WaitForChild("LunarMeta"))
+local Fleet = require(shared:WaitForChild("Fleet"))
 local SweepPattern = require(shared:WaitForChild("SweepPattern"))
 local T = require(shared:WaitForChild("PlayerLocale"))(player)
 local preference = shared:WaitForChild("CameraPreference")
@@ -91,10 +92,15 @@ end
 local mode
 local changedLocally = false
 local initialMin = player.CameraMinZoomDistance
+local function isDriving()
+	return player:GetAttribute("MoonFleetVehicle") ~= nil
+end
+
 local function setMode(value)
 	mode = value
-	local first = mode == "FirstPerson"
-	player.CameraMinZoomDistance = if first then initialMin else math.clamp(4, initialMin, player.CameraMaxZoomDistance)
+	local driving = isDriving()
+	local first = config.isFirstPerson(mode, driving)
+	player.CameraMinZoomDistance = if first then initialMin else math.clamp(if driving then Fleet.Balance.cameraDistance else 4, initialMin, player.CameraMaxZoomDistance)
 	player.CameraMode = if first then Enum.CameraMode.LockFirstPerson else Enum.CameraMode.Classic
 	local label = T(if first then "Third person" else "First person")
 	if toggle then
@@ -112,6 +118,7 @@ local function choose(value)
 end
 
 setMode(player:GetAttribute("MoonCameraPreference") or config.DefaultMode)
+player:GetAttributeChangedSignal("MoonFleetVehicle"):Connect(function() setMode(mode) end)
 player:GetAttributeChangedSignal("MoonCameraPreference"):Connect(function()
 	if changedLocally then
 		if player:GetAttribute("MoonCameraPreference") ~= mode then
@@ -136,12 +143,14 @@ else
 	task.spawn(require(script.Parent.DesktopShortcuts).mount, player, playerGui, T, toggleCamera)
 end
 UserInputService.InputChanged:Connect(function(input, processed)
-	if not processed and mode == "FirstPerson" and input.UserInputType == Enum.UserInputType.MouseWheel and input.Position.Z < 0 then
+	if not processed and input.UserInputType == Enum.UserInputType.MouseWheel and input.Position.Z < 0
+		and config.isFirstPerson(mode, isDriving()) then
 		choose("ThirdPerson")
 	end
 end)
 UserInputService.TouchPinch:Connect(function(_, scale, _, state, processed)
-	if not processed and mode == "FirstPerson" and state == Enum.UserInputState.Change and scale < 0.85 then
+	if not processed and state == Enum.UserInputState.Change and scale < 0.85
+		and config.isFirstPerson(mode, isDriving()) then
 		choose("ThirdPerson")
 	end
 end)
@@ -188,7 +197,7 @@ local faded = {}
 local castCharacter
 local function protectCamera(camera, character, root)
 	local nearby = {}
-	if mode == "FirstPerson" and camera and root and camera.CameraType == Enum.CameraType.Custom then
+	if camera and root and camera.CameraType == Enum.CameraType.Custom and config.isFirstPerson(mode, isDriving()) then
 		if character ~= castCharacter then
 			castCharacter = character
 			worldCast.FilterDescendantsInstances = { character }
@@ -229,7 +238,8 @@ RunService:BindToRenderStep("MoonSweepCamera", Enum.RenderPriority.Camera.Value 
 	local tool = character and character:FindFirstChildOfClass("Tool")
 	local camera = workspace.CurrentCamera
 	protectCamera(camera, character, root)
-	local firstPerson = mode == "FirstPerson" and camera and root and tool
+	local driving = isDriving()
+	local firstPerson = config.isFirstPerson(mode, driving) and camera and root and tool
 	local sweeping = firstPerson and tool:GetAttribute("MoonSweeper")
 	crosshair.Visible = sweeping == true
 	setTool(if firstPerson and (sweeping or tool:GetAttribute("MoonBuildHammer")) then tool else nil)
@@ -258,6 +268,6 @@ RunService:BindToRenderStep("MoonSweepCamera", Enum.RenderPriority.Camera.Value 
 			aim = Vector2.new(root.Position.X + x, root.Position.Z + z)
 		end
 	end
-	showSweepWidth(root, tool, aim, root and spec)
+	showSweepWidth(root, tool, aim, not driving and root and spec)
 	player:SetAttribute("MoonLocalSweepAim", aim)
 end)
