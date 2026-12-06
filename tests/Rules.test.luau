@@ -24,6 +24,8 @@ local HotbarTools = require("../src/client/HotbarTools")
 local Fleet = require("../src/shared/Fleet")
 local Factory = require("../src/shared/Factory")
 local FeatureFlags = require("../src/server/FeatureFlags")
+local FleetFunding = require("../src/server/FleetFunding")
+local FactoryControls = require("../src/client/FactoryControls")
 
 do
 	assert(FeatureFlags.enabled(nil), "An unset flag must enable the feature in Studio and live")
@@ -134,6 +136,35 @@ do
 end
 
 do
+	local build = { kind = "Press", zone = 0, column = 2, row = 3, rotation = 1,
+		cargo = { input = { Dust = 4, Sand = 2 }, output = { Blocks = 3 } } }
+	local salvaged = { Press = { input = { Dust = 12 }, output = { Blocks = 9 } } }
+	local pending = SaveData.encode(0, 1, 1, "cargo", 0, { build }, nil, false, 0, salvaged)
+	build.cargo.input.Dust = 5
+	salvaged.Press.output.Blocks = 0
+	assert(not SaveData.sameBuilds(pending.builds, { build }))
+	assert(not SaveData.sameSalvage(pending.factorySalvage, salvaged))
+	local rejoined = assert(SaveData.decode(pending, #Rules.Tools, #Rules.Packs, Rules.validSavedBuilds))
+	local copied = SaveData.copyBuild(rejoined.builds[1])
+	assert(copied.cargo.input.Dust == 4 and copied.cargo.input.Sand == 2 and copied.cargo.output.Blocks == 3)
+	local stock = Factory.copySalvage(rejoined.factorySalvage)
+	local node = { build = copied, input = copied.cargo.input, output = copied.cargo.output }
+	Factory.restoreCargo(stock, node)
+	assert(node.input.Dust == 6 and node.output.Blocks == 8 and stock.Press.output.Blocks == 4)
+	assert(rejoined.builds[1].cargo.output.Blocks == 3 and rejoined.factorySalvage.Press.output.Blocks == 9)
+
+	local owner, oldModel, newModel = {}, {}, {}
+	node.owner, node.model = owner, newModel
+	assert(not Factory.canEdit(node, owner, oldModel), "A stale edit must not affect a replacement at the same cell")
+	assert(not Factory.canEdit(node, {}, newModel) and not Factory.canEdit(nil, owner, newModel))
+	assert(Factory.canEdit(node, owner, newModel))
+	local keys = FactoryControls.gamepad
+	assert(keys.Grid == "DPadUp" and keys.Place == "ButtonR2" and keys.Switch ~= keys.Rotate and keys.Rotate ~= keys.Remove)
+	assert(FactoryControls.isGamepad("Gamepad1") and not FactoryControls.isGamepad("MouseMovement"))
+	print("Moon Sweepers factory cargo on rejoin, stale edit targets, and controller bindings: all assertions passed")
+end
+
+do
 	local push, rover = table.unpack(Fleet.Balance.vehicles)
 	assert(Fleet.contribution(80, 0, push.price) == Fleet.Balance.contribution)
 	assert(Fleet.contribution(13, 50, push.price) == 13)
@@ -153,6 +184,27 @@ do
 	local zh = Strings.forLocale("zh-cn")
 	assert(zh(push.name) ~= push.name and zh(rover.name) ~= rover.name and zh("Parked") ~= "Parked")
 	print("Moon Sweepers fleet funding, sweep footprints and drive input: all assertions passed")
+end
+
+do
+	local first, second = { credits = { Value = 105 } }, { credits = { Value = 70 } }
+	local bay = { funded = 0, reservations = {} }
+	FleetFunding.reserve(bay, first, 50)
+	FleetFunding.reserve(bay, second, 40)
+	assert(bay.funded == 90 and first.credits.Value == 55)
+	assert(FleetFunding.savedCredits(first) == 105 and FleetFunding.savedCredits(second) == 70,
+		"An unfinished bay must not reduce a restart snapshot")
+	FleetFunding.cancel(first, function(changed) assert(changed == bay and changed.funded == 40) end)
+	FleetFunding.cancel(first, function() error("Double refund") end)
+	assert(first.credits.Value == 105 and bay.reservations[first] == nil)
+	FleetFunding.reserve(bay, first, 50)
+	local settled = {}
+	FleetFunding.commit(bay, function(state, amount) settled[state] = amount end)
+	assert(settled[first] == 50 and settled[second] == 40)
+	assert(FleetFunding.savedCredits(first) == 55 and FleetFunding.savedCredits(second) == 30)
+	FleetFunding.cancel(second, function() error("Completed funding cannot be refunded") end)
+	assert(second.credits.Value == 30 and bay.funded == 90)
+	print("Moon Sweepers incomplete fleet funding survives a restart without charging contributors: all assertions passed")
 end
 
 do
@@ -208,7 +260,10 @@ do
 			return copy
 		end
 		local store = {
-			GetAsync = snapshot,
+			GetAsync = function()
+				if failures.load then error("read unavailable") end
+				return snapshot()
+			end,
 			UpdateAsync = function(_, _, transform)
 				calls += 1
 				if failures[calls] == "before" then error("throttled before commit") end
@@ -254,6 +309,25 @@ do
 	reloaded = meta.load(player).record
 	assert(calls() == 2 and #delays == 0 and reloaded.shards == 12 and reloaded.sessions[session.id] == 12)
 	print("Moon Sweepers Lunar Shards exit retries and ambiguous writes: all assertions passed")
+
+	meta, failures, delays, calls = fixture()
+	session = meta.load(player)
+	session.earned = 50
+	assert(meta.close(session))
+	failures.load = true
+	session = meta.load(player)
+	assert(session.record == nil and not meta.flush(session, "unlock", "", 1))
+	session.earned = 7
+	failures[3] = "after"
+	assert(meta.close(session), "Final save must retry buffered awards even when the Archive never loaded")
+	failures.load = false
+	assert(meta.load(player).record.shards == 57)
+	failures.load = true
+	session = meta.load(player)
+	assert(not meta.flush(session) and not session.record)
+	failures.load = false
+	assert(meta.flush(session) and session.record.shards == 57)
+	print("Moon Sweepers Lunar Shards buffered during Archive load failures: all assertions passed")
 end
 
 do
@@ -700,6 +774,8 @@ do
 	assert(CameraConfig.validMode(CameraConfig.DefaultMode) and not CameraConfig.validMode({}))
 	assert(CameraConfig.isFirstPerson(CameraConfig.DefaultMode, false))
 	assert(not CameraConfig.isFirstPerson(CameraConfig.DefaultMode, true), "Vehicle zoom must not trigger walking camera shortcuts")
+	assert(CameraConfig.toggleMode("FirstPerson", true) == nil and CameraConfig.toggleMode("ThirdPerson", true) == nil)
+	assert(CameraConfig.toggleMode("FirstPerson", false) == "ThirdPerson" and CameraConfig.toggleMode("ThirdPerson", false) == "FirstPerson")
 	assert(not CameraConfig.isFirstPerson("ThirdPerson", false))
 	local x, z = CameraConfig.clampAim(30, 40, 10)
 	assert(x and z and math.abs(x - 6) < 1e-9 and math.abs(z - 8) < 1e-9)
@@ -722,7 +798,7 @@ do
 end
 
 local defaults = assert(decode(nil), "A missing save should start a new profile")
-assert(defaults.version == 3 and defaults.credits == 0 and defaults.toolLevel == 1 and defaults.packLevel == 1)
+assert(defaults.version == 4 and defaults.credits == 0 and defaults.toolLevel == 1 and defaults.packLevel == 1)
 assert(defaults.rebirths == 0)
 
 local snapshot = SaveData.encode(credits, tool, pack, "first-write")
@@ -737,7 +813,7 @@ assert(decode(SaveData.encode(10, 1, 0, "invalid-pack")) == nil)
 assert(decode(SaveData.encode(10, 1, 1, "")) == nil)
 assert(decode({ version = 1 }) == nil)
 local future = table.clone(snapshot)
-future.version = 4
+future.version = snapshot.version + 1
 assert(decode(future) == nil, "A newer version must not load or overwrite")
 
 assert(SaveData.acceptsWrite(defaults, defaults, snapshot))
@@ -747,6 +823,13 @@ assert(not SaveData.acceptsWrite(newer, defaults, snapshot), "A stale session mu
 assert(not SaveData.acceptsWrite(decode(future), loaded, snapshot), "An unreadable profile must not be overwritten")
 local legacy = assert(decode(SaveData.encode(50, 3, 3, "legacy")))
 assert(legacy.credits == 50 and legacy.toolLevel == 3 and legacy.packLevel == 3)
+local oldSchema = SaveData.encode(50, 3, 3, "v3", nil, nil, "ThirdPerson", true, 511)
+oldSchema.version, oldSchema.factorySalvage = 3, nil
+local migrated = assert(decode(oldSchema))
+assert(migrated.version == 4 and migrated.onboardingSkipped and migrated.onboardingMilestones == 511 and migrated.cameraMode == "ThirdPerson")
+local advanced = SaveData.encode(50, 3, 3, "v4", nil, nil, "ThirdPerson", true, 2047)
+assert(assert(decode(advanced)).onboardingMilestones == 2047 and advanced.version > oldSchema.version)
+assert(not SaveData.acceptsWrite(decode(advanced), migrated, oldSchema), "A stale v3 revision may not overwrite the migrated record")
 local clamped = assert(decode(SaveData.encode(50, #Rules.Tools + 1, #Rules.Packs + 1, "above-max")))
 assert(clamped.credits == 50 and clamped.toolLevel == #Rules.Tools and clamped.packLevel == #Rules.Packs)
 print("Moon Sweepers save data: all assertions passed")
@@ -813,7 +896,7 @@ assert(Rules.salePayout(5, 1, 0) == 7, "Round once when a mixed shipment is sold
 
 local v1 = { version = 1, credits = 57, toolLevel = 3, packLevel = 2, revision = "v1-write" }
 local migrated = assert(decode(v1))
-assert(migrated.version == 3 and migrated.rebirths == 0 and migrated.revision == v1.revision)
+assert(migrated.version == defaults.version and migrated.rebirths == 0 and migrated.revision == v1.revision)
 assert(migrated.credits == 57 and migrated.toolLevel == 3 and migrated.packLevel == 2)
 local v2 = { version = 2, credits = 0, toolLevel = 1, packLevel = 1, revision = "v2-write", rebirths = 3 }
 local migratedV2 = assert(decode(v2))

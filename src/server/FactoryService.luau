@@ -119,7 +119,10 @@ function FactoryService.start(shared, Factory, rules, depot, getPilot, T, sell, 
 		model:SetAttribute("Rotation", build.rotation)
 		local x, z = Factory.delta(build.column, build.row)
 		local strip = chassis(model, build, spec, origin + vec(x, 0.28, z), B.cell)
-		local node = { owner = state, build = build, model = model, input = {}, output = if spec.recipe then {} else nil, strip = strip }
+		local cargo = build.cargo or { input = {}, output = {} }
+		build.cargo = cargo
+		local node = { owner = state, build = build, model = model, input = cargo.input,
+			output = if spec.recipe then cargo.output else nil, strip = strip }
 		if stock then Factory.restoreCargo(stock, node) end
 		nodes[key] = node
 		update(node)
@@ -174,7 +177,7 @@ function FactoryService.start(shared, Factory, rules, depot, getPilot, T, sell, 
 		end
 	end
 
-	action.OnServerEvent:Connect(function(player, verb, kind, col, row, rotation)
+	action.OnServerEvent:Connect(function(player, verb, kind, col, row, rotation, target)
 		local root, state = getPilot(player)
 		if not root or not state.hammer or state.hammer.Parent ~= player.Character or player:GetAttribute("MoonFleetVehicle") then return end
 		local build = { zone = 0, kind = kind, column = col, row = row, rotation = rotation }
@@ -201,7 +204,7 @@ function FactoryService.start(shared, Factory, rules, depot, getPilot, T, sell, 
 			spawnNode(state, build, state.factorySalvage)
 			state.credits.Value -= spec.price
 			purchased(state, kind, spec.price)
-		elseif node and node.owner == state then
+		elseif Factory.canEdit(node, state, target) then
 			if verb == "Rotate" then
 				node.build.rotation = (node.build.rotation + 1) % 4
 				node.model:PivotTo(frame(node.model.PrimaryPart.Position) * CFrame.Angles(0, node.build.rotation * math.pi / 2, 0))
@@ -209,12 +212,11 @@ function FactoryService.start(shared, Factory, rules, depot, getPilot, T, sell, 
 			elseif verb == "Remove" then
 				local index = table.find(state.builds, node.build)
 				if not index then return end
-				state.factorySalvage = state.factorySalvage or {}
 				local salvaged = Factory.salvage(state.factorySalvage, node)
 				table.remove(state.builds, index)
 				node.model:Destroy()
 				nodes[key] = nil
-				feedback:FireClient(player, if salvaged then "Cargo saved for your next machine of this type this session." else "Machine removed.")
+				feedback:FireClient(player, if salvaged then "Cargo saved for your next machine of this type." else "Machine removed.")
 			end
 		end
 	end)
@@ -268,7 +270,7 @@ function FactoryService.start(shared, Factory, rules, depot, getPilot, T, sell, 
 		attach = function(state) owners[state] = true restore(state) end,
 		detach = function(state) owners[state] = nil clear(state) end,
 		reset = function(state)
-			state.factorySalvage = nil
+			table.clear(state.factorySalvage)
 			clear(state)
 		end,
 	}

@@ -104,6 +104,7 @@ local function setMode(value)
 	player.CameraMode = if first then Enum.CameraMode.LockFirstPerson else Enum.CameraMode.Classic
 	local label = T(if first then "Third person" else "First person")
 	if toggle then
+		toggle.Visible = not driving
 		toggle.Name = label
 		toggle.BackgroundColor3 = if first then Color3.fromRGB(255, 202, 123) else Color3.fromRGB(112, 245, 223)
 	end
@@ -128,14 +129,15 @@ player:GetAttributeChangedSignal("MoonCameraPreference"):Connect(function()
 		setMode(player:GetAttribute("MoonCameraPreference") or config.DefaultMode)
 	end
 end)
+local function toggleCamera()
+	local nextMode = config.toggleMode(mode, isDriving())
+	if nextMode then choose(nextMode) end
+end
 UserInputService.InputBegan:Connect(function(input, processed)
 	if not processed and input.KeyCode == Enum.KeyCode.V then
-		choose(if mode == "FirstPerson" then "ThirdPerson" else "FirstPerson")
+		toggleCamera()
 	end
 end)
-local function toggleCamera()
-	choose(if mode == "FirstPerson" then "ThirdPerson" else "FirstPerson")
-end
 task.spawn(require(script.Parent.MoonMap).mount, player, playerGui, shared, Rules, T)
 if toggle then
 	toggle.Activated:Connect(toggleCamera)

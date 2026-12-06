@@ -33,6 +33,10 @@ function Factory.validBuild(build)
 		and integer(build.rotation, 0, #directions - 1)
 end
 
+function Factory.canEdit(node, owner, model)
+	return model ~= nil and node ~= nil and node.owner == owner and node.model == model
+end
+
 function Factory.key(column, row)
 	return row * (B.columns + 1) + column
 end
@@ -72,6 +76,42 @@ function Factory.room(node, material)
 		return math.floor(spec.capacity / kinds) - (node.input[material] or 0)
 	end
 	return spec.capacity - Factory.quantity(node.input)
+end
+
+function Factory.copyCargo(kind, cargo, salvage)
+	local spec = B.buildings[kind]
+	if not spec or not spec.capacity or type(cargo) ~= "table" then return nil end
+	local copy = { input = {}, output = {} }
+	local node = { build = { kind = kind }, input = copy.input }
+	for _, material in B.materials do
+		local input = if type(cargo.input) == "table" then cargo.input[material] else nil
+		local output = if type(cargo.output) == "table" then cargo.output[material] else nil
+		local limit = Factory.room(node, material)
+		if salvage and (not spec.recipe or spec.recipe[material]) then limit = 2 ^ 53 - 1 end
+		copy.input[material] = if integer(input, 0, limit) then input else 0
+		limit = if material ~= spec.product then 0 elseif salvage then 2 ^ 53 - 1 else spec.output
+		copy.output[material] = if integer(output, 0, limit) then output else 0
+	end
+	if Factory.quantity(copy.input) + Factory.quantity(copy.output) > 0 then return copy end
+	return nil
+end
+
+function Factory.copySalvage(stock)
+	local copy = {}
+	if type(stock) == "table" then
+		for _, kind in B.order do copy[kind] = Factory.copyCargo(kind, stock[kind], true) end
+	end
+	return copy
+end
+
+function Factory.sameCargo(left, right)
+	for _, field in { "input", "output" } do
+		local a, b = left and left[field], right and right[field]
+		for _, material in B.materials do
+			if (a and a[material] or 0) ~= (b and b[material] or 0) then return false end
+		end
+	end
+	return true
 end
 
 function Factory.salvage(stock, node)

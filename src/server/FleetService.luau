@@ -1,6 +1,7 @@
 local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
 local DepotSale = require(script.Parent.DepotSale)
+local Funding = require(script.Parent.FleetFunding)
 
 local Service = {}
 local vec, rgb = Vector3.new, Color3.fromRGB
@@ -64,7 +65,7 @@ local function prompt(parent, name, action, T, hold, range)
 	return item
 end
 
-function Service.start(shared, Fleet, T, zone, depot, rules, getPilot, sweep, sell, charge, countFriends)
+function Service.start(shared, Fleet, T, zone, depot, rules, getPilot, sweep, sell, spent, countFriends)
 	local config = Fleet.Balance
 	local folder = Instance.new("Folder")
 	folder.Name = "Lunar Fleet"
@@ -115,7 +116,8 @@ function Service.start(shared, Fleet, T, zone, depot, rules, getPilot, sweep, se
 			block(item, "Parking stripe", vec(0.18, 0.12, 9), home * CFrame.new(side * 4.8, 0.02, 0), if index == 1 then cyan else gold, Enum.Material.Neon)
 		end
 		local pay = prompt(pad, spec.name, "Hold to contribute", T, config.hold, config.promptRange)
-		local bay = { spec = spec, item = item, funded = 0, hopper = 0, frame = home, throttle = 0, steer = 0 }
+		local bay = { spec = spec, item = item, contributors = contributors, reservations = {},
+			funded = 0, hopper = 0, frame = home, throttle = 0, steer = 0 }
 		local held = {}
 		pay.PromptButtonHoldBegan:Connect(function(player)
 			local root = getPilot(player)
@@ -136,8 +138,7 @@ function Service.start(shared, Fleet, T, zone, depot, rules, getPilot, sweep, se
 				or drivers[player] or not root or not near(root, pad.Position, config.promptRange) then return end
 			local amount = Fleet.contribution(state.credits.Value, bay.funded, spec.price)
 			if amount <= 0 then return end
-			charge(state, amount)
-			bay.funded += amount
+			Funding.reserve(bay, state, amount)
 			local key = tostring(player.UserId)
 			local entry = contributors:FindFirstChild(key)
 			if not entry then
@@ -171,6 +172,7 @@ function Service.start(shared, Fleet, T, zone, depot, rules, getPilot, sweep, se
 				item:SetAttribute("Driver", driver.DisplayName)
 				driver:SetAttribute("MoonFleetVehicle", spec.id)
 			end)
+			Funding.commit(bay, spent)
 		end)
 	end
 
@@ -237,6 +239,13 @@ function Service.start(shared, Fleet, T, zone, depot, rules, getPilot, sweep, se
 	game:GetService("Players").PlayerRemoving:Connect(function(player)
 		if drivers[player] then release(drivers[player]) end
 	end)
+	return function(state)
+		Funding.cancel(state, function(bay)
+			local entry = bay.contributors:FindFirstChild(tostring(state.player.UserId))
+			if entry then entry:Destroy() end
+			bay.item:SetAttribute("Funded", bay.funded)
+		end)
+	end
 end
 
 return Service

@@ -12,6 +12,7 @@ local Meta = require(shared.LunarMeta)
 local playerLocale = require(shared.PlayerLocale)
 local World = require(script.Parent.World)
 local ProgressStore = require(script.Parent.ProgressStore)
+local SaveData = require(script.Parent.SaveData)
 local FriendBonus = require(script.Parent.FriendBonus)
 local DroneService = require(script.Parent.DroneService)
 local MissionCalendar = require(script.Parent.MissionCalendar)
@@ -21,6 +22,7 @@ local MoonParty = require(script.Parent.MoonParty)
 local MoonAnalytics = require(script.Parent.MoonAnalytics)
 local LunarMetaStore = require(script.Parent.LunarMetaStore)
 local FeatureFlags = require(script.Parent.FeatureFlags)
+local FleetFunding = require(script.Parent.FleetFunding)
 local Fleet = require(shared.Fleet)
 local Factory = require(shared.Factory)
 
@@ -85,14 +87,16 @@ local loading = {}
 local serverClosing = false
 local buildService
 local factoryService
+local cancelFleetFunding
 
 local function effect(state, stat)
-	return if state.meta then Meta.effect(state.meta.record, stat) else 0
+	return if state.meta and state.meta.record then Meta.effect(state.meta.record, stat) else 0
 end
 
 local function syncMeta(state)
 	local session, player = state.meta, state.player
 	local profile = session.record
+	if not profile then return end
 	local earned = Meta.shardsFor(profile.tiles, session.earned - session.saved)
 	player:SetAttribute("MoonShards", profile.shards + earned)
 	for _, item in Meta.Balance.upgrades do
@@ -315,6 +319,9 @@ local function addPlayer(player)
 	end
 	local session = ProgressStore.load(player.UserId, slot)
 	local meta = metaStore and metaStore.load(player)
+	if meta and not meta.record then
+		warn("Moon Sweepers: Lunar Meta could not load; retaining tile awards for retry.")
+	end
 	local stillJoining = loading[player]
 	loading[player] = nil
 	if not stillJoining or serverClosing or player.Parent ~= Players then
@@ -325,7 +332,7 @@ local function addPlayer(player)
 	local builds = {}
 	if profile then
 		for _, build in profile.builds do
-			table.insert(builds, table.clone(build))
+			table.insert(builds, SaveData.copyBuild(build))
 		end
 	end
 	local stats = create("Folder", "leaderstats", player)
@@ -337,6 +344,7 @@ local function addPlayer(player)
 		rebirths = create("IntValue", "Rebirths", stats, profile and profile.rebirths or 0),
 		cargoValue = 0,
 		builds = builds,
+		factorySalvage = Factory.copySalvage(profile and profile.factorySalvage),
 		cameraMode = profile and profile.cameraMode,
 		onboardingSkipped = profile and profile.onboardingSkipped == true,
 		onboardingMilestones = profile and profile.onboardingMilestones or 0,
@@ -427,8 +435,8 @@ end
 local function saveProgress(state)
 	state.saving = true
 	local function saveSnapshot()
-		return ProgressStore.save(state.session, state.credits.Value, state.toolLevel.Value, state.packLevel.Value,
-			state.rebirths.Value, state.builds, state.cameraMode, state.onboardingSkipped == true, state.onboardingMilestones)
+		return ProgressStore.save(state.session, FleetFunding.savedCredits(state), state.toolLevel.Value, state.packLevel.Value,
+			state.rebirths.Value, state.builds, state.cameraMode, state.onboardingSkipped == true, state.onboardingMilestones, state.factorySalvage)
 	end
 	local result = saveSnapshot()
 	if result == "behind" then
@@ -453,6 +461,7 @@ MoonParty.start(function(player)
 		return nil, "Sell your cargo at the depot before traveling."
 	end
 	state.traveling = true
+	if cancelFleetFunding then cancelFleetFunding(state) end
 	while state.saving and not state.closing do
 		task.wait()
 	end
@@ -463,7 +472,7 @@ MoonParty.start(function(player)
 	if not state.closing and state.session then
 		local ok, result = pcall(saveProgress, state)
 		if ok and result == "saved" and not state.closing then
-			if not state.meta or metaStore.flush(state.meta) then
+			if not state.meta or state.meta.earned == state.meta.saved or metaStore.flush(state.meta) then
 				if not state.closing then return resume end
 			end
 		end
@@ -480,6 +489,7 @@ local function closePlayer(player)
 		return
 	end
 	state.closing = true
+	if cancelFleetFunding then cancelFleetFunding(state) end
 	buildService.detach(state)
 	if factoryService then factoryService.detach(state) end
 	local metaDone = state.meta == nil
@@ -641,8 +651,10 @@ local function awardTiles(state, count)
 	local shards
 	if state.meta then
 		local session = state.meta
-		shards = Meta.shardsFor(session.record.tiles + session.earned - session.saved, count)
-		state.meta.earned += count
+		if session.record then
+			shards = Meta.shardsFor(session.record.tiles + session.earned - session.saved, count)
+		end
+		session.earned += count
 		syncMeta(state)
 	end
 	local bonus = (Rules.EarlyLoop.tileBonus + effect(state, "tileBonus")) * count
@@ -877,6 +889,10 @@ if metaStation then
 		if not root or not state.meta or state.meta.busy or os.clock() < (state.nextMetaAction or 0)
 			or not World.nearTerminal(metaStation, root.Position, metaStation.MaxActivationDistance + 1) then return end
 		local session = state.meta
+		if not session.record then
+			metaAction:FireClient(player, "error")
+			return
+		end
 		local cost = Meta.actionCost(session.record, action, stat, target)
 		if not cost or cost > session.record.shards + Meta.shardsFor(session.record.tiles, session.earned - session.saved) then
 			return
@@ -939,7 +955,7 @@ local function settleSale(player, state, friendCount)
 end
 
 if fleetEnabled then
-	require(script.Parent.FleetService).start(shared, Fleet, require(shared.Strings).forLocale("zh-cn"), zones[1],
+	cancelFleetFunding = require(script.Parent.FleetService).start(shared, Fleet, require(shared.Strings).forLocale("zh-cn"), zones[1],
 		depot.Parent, Rules, getPilot, function(state, frame, spec, space)
 			local zone = zones[1]
 			if zone.cleaned == #zone.tiles then return 0 end
@@ -970,7 +986,6 @@ if fleetEnabled then
 			notify:FireClient(state.player, playerLocale(state.player)("FLEET UNLOADED  /  +%d CR", income),
 				"sale", income, depot.Parent.Position, friendBonus, dailyBonus)
 		end, function(state, amount)
-			state.credits.Value -= amount
 			analytics.economy(state, "Sink", amount, shop, "FleetContribution")
 		end, FriendBonus.count)
 end
@@ -1097,6 +1112,7 @@ onStation(rebirthStation, function(player, state)
 		return
 	end
 
+	if cancelFleetFunding then cancelFleetFunding(state) end
 	local discardedCredits = state.credits.Value - reset.credits
 	state.credits.Value = reset.credits
 	analytics.economy(state, "Sink", discardedCredits, gameplay, "Rebirth")

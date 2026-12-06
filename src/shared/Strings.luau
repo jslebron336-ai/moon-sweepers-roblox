@@ -1,6 +1,6 @@
 --!strict
 local chinese: { [string]: string } = {
-	["Cargo saved for your next machine of this type this session."] = "货物已暂存，本次游玩中建造同类型设备时会返还。",
+	["Cargo saved for your next machine of this type."] = "货物已暂存，建造同类型设备时会返还。",
 	["Conveyor Belt"] = "传送带",
 	["Belt Splitter"] = "传送带分流器",
 	["Belt Merger"] = "传送带合流器",
@@ -29,6 +29,7 @@ local chinese: { [string]: string } = {
 	["Moves up to %d units per cycle"] = "每周期最多输送 %d 单位",
 	["Aim at the grid or an existing building."] = "瞄准网格或已有建筑。",
 	["[G] Sockets · [Q] Switch · [R] Rotate · [X] Remove"] = "[G] 建造槽 · [Q] 切换 · [R] 旋转 · [X] 拆除",
+	["[↑] Sockets · [→] Switch · [↓] Rotate · [←] Remove · [RT] Place"] = "[↑] 建造槽 · [→] 切换 · [↓] 旋转 · [←] 拆除 · [RT] 放置",
 	["%d / %d power available"] = "可用电力 %d / %d",
 	["Dust %d · Sand %d · Blocks %d"] = "月尘 %d · 精矿砂 %d · 压缩月岩 %d",
 	["%s %d/%d · %d/%d power"] = "%s %d/%d · 电力 %d/%d",

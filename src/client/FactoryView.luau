@@ -1,5 +1,7 @@
+local UserInputService = game:GetService("UserInputService")
 local Style = require(script.Parent.ButtonStyle)
 local Layout = require(script.Parent.MobileActionLayout)
+local FactoryControls = require(script.Parent.FactoryControls)
 local make, rgb, vec = Style.make, Color3.fromRGB, Vector3.new
 local View = {}
 
@@ -89,10 +91,12 @@ function View.mount(player, shared, T, touch, mouse)
 			elseif kind == "Crusher" then T("%d dust → sand · %d power · %d CR each", spec.recipe.Dust, spec.demand, B.values.Sand)
 			elseif kind == "Press" then T("%d dust + %d sand → blocks · %d power · %d CR each", spec.recipe.Dust, spec.recipe.Sand, spec.demand, B.values.Blocks)
 			else T("Moves up to %d units per cycle", B.throughput)
-		status.Text = T(if touch then "Aim at the grid or an existing building." else "[G] Sockets · [Q] Switch · [R] Rotate · [X] Remove")
+		local gamepad = FactoryControls.isGamepad(UserInputService:GetLastInputType().Name)
+		status.Text = T(if gamepad then "[↑] Sockets · [→] Switch · [↓] Rotate · [←] Remove · [RT] Place"
+			elseif touch then "Aim at the grid or an existing building." else "[G] Sockets · [Q] Switch · [R] Rotate · [X] Remove")
 		status.TextColor3 = rgb(230, 243, 255)
 		if not root or not camera or not origin then return end
-		local ray = if touch then camera:ViewportPointToRay(camera.ViewportSize.X / 2, camera.ViewportSize.Y / 2)
+		local ray = if touch or gamepad then camera:ViewportPointToRay(camera.ViewportSize.X / 2, camera.ViewportSize.Y / 2)
 			else mouse.UnitRay
 		if math.abs(ray.Direction.Y) < 0.001 then return end
 		local distance = (origin.Y - ray.Origin.Y) / ray.Direction.Y
@@ -170,12 +174,14 @@ function View.mount(player, shared, T, touch, mouse)
 		if selected then action:FireServer("Place", selected.kind, selected.column, selected.row, selected.rotation) end
 	end
 	local function edit(verb)
-		action:FireServer(verb, target:GetAttribute("Kind"), target:GetAttribute("Column"), target:GetAttribute("Row"), target:GetAttribute("Rotation"))
+		action:FireServer(verb, target:GetAttribute("Kind"), target:GetAttribute("Column"), target:GetAttribute("Row"), target:GetAttribute("Rotation"), target)
 	end
 	function controls.rotate()
+		controls.refresh()
 		if target then edit("Rotate") else rotation = (rotation + 1) % 4 end
 	end
 	function controls.remove()
+		controls.refresh()
 		if target then edit("Remove") end
 	end
 	return controls

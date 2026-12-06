@@ -7,6 +7,7 @@ local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 local Layout = require(script.Parent.MobileActionLayout)
 local Style = require(script.Parent.ButtonStyle)
+local FactoryControls = require(script.Parent.FactoryControls)
 
 local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
@@ -147,11 +148,9 @@ if factory then
 		grid = not grid
 		factory.enable(grid)
 	end })
-	if touch then
-		table.insert(controls, { "Place", nil, function()
-			if grid then factory.place() else place(nearest) end
-		end })
-	end
+	table.insert(controls, { "Place", nil, function()
+		if grid then factory.place() else place(nearest) end
+	end })
 end
 
 local touchGui
@@ -209,20 +208,25 @@ local function equip(tool)
 	for _, control in controls do
 		local title, key, run = table.unpack(control, 1, 3)
 		local id = "MoonBuild" .. title
-		if tool and key then
+		local gamepadKey = factory and FactoryControls.gamepad[title]
+		if tool and (key or gamepadKey) then
+			local keys = {}
+			if key then table.insert(keys, key) end
+			if gamepadKey then table.insert(keys, Enum.KeyCode[gamepadKey]) end
 			ContextActionService:BindAction(id, function(_, input)
 				if input == Enum.UserInputState.Begin then
 					run()
 					refresh()
 				end
 				return Enum.ContextActionResult.Sink
-			end, false, key)
+			end, false, table.unpack(keys))
 		else
 			ContextActionService:UnbindAction(id)
 		end
 	end
 	if tool then
 		activation = tool.Activated:Connect(function()
+			if factory and FactoryControls.isGamepad(UserInputService:GetLastInputType().Name) then return end
 			if grid then
 				if not touch then factory.place() end
 				return

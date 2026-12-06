@@ -3,15 +3,14 @@ local Store = {}
 
 function Store.create(Meta, store, newSessionId, waitForRetry)
 	local records = {}
-	local function load(player)
-		local key = tostring(player.UserId)
+	local function read(key)
 		local ok, raw = true, records[key]
 		if store then ok, raw = pcall(store.GetAsync, store, key) end
-		if not ok then
-			warn("Moon Sweepers: Lunar Meta could not load.")
-			return nil
-		end
-		return { key = key, id = newSessionId(), record = Meta.normalize(raw), earned = 0, saved = 0 }
+		return if ok then Meta.normalize(raw) else nil
+	end
+	local function load(player)
+		local key = tostring(player.UserId)
+		return { key = key, id = newSessionId(), record = read(key), earned = 0, saved = 0 }
 	end
 	local function update(session, transform)
 		if store then return pcall(store.UpdateAsync, store, session.key, transform) end
@@ -31,9 +30,15 @@ function Store.create(Meta, store, newSessionId, waitForRetry)
 	end
 	local function flush(session, action, stat, target)
 		if not session or session.busy or session.closed then return false end
-		if not action and session.earned == session.saved then return true end
+		if action and not session.record then return false end
 		session.busy = true
-		local ok = write(session, session.earned, action, stat, target)
+		local ok
+		if not action and session.earned == session.saved then
+			session.record = session.record or read(session.key)
+			ok = session.record ~= nil
+		else
+			ok = write(session, session.earned, action, stat, target)
+		end
 		session.busy = false
 		return ok
 	end

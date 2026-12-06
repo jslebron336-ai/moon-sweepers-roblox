@@ -44,6 +44,7 @@ function Shortcuts.mount(player, playerGui, T, toggleCamera)
 	make("UICorner", camera, { CornerRadius = UDim.new(0, 8) })
 	make("UITextSizeConstraint", camera, { MaxTextSize = 22 })
 	local function refresh()
+		camera.Visible = player:GetAttribute("MoonFleetVehicle") == nil
 		camera.Text = T("%s [V]", T(if player.CameraMode == Enum.CameraMode.LockFirstPerson then "Third person" else "First person"))
 	end
 	close.Activated:Connect(function()
@@ -63,6 +64,7 @@ function Shortcuts.mount(player, playerGui, T, toggleCamera)
 		end
 	end)
 	player:GetPropertyChangedSignal("CameraMode"):Connect(refresh)
+	player:GetAttributeChangedSignal("MoonFleetVehicle"):Connect(refresh)
 	refresh()
 end
 
