@@ -22,6 +22,10 @@ local selection, rotation = 1, 0
 local hammer, nearest
 local mouse = player:GetMouse()
 local ghost = Instance.new("Part")
+while shared:GetAttribute("MoonFactoryEnabled") == nil do shared:GetAttributeChangedSignal("MoonFactoryEnabled"):Wait() end
+local touch = UserInputService.TouchEnabled
+local factory = if shared:GetAttribute("MoonFactoryEnabled") then require(script.Parent.FactoryView).mount(player, shared, T, touch, mouse) else nil
+local grid = false
 ghost.Name = "Machine preview"
 ghost.Material = Enum.Material.ForceField
 ghost.Anchored = true
@@ -97,7 +101,7 @@ local function refresh()
 		local owner = pad:GetAttribute("OwnerUserId")
 		local zone = Rules.Zones[pad:GetAttribute("Zone")]
 		local gap = root and (root.Position - pad.Position).Magnitude or math.huge
-		local eligible = hammer ~= nil and zone ~= nil and Rules.canEnterZone(toolLevel.Value, zone)
+		local eligible = not grid and hammer ~= nil and zone ~= nil and Rules.canEnterZone(toolLevel.Value, zone)
 		entry.prompt.Enabled = eligible and owner == nil
 		if entry.prompt.Enabled then
 			entry.prompt.ActionText = placeText
@@ -114,13 +118,16 @@ local function refresh()
 	else
 		ghost.Parent = nil
 	end
+	if factory then factory.refresh() end
 end
 
 local controls = {
 	{ "Switch", Enum.KeyCode.Q, function()
+		if grid then factory.switch() return end
 		selection = selection % #Rules.BuildOrder + 1
 	end },
 	{ "Rotate", Enum.KeyCode.R, function()
+		if grid then factory.rotate() return end
 		if nearest and nearest:GetAttribute("OwnerUserId") == player.UserId then
 			send("Rotate", nearest, ((nearest:GetAttribute("Rotation") or 0) + 1) % 4)
 		else
@@ -128,14 +135,27 @@ local controls = {
 		end
 	end },
 	{ "Remove", Enum.KeyCode.X, function()
+		if grid then factory.remove() return end
 		if nearest and nearest:GetAttribute("OwnerUserId") == player.UserId then
 			send("Remove", nearest, 0)
 		end
 	end },
 }
 
+if factory then
+	table.insert(controls, { "Grid", Enum.KeyCode.G, function()
+		grid = not grid
+		factory.enable(grid)
+	end })
+	if touch then
+		table.insert(controls, { "Place", nil, function()
+			if grid then factory.place() else place(nearest) end
+		end })
+	end
+end
+
 local touchGui
-if UserInputService.TouchEnabled then
+if touch then
 	local make = Style.make
 	touchGui = make("ScreenGui", player:WaitForChild("PlayerGui"), {
 		Name = "Lunar Build Controls", ResetOnSpawn = false, Enabled = false, DisplayOrder = 3,
@@ -175,6 +195,10 @@ local function equip(tool)
 		return
 	end
 	hammer = tool
+	if not tool and factory then
+		grid = false
+		factory.enable(false)
+	end
 	if touchGui then
 		touchGui.Enabled = tool ~= nil
 	end
@@ -185,7 +209,7 @@ local function equip(tool)
 	for _, control in controls do
 		local title, key, run = table.unpack(control, 1, 3)
 		local id = "MoonBuild" .. title
-		if tool then
+		if tool and key then
 			ContextActionService:BindAction(id, function(_, input)
 				if input == Enum.UserInputState.Begin then
 					run()
@@ -199,6 +223,10 @@ local function equip(tool)
 	end
 	if tool then
 		activation = tool.Activated:Connect(function()
+			if grid then
+				if not touch then factory.place() end
+				return
+			end
 			local target = mouse.Target
 			if target and pads[target] then
 				place(target)
@@ -238,6 +266,12 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 end)
 
-feedback.OnClientEvent:Connect(function(_, message)
+local function showFeedback(message)
 	StarterGui:SetCore("SendNotification", { Title = T("Build Hammer"), Text = message, Duration = 3 })
-end)
+end
+feedback.OnClientEvent:Connect(function(_, message) showFeedback(message) end)
+if factory then
+	shared:WaitForChild("FactoryFeedback").OnClientEvent:Connect(function(message, ...)
+		showFeedback(T(message, ...))
+	end)
+end
