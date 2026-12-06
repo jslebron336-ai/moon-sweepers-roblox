@@ -11,6 +11,7 @@ local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local config = require(shared:WaitForChild("CameraConfig"))
 local Rules = require(shared:WaitForChild("Rules"))
 local Meta = require(shared:WaitForChild("LunarMeta"))
+local Fleet = require(shared:WaitForChild("Fleet"))
 local SweepPattern = require(shared:WaitForChild("SweepPattern"))
 local T = require(shared:WaitForChild("PlayerLocale"))(player)
 local preference = shared:WaitForChild("CameraPreference")
@@ -93,8 +94,9 @@ local changedLocally = false
 local initialMin = player.CameraMinZoomDistance
 local function setMode(value)
 	mode = value
-	local first = mode == "FirstPerson"
-	player.CameraMinZoomDistance = if first then initialMin else math.clamp(4, initialMin, player.CameraMaxZoomDistance)
+	local driving = player:GetAttribute("MoonFleetVehicle") ~= nil
+	local first = mode == "FirstPerson" and not driving
+	player.CameraMinZoomDistance = if first then initialMin else math.clamp(if driving then Fleet.Balance.cameraDistance else 4, initialMin, player.CameraMaxZoomDistance)
 	player.CameraMode = if first then Enum.CameraMode.LockFirstPerson else Enum.CameraMode.Classic
 	local label = T(if first then "Third person" else "First person")
 	if toggle then
@@ -112,6 +114,7 @@ local function choose(value)
 end
 
 setMode(player:GetAttribute("MoonCameraPreference") or config.DefaultMode)
+player:GetAttributeChangedSignal("MoonFleetVehicle"):Connect(function() setMode(mode) end)
 player:GetAttributeChangedSignal("MoonCameraPreference"):Connect(function()
 	if changedLocally then
 		if player:GetAttribute("MoonCameraPreference") ~= mode then
@@ -188,7 +191,7 @@ local faded = {}
 local castCharacter
 local function protectCamera(camera, character, root)
 	local nearby = {}
-	if mode == "FirstPerson" and camera and root and camera.CameraType == Enum.CameraType.Custom then
+	if mode == "FirstPerson" and not player:GetAttribute("MoonFleetVehicle") and camera and root and camera.CameraType == Enum.CameraType.Custom then
 		if character ~= castCharacter then
 			castCharacter = character
 			worldCast.FilterDescendantsInstances = { character }
@@ -229,7 +232,8 @@ RunService:BindToRenderStep("MoonSweepCamera", Enum.RenderPriority.Camera.Value 
 	local tool = character and character:FindFirstChildOfClass("Tool")
 	local camera = workspace.CurrentCamera
 	protectCamera(camera, character, root)
-	local firstPerson = mode == "FirstPerson" and camera and root and tool
+	local driving = player:GetAttribute("MoonFleetVehicle") ~= nil
+	local firstPerson = not driving and mode == "FirstPerson" and camera and root and tool
 	local sweeping = firstPerson and tool:GetAttribute("MoonSweeper")
 	crosshair.Visible = sweeping == true
 	setTool(if firstPerson and (sweeping or tool:GetAttribute("MoonBuildHammer")) then tool else nil)
@@ -258,6 +262,6 @@ RunService:BindToRenderStep("MoonSweepCamera", Enum.RenderPriority.Camera.Value 
 			aim = Vector2.new(root.Position.X + x, root.Position.Z + z)
 		end
 	end
-	showSweepWidth(root, tool, aim, root and spec)
+	showSweepWidth(root, tool, aim, not driving and root and spec)
 	player:SetAttribute("MoonLocalSweepAim", aim)
 end)

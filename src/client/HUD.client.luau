@@ -191,7 +191,7 @@ local function updateMobile()
 		end
 	end
 	local hasRoom = dust.Value < packCapacity()
-	hud.showMobile(character ~= nil and (not tool or equipped ~= nil), equipped ~= nil, hasRoom, autoSweep,
+	hud.showMobile(not player:GetAttribute("MoonFleetVehicle") and character ~= nil and (not tool or equipped ~= nil), equipped ~= nil, hasRoom, autoSweep,
 		tool ~= nil and tool:GetAttribute("MoonBuildHammer") == true, previewTool)
 end
 
@@ -377,6 +377,7 @@ for _, value in zoneProgress:GetChildren() do
 end
 player:GetAttributeChangedSignal("MoonZoneIndex"):Connect(render)
 player:GetAttributeChangedSignal("MoonMetaEffect_capacity"):Connect(render)
+player:GetAttributeChangedSignal("MoonFleetVehicle"):Connect(updateMobile)
 player:GetAttributeChangedSignal("MoonOnboarding"):Connect(render)
 player:GetAttributeChangedSignal("MoonFreePackUpgrade"):Connect(action)
 player.CharacterAdded:Connect(watchCharacter)
