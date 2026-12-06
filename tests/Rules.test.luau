@@ -16,6 +16,58 @@ local StationLayout = require("../src/shared/StationLayout")
 local MobileActionLayout = require("../src/client/MobileActionLayout")
 local DroneDeployNotice = require("../src/client/DroneDeployNotice")
 local MoonAnalytics = require("../src/server/MoonAnalytics")
+local UpgradeTree = require("../src/shared/UpgradeTree")
+local MoonMapData = require("../src/shared/MoonMapData")
+
+do
+	assert(UpgradeTree.state(2, 2) == "Owned")
+	assert(UpgradeTree.state(2, 3) == "Available")
+	assert(UpgradeTree.state(2, 4) == "Locked")
+	assert(UpgradeTree.price(2, 1, Rules.Packs[2].cost, Rules.EarlyLoop.freePackLevel, true) == 0)
+	assert(UpgradeTree.price(2, 1, Rules.Packs[2].cost, Rules.EarlyLoop.freePackLevel, false) == Rules.Packs[2].cost)
+	assert(UpgradeTree.price(3, 1, Rules.Packs[3].cost, Rules.EarlyLoop.freePackLevel, true) == Rules.Packs[3].cost)
+	local pack = UpgradeTree.comparison(Rules, "storage", 2)[1]
+	assert(string.format(table.unpack(pack)) == "Capacity  2.20 → 4.00 KG")
+	local tool = UpgradeTree.comparison(Rules, "tools", 6, SweepPattern.previewBox)
+	assert(tool[1][2] == Rules.Tools[5].reach and tool[1][3] == Rules.Tools[6].reach)
+	assert(tool[2][2] == Rules.Tools[5].tiles and tool[2][3] == Rules.Tools[6].tiles)
+	assert(tool[3][2] == 0 and tool[3][3] == Rules.Tools[6].speedBonus)
+	assert(tool[4][3] == SweepPattern.previewBox(Rules.Tools[6].pattern, Rules.Tools[6].reach,
+		Rules.Tools[6].spread, Rules.Tools[6].tiles, Rules.TileSize))
+	assert(UpgradeTree.comparison(Rules, "tools", 7, SweepPattern.previewBox)[3][3] == 0)
+	assert(Strings.forLocale("zh-cn")("Buy · %d CR", 40) == "购买 · 40 信用点")
+	print("Moon Sweepers upgrade tree comparisons and prerequisites: all assertions passed")
+end
+
+do
+	local states = MoonMapData.encode({ { original = 4, remaining = 4 }, { original = 4, remaining = 1 },
+		{ original = 3, remaining = 0 } })
+	assert(states == "012")
+	local clean, partial, dirty = MoonMapData.counts(states)
+	assert(clean == 1 and partial == 1 and dirty == 1)
+	for i, zone in Rules.Zones do
+		local x, z = MoonMapData.cellPosition(zone, Rules.TileSize, zone.columns * zone.rows)
+		local expectedX, expectedZ = Rules.buildPosition(i, zone.columns, zone.rows)
+		assert(x == expectedX and z == expectedZ)
+	end
+	local u, v = MoonMapData.project(10, 15, 0, 5, 20, 25)
+	assert(u == 0.5 and v == 0.5)
+	assert(not MoonMapData.project(22, 15, 0, 5, 20, 25))
+	local shortScale = MoonMapData.scale(794, 51, 152, 166, Rules.TileSize)
+	assert(shortScale * Rules.TileSize - 1 >= 2 and shortScale * 166 > 51)
+	assert(MoonMapData.scale(670, 318, 152, 166, Rules.TileSize) == 304 / 166)
+	assert(MoonMapData.sameCrew("moon", "moon") and not MoonMapData.sameCrew("moon", nil))
+	assert(not MoonMapData.sameCrew(nil, nil) and not MoonMapData.sameCrew("moon", "other"))
+	assert(Strings.forLocale("zh-cn")("%d clean · %d dusty", 1, 2) == "1 已清扫 · 2 待清扫")
+	for _, zone in Rules.Zones do
+		assert(Strings.forLocale("zh-cn")(zone.name) ~= zone.name)
+	end
+	local x, y = MobileActionLayout.mapPosition(375)
+	assert(x > 122 and x + 36 < 375 - 113 and y == 105)
+	x, y = MobileActionLayout.mapPosition(540)
+	assert(x > (540 + 328) / 2 and y + 36 < 105)
+	print("Moon Sweepers map grid and crew filtering: all assertions passed")
+end
 
 do
 	local note = { Text = "", TextColor3 = "muted" }
