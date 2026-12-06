@@ -21,6 +21,7 @@ local MoonParty = require(script.Parent.MoonParty)
 local MoonAnalytics = require(script.Parent.MoonAnalytics)
 local LunarMetaStore = require(script.Parent.LunarMetaStore)
 local Fleet = require(shared.Fleet)
+local Factory = require(shared.Factory)
 
 local AUTOSAVE_INTERVAL = 60
 local analytics = MoonAnalytics.start(AnalyticsService, not RunService:IsStudio(), game.PlaceVersion)
@@ -50,6 +51,9 @@ shared:SetAttribute("MoonMetaEnabled", metaEnabled)
 local fleetFlag = workspace:GetAttribute("MoonFleetEnabled")
 local fleetEnabled = fleetFlag == true or (fleetFlag == nil and RunService:IsStudio())
 shared:SetAttribute("MoonFleetEnabled", fleetEnabled)
+local factoryFlag = workspace:GetAttribute("MoonFactoryEnabled")
+local factoryEnabled = factoryFlag == true or (factoryFlag == nil and RunService:IsStudio())
+shared:SetAttribute("MoonFactoryEnabled", factoryEnabled)
 local missions = MissionCalendar.start(shared)
 local zones, depot, toolShop, packShop, rebirthStation, spawn, droneShop, metaStation =
 	World.build(Rules.TileSize, Rules.Zones, Rules.RebirthBonus, metaEnabled)
@@ -82,6 +86,7 @@ local players = {}
 local loading = {}
 local serverClosing = false
 local buildService
+local factoryService
 
 local function effect(state, stat)
 	return if state.meta then Meta.effect(state.meta.record, stat) else 0
@@ -362,6 +367,7 @@ local function addPlayer(player)
 	player:SetAttribute("MoonSlot", slot)
 	player:SetAttribute("MoonCameraPreference", state.cameraMode or CameraConfig.DefaultMode)
 	buildService.attach(state)
+	if factoryService then factoryService.attach(state) end
 	local function updateOnboarding()
 		local builtSweeper = false
 		for _, build in state.builds do
@@ -477,6 +483,7 @@ local function closePlayer(player)
 	end
 	state.closing = true
 	buildService.detach(state)
+	if factoryService then factoryService.detach(state) end
 	local metaDone = state.meta == nil
 	if not metaDone then
 		task.spawn(function()
@@ -750,6 +757,16 @@ end, function(state, zone, stored, kind)
 	state.cargoValue += Rules.sale(amount, zone.definition.dustValue)
 	return left, T(if kind == "Sweeper" then "Collected %d dust from the sweeper." else "Collected %d dust from the catcher.", amount)
 end)
+
+if factoryEnabled then
+	factoryService = require(script.Parent.FactoryService).start(shared, Factory, Rules, depot.Parent, getPilot,
+		require(shared.Strings).forLocale("zh-cn"), function(state, value)
+			state.credits.Value += value
+			analytics.economy(state, "Source", value, gameplay, "FactoryExport")
+		end, function(state, kind, price)
+			analytics.economy(state, "Sink", price, shop, "Factory" .. kind)
+		end)
+end
 
 cameraPreference.OnServerEvent:Connect(function(player, mode)
 	local state = players[player]
@@ -1092,6 +1109,7 @@ onStation(rebirthStation, function(player, state)
 	state.packLevel.Value = reset.packLevel
 	state.rebirths.Value = reset.rebirths
 	buildService.reset(state)
+	if factoryService then factoryService.reset(state) end
 	recallDrone(player)
 	giveSweeper(player, state, player.Character)
 	local bonus = (Rules.rebirthMultiplier(reset.rebirths) - 1) * 100
