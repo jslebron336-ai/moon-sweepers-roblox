@@ -22,6 +22,108 @@ local LunarMeta = require("../src/shared/LunarMeta")
 local LunarMetaStore = require("../src/server/LunarMetaStore")
 local HotbarTools = require("../src/client/HotbarTools")
 local Fleet = require("../src/shared/Fleet")
+local Factory = require("../src/shared/Factory")
+
+do
+	local balance = Factory.Balance
+	local col, row = balance.portColumn, 2
+	local nodes, owner = {}, {}
+	local function add(kind, column, line, rotation, input, other)
+		local build = { zone = 0, kind = kind, column = column, row = line, rotation = rotation }
+		local node = { build = build, owner = other or owner, input = input or {},
+			output = if balance.buildings[kind].recipe then {} else nil }
+		assert(Factory.validBuild(build))
+		nodes[Factory.key(column, line)] = node
+		return node
+	end
+
+	local x, z = Factory.delta(col - 1, row)
+	local snappedColumn, snappedRow = Factory.cell(x + 0.2, z - 0.2)
+	assert(snappedColumn == col - 1 and snappedRow == row)
+	local crusher = add("Crusher", col - 1, row, 1, { Dust = 4 })
+	local press = add("Press", col, row, 2, { Dust = 2 })
+	local belt = add("Belt", col, 1, 2)
+	local farSolar = add("Solar3", balance.columns, balance.rows, 0)
+	assert(#Factory.step(nodes, 0) == 0 and crusher.input.Dust == 4 and crusher.power == 0)
+	local foreign = add("Solar3", col - 1, 1, 0, nil, {})
+	assert(#Factory.step(nodes, 0) == 0 and crusher.power == 0 and foreign.power == 8)
+	local solar = add("Solar3", col - 1, 1, 0)
+	assert(Factory.step(nodes, 0)[1] == nil and crusher.output.Sand == 1 and solar.power == 6 and farSolar.power == 8)
+	Factory.step(nodes, 1)
+	assert(press.input.Sand == 1 and (belt.input.Sand or 0) == 0, "Production and transport each advance one step per tick")
+	Factory.step(nodes, 2)
+	assert(press.input.Sand == 2 and press.input.Dust == 2)
+	Factory.step(nodes, 3)
+	assert(press.output.Blocks == 1 and press.input.Dust == 0 and press.input.Sand == 0)
+	assert(#Factory.step(nodes, 4) == 1 and belt.input.Blocks == 1)
+	local delivery = Factory.step(nodes, 5)
+	assert(#delivery == 1 and not delivery[1].to and delivery[1].material == "Blocks" and belt.input.Blocks == 0)
+	assert(balance.values.Blocks > balance.values.Sand and balance.values.Sand > Rules.Zones[1].dustValue)
+
+	table.clear(nodes)
+	local splitter = add("Splitter", col, 3, 2, { Dust = 3 })
+	local west, north, east = add("Belt", col - 1, 3, 2), add("Belt", col, 2, 2), add("Belt", col + 1, 3, 2)
+	assert(#Factory.step(nodes, 0) == 2 and splitter.input.Dust == 1)
+	Factory.step(nodes, 1)
+	assert(west.input.Dust == 1 and north.input.Dust == 1 and east.input.Dust == 1)
+
+	table.clear(nodes)
+	add("Belt", col - 1, 2, 1, { Dust = 1 })
+	add("Belt", col + 1, 2, 3, { Sand = 1 })
+	local merger = add("Merger", col, 2, 2)
+	local outlet = add("Belt", col, 1, 2)
+	assert(#Factory.step(nodes, 0) == 2 and merger.input.Dust == 1 and merger.input.Sand == 1)
+	assert(#Factory.step(nodes, 1) == 2 and outlet.input.Dust == 1 and outlet.input.Sand == 1)
+	assert(#Factory.step(nodes, 2) == 2 and Factory.quantity(outlet.input) == 0)
+
+	table.clear(nodes)
+	local secondOwner = {}
+	local firstOutlet = add("Belt", col, 1, 2, { Dust = 1 })
+	local secondOutlet = add("Belt", col + 1, 1, 2, { Blocks = 1 }, secondOwner)
+	local thirdBelt = add("Belt", col + 2, 1, 0, { Sand = 1 }, secondOwner)
+	local exports = Factory.step(nodes, 0)
+	assert(#exports == 2 and exports[1].portColumn == col and exports[2].portColumn == col + 1)
+	assert(exports[1].from == firstOutlet and exports[1].from.owner == owner and exports[1].material == "Dust")
+	assert(exports[2].from == secondOutlet and exports[2].from.owner == secondOwner and exports[2].material == "Blocks")
+	assert(thirdBelt.input.Sand == 1, "A belt pointing away from the shared lane cannot export")
+
+	for _, outputBlocked in { false, true } do
+		table.clear(nodes)
+		local panel = add("Solar2", col, 1, 0)
+		local nonProducing = add("Crusher", col - 1, 2, 3, if outputBlocked then { Dust = 2 } else {})
+		if outputBlocked then nonProducing.output.Sand = balance.buildings.Crusher.output end
+		local working = add("Press", col, 2, 1, { Dust = 2, Sand = 2 })
+		Factory.step(nodes, 0)
+		assert(working.made == 1 and working.power == 4 and panel.power == 0 and nonProducing.made == 0)
+	end
+
+	local stock = {}
+	local oldPress = add("Press", col, 2, 2, { Dust = 3, Sand = 2 })
+	oldPress.output.Blocks = balance.buildings.Press.output
+	assert(Factory.salvage(stock, oldPress))
+	assert(Factory.salvage(stock, oldPress))
+	local otherPress = add("Press", col + 1, 2, 2, nil, secondOwner)
+	Factory.restoreCargo({}, otherPress)
+	assert(Factory.quantity(otherPress.input) + Factory.quantity(otherPress.output) == 0)
+	local rebuilt = add("Press", col, 2, 2)
+	Factory.restoreCargo(stock, rebuilt)
+	assert(rebuilt.input.Dust == 6 and rebuilt.input.Sand == 4 and rebuilt.output.Blocks == balance.buildings.Press.output)
+	local rebuiltAgain = add("Press", col - 1, 2, 2)
+	Factory.restoreCargo(stock, rebuiltAgain)
+	assert(Factory.quantity(rebuiltAgain.input) == 0 and rebuiltAgain.output.Blocks == balance.buildings.Press.output and not stock.Press)
+	assert(not Factory.salvage(stock, add("Belt", col, 1, 2)))
+
+	local saved = SaveData.encode(0, 1, 1, "factory", 0, { crusher.build, press.build, solar.build })
+	assert(SaveData.sameBuilds(assert(SaveData.decode(saved, #Rules.Tools, #Rules.Packs, Rules.validSavedBuilds)).builds, saved.builds))
+	assert(not Rules.validSavedBuilds({ crusher.build, crusher.build }))
+	assert(not Factory.validBuild({ zone = 0, kind = "Belt", column = col, row = 0, rotation = 2 }))
+	local zh = Strings.forLocale("zh-cn")
+	for _, kind in balance.order do
+		local name = balance.buildings[kind].name
+		assert(zh(name) ~= name)
+	end
+	print("Moon Sweepers factory snap, routing, solar power, refinery, and layout saves: all assertions passed")
+end
 
 do
 	local push, rover = table.unpack(Fleet.Balance.vehicles)

@@ -40,7 +40,7 @@ function BuildService.giveHammer(state, character)
 	local hammer = Instance.new("Tool")
 	local T = playerLocale(state.player)
 	hammer.Name = T("Build Hammer")
-	hammer.ToolTip = T("Approach a socket to place a machine")
+	hammer.ToolTip = T(if shared:GetAttribute("MoonFactoryEnabled") then "Approach a socket or press G for the factory grid" else "Approach a socket to place a machine")
 	hammer.CanBeDropped = false
 	hammer:SetAttribute("MoonBuildHammer", true)
 	local handle = part(hammer, "Handle", vec(0.25, 1.8, 0.25), rgb(180, 115, 76), Enum.Material.Metal)
@@ -250,7 +250,11 @@ function BuildService.start(shared, rules, zones, getPilot, takeDust, collectCar
 		if verb == "Place" then
 			local build = table.clone(pad.definition)
 			build.kind, build.rotation = kind, rotation
-			local price, reason = rules.buildCost(build, state.toolLevel.Value, state.credits.Value, #state.builds, machine ~= nil, T)
+			local count = 0
+			for _, saved in state.builds do
+				if saved.zone ~= 0 then count += 1 end
+			end
+			local price, reason = rules.buildCost(build, state.toolLevel.Value, state.credits.Value, count, machine ~= nil, T)
 			if not price then
 				feedback:FireClient(player, false, reason)
 				return

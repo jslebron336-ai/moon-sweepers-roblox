@@ -1,4 +1,5 @@
 --!strict
+local Factory = if script then require(script.Parent.Factory) else require("./Factory")
 local Rules = {}
 
 Rules.TileSize = 8
@@ -114,12 +115,20 @@ function Rules.validBuild(build: any): boolean
 end
 
 function Rules.validSavedBuilds(builds: any): boolean
-	if type(builds) ~= "table" or #builds > Rules.BuildLimit then
+	if type(builds) ~= "table" or #builds > Rules.BuildLimit + Factory.Balance.limit then
 		return false
 	end
 	local seen = {}
+	local legacy, factory = 0, 0
 	for index, build in builds do
-		if not integerIn(index, 1, #builds) or not Rules.validBuild(build) then
+		if not integerIn(index, 1, #builds) then
+			return false
+		end
+		if Rules.validBuild(build) then
+			legacy += 1
+		elseif Factory.validBuild(build) then
+			factory += 1
+		else
 			return false
 		end
 		local key = Rules.buildKey(build.zone, build.column, build.row)
@@ -133,7 +142,7 @@ function Rules.validSavedBuilds(builds: any): boolean
 			return false
 		end
 	end
-	return true
+	return legacy <= Rules.BuildLimit and factory <= Factory.Balance.limit
 end
 
 function Rules.buildCost(build: any, toolLevel: number, credits: number, count: number, occupied: boolean, translate: ((string, ...any) -> string)?): (number?, string?)

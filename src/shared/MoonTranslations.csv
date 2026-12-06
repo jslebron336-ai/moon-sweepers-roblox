@@ -1,4 +1,37 @@
 Key,Source,Context,Example,zh-cn
+,Cargo saved for your next machine of this type this session.,,,货物已暂存，本次游玩中建造同类型设备时会返还。
+,Conveyor Belt,,,传送带
+,Belt Splitter,,,传送带分流器
+,Belt Merger,,,传送带合流器
+,Regolith Crusher,,,月壤粉碎机
+,Basalt Block Press,,,玄武岩压块机
+,Scout Solar Panel,,,侦察型太阳能板
+,Horizon Solar Panel,,,地平线太阳能板
+,Helios Solar Array,,,赫利俄斯太阳能阵列
+,Belt In,,,传送带入料口
+,Load Outpost dust,,,装入前哨站月尘
+,Factory accepts Outpost dust only.,,,工厂只接收前哨站月尘。
+,No Outpost dust in your backpack.,,,背包里没有前哨站月尘。
+,Input buffer full.,,,进料仓已满。
+,Loaded %d dust.,,,已装入 %d 单位月尘。
+,Factory building limit reached.,,,已达到工厂建筑上限。
+,Approach a socket or press G for the factory grid,,,靠近建造槽，或按 G 进入工厂网格
+,Grid,,,网格
+,Place,,,放置
+,Dust,,,月尘
+,Sand,,,精矿砂
+,Blocks,,,压缩月岩
+,%d units delivered,,,已交付 %d 单位
+,%d power · %d-tile range,,,%d 电力 · %d 格供电范围
+,%d dust → sand · %d power · %d CR each,,,%d 月尘 → 精矿砂 · 需 %d 电力 · 单价 %d 信用点
+,%d dust + %d sand → blocks · %d power · %d CR each,,,%d 月尘 + %d 精矿砂 → 压缩月岩 · 需 %d 电力 · 单价 %d 信用点
+,Moves up to %d units per cycle,,,每周期最多输送 %d 单位
+,Aim at the grid or an existing building.,,,瞄准网格或已有建筑。
+,[G] Sockets · [Q] Switch · [R] Rotate · [X] Remove,,,[G] 建造槽 · [Q] 切换 · [R] 旋转 · [X] 拆除
+,%d / %d power available,,,可用电力 %d / %d
+,Dust %d · Sand %d · Blocks %d,,,月尘 %d · 精矿砂 %d · 压缩月岩 %d
+,%s %d/%d · %d/%d power,,,%s %d/%d · 电力 %d/%d
+,%d/%d stored · %d sent,,,已存 %d/%d · 已输送 %d
 ,Fleet,,,车队
 ,Pathfinder Push Sweeper,,,探路者手推清扫机
 ,Mare Sweeper Rover,,,月海清扫车
