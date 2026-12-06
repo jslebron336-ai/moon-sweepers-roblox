@@ -56,6 +56,9 @@ do
 	assert(MoonMapData.sameCrew("moon", "moon") and not MoonMapData.sameCrew("moon", nil))
 	assert(not MoonMapData.sameCrew(nil, nil) and not MoonMapData.sameCrew("moon", "other"))
 	assert(Strings.forLocale("zh-cn")("%d clean · %d dusty", 1, 2) == "1 已清扫 · 2 待清扫")
+	for _, zone in Rules.Zones do
+		assert(Strings.forLocale("zh-cn")(zone.name) ~= zone.name)
+	end
 	local x, y = MobileActionLayout.mapPosition(375)
 	assert(x > 122 and x + 36 < 375 - 113 and y == 105)
 	x, y = MobileActionLayout.mapPosition(540)
