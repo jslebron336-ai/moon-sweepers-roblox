@@ -10,6 +10,7 @@ local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local T = require(shared:WaitForChild("PlayerLocale"))(player)
 local Rules = require(shared:WaitForChild("Rules"))
+local Meta = require(shared:WaitForChild("LunarMeta"))
 local Onboarding = require(shared:WaitForChild("Onboarding"))
 local sweep = shared:WaitForChild("Sweep")
 local skipOnboarding = shared:WaitForChild("SkipOnboarding")
@@ -29,6 +30,10 @@ if not dust or not credits then
 end
 local toolLevel = inventory:WaitForChild("ToolLevel")
 local packLevel = inventory:WaitForChild("PackLevel")
+
+local function packCapacity()
+	return Meta.capacity(Rules.Packs[packLevel.Value].capacity, player:GetAttribute("MoonMetaEffect_capacity"))
+end
 
 local touch = UserInputService.TouchEnabled
 local playerGui = player:WaitForChild("PlayerGui")
@@ -71,7 +76,7 @@ local function start(tool)
 	local attempt = sequence
 	task.spawn(function()
 		while activeTool == tool and sequence == attempt do
-			if dust.Value >= Rules.Packs[packLevel.Value].capacity then
+			if dust.Value >= packCapacity() then
 				stop(tool)
 				break
 			end
@@ -138,7 +143,7 @@ end
 
 local function updateObjective()
 	local step = player:GetAttribute("MoonOnboarding")
-	local capacity = Rules.Packs[packLevel.Value].capacity
+	local capacity = packCapacity()
 	local full = dust.Value >= capacity
 	local number, instruction = Onboarding.objective(step, equipped ~= nil, full)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -185,13 +190,13 @@ local function updateMobile()
 			end
 		end
 	end
-	local hasRoom = dust.Value < Rules.Packs[packLevel.Value].capacity
+	local hasRoom = dust.Value < packCapacity()
 	hud.showMobile(character ~= nil and (not tool or equipped ~= nil), equipped ~= nil, hasRoom, autoSweep,
 		tool ~= nil and tool:GetAttribute("MoonBuildHammer") == true, previewTool)
 end
 
 local function render()
-	local capacity = Rules.Packs[packLevel.Value].capacity
+	local capacity = packCapacity()
 	local full = dust.Value >= capacity
 	player:SetAttribute("MoonCargoFull", full)
 	local index = player:GetAttribute("MoonZoneIndex") or 1
@@ -371,6 +376,7 @@ for _, value in zoneProgress:GetChildren() do
 	watchProgress(value)
 end
 player:GetAttributeChangedSignal("MoonZoneIndex"):Connect(render)
+player:GetAttributeChangedSignal("MoonMetaEffect_capacity"):Connect(render)
 player:GetAttributeChangedSignal("MoonOnboarding"):Connect(render)
 player:GetAttributeChangedSignal("MoonFreePackUpgrade"):Connect(action)
 player.CharacterAdded:Connect(watchCharacter)
@@ -387,7 +393,7 @@ sweep.OnClientEvent:Connect(function(position, level)
 	local vacuumActive = equipped and Rules.Tools[toolLevel.Value].pattern == "Pull"
 	fx.sweep(position, if (activeTool or vacuumActive) and level == toolLevel.Value then level else nil)
 end)
-notify.OnClientEvent:Connect(function(message, kind, amount, position, friendBonus, dailyBonus)
+notify.OnClientEvent:Connect(function(message, kind, amount, position, friendBonus, dailyBonus, shards)
 	if kind == "sale" then
 		fx.sale(position)
 		local bonuses = {}
@@ -403,7 +409,7 @@ notify.OnClientEvent:Connect(function(message, kind, amount, position, friendBon
 		fx.sound("upgrade")
 		hud.toast(T("Upgrade installed"), message, View.lilac, "↑")
 	elseif kind == "tile" then
-		hud.tileBonus(amount)
+		hud.tileBonus(amount, shards)
 	elseif kind == "zone" then
 		hud.toast(T("Zone complete"), message, View.amber, "★")
 	else

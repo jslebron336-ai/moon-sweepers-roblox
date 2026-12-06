@@ -10,6 +10,7 @@ local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local config = require(shared:WaitForChild("CameraConfig"))
 local Rules = require(shared:WaitForChild("Rules"))
+local Meta = require(shared:WaitForChild("LunarMeta"))
 local SweepPattern = require(shared:WaitForChild("SweepPattern"))
 local T = require(shared:WaitForChild("PlayerLocale"))(player)
 local preference = shared:WaitForChild("CameraPreference")
@@ -50,9 +51,8 @@ for i = 1, 4 do
 	edges[i] = part
 end
 
-local function showSweepWidth(root, tool, aim)
+local function showSweepWidth(root, tool, aim, spec)
 	local position = root and root.Position
-	local spec = tool and Rules.Tools[tool:GetAttribute("MoonToolLevel") or 1]
 	local zone = Rules.Zones[player:GetAttribute("MoonZoneIndex") or 1]
 	local halfTile = Rules.TileSize / 2
 	local visible = spec and zone and Rules.canEnterZone(tool:GetAttribute("MoonToolLevel") or 1, zone)
@@ -234,6 +234,8 @@ RunService:BindToRenderStep("MoonSweepCamera", Enum.RenderPriority.Camera.Value 
 	crosshair.Visible = sweeping == true
 	setTool(if firstPerson and (sweeping or tool:GetAttribute("MoonBuildHammer")) then tool else nil)
 	local aim
+	local base = tool and Rules.Tools[tool:GetAttribute("MoonToolLevel") or 0]
+	local spec = base and Meta.tool(base, player:GetAttribute("MoonMetaEffect_reach"), player:GetAttribute("MoonMetaEffect_tiles"))
 	if viewmodel then
 		for source in sourceParts do
 			source.LocalTransparencyModifier = 1
@@ -246,9 +248,9 @@ RunService:BindToRenderStep("MoonSweepCamera", Enum.RenderPriority.Camera.Value 
 		viewmodel:PivotTo(camera.CFrame * CFrame.new(inset, -0.56 + bob, -depth)
 			* CFrame.Angles(math.rad(-27 + swing * 7), math.rad(-38 + swing * 10), math.rad(-12)))
 	end
-	if sweeping then
+	if sweeping and spec then
 		local pos, direction = camera.CFrame.Position, camera.CFrame.LookVector
-		local reach = tool:GetAttribute("MoonSweepReach") or 9
+		local reach = spec.reach
 		local surfaceY = Rules.PlayableGroundY + 0.06
 		local point = pos + direction * (if direction.Y < -0.03 then math.max(0, (surfaceY - pos.Y) / direction.Y) else reach)
 		local x, z = config.clampAim(point.X - root.Position.X, point.Z - root.Position.Z, reach)
@@ -256,6 +258,6 @@ RunService:BindToRenderStep("MoonSweepCamera", Enum.RenderPriority.Camera.Value 
 			aim = Vector2.new(root.Position.X + x, root.Position.Z + z)
 		end
 	end
-	showSweepWidth(root, if root and tool and tool:GetAttribute("MoonSweeper") then tool else nil, aim)
+	showSweepWidth(root, tool, aim, root and spec)
 	player:SetAttribute("MoonLocalSweepAim", aim)
 end)

@@ -132,7 +132,8 @@ function View.create(playerGui, touch, player)
 	outline(tileAward, View.ice)
 	local tileAwardText = text(tileAward, 5, 0, 138, 24, "", 13, View.ice, Enum.Font.SourceSansBold)
 	tileAwardText.TextXAlignment = Enum.TextXAlignment.Center
-	local pendingTileBonus, tileSequence = 0, 0
+	new("UITextSizeConstraint", tileAwardText, { MaxTextSize = 13 })
+	local pendingTileBonus, pendingShards, tileSequence = 0, 0, 0
 	zoneHeading.TextScaled = true
 	local progress = text(sector, 7, 5, 89, 29, "", 25, View.ice, Enum.Font.GothamBold)
 	progress.TextXAlignment, zoneHeading.TextXAlignment = Enum.TextXAlignment.Center, Enum.TextXAlignment.Center
@@ -423,16 +424,20 @@ function View.create(playerGui, touch, player)
 				end
 			end)
 		end,
-		tileBonus = function(amount)
+		tileBonus = function(amount, shards)
 			pendingTileBonus += amount
+			pendingShards += shards or 0
 			tileSequence += 1
 			local id = tileSequence
-			tileAwardText.Text = T("Tile clean   +%d CR", pendingTileBonus)
+			tileAwardText.TextScaled = pendingShards > 0
+			tileAwardText.Text = if pendingShards > 0 then T("+%d CR · +%d Shards", pendingTileBonus, pendingShards)
+				else T("Tile clean   +%d CR", pendingTileBonus)
 			tileAward.Visible = true
 			task.delay(2, function()
 				if id == tileSequence then
 					tileAward.Visible = false
 					pendingTileBonus = 0
+					pendingShards = 0
 				end
 			end)
 		end,

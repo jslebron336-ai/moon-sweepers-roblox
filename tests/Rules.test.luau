@@ -18,7 +18,110 @@ local DroneDeployNotice = require("../src/client/DroneDeployNotice")
 local MoonAnalytics = require("../src/server/MoonAnalytics")
 local UpgradeTree = require("../src/shared/UpgradeTree")
 local MoonMapData = require("../src/shared/MoonMapData")
+local LunarMeta = require("../src/shared/LunarMeta")
+local LunarMetaStore = require("../src/server/LunarMetaStore")
 local HotbarTools = require("../src/client/HotbarTools")
+
+do
+	local profile = LunarMeta.normalize(nil)
+	local balance = LunarMeta.Balance
+	assert(#balance.upgrades == 8 and #balance.classes == 10)
+	for _, upgrade in balance.upgrades do
+		assert(#upgrade.costs == 4 and LunarMeta.effect(profile, upgrade.stat) == 0)
+	end
+	LunarMeta.credit(profile, "first moon", 16)
+	LunarMeta.credit(profile, "first moon", 16)
+	LunarMeta.credit(profile, "first moon", 10)
+	LunarMeta.transact(profile, "unlock", "", 2)
+	LunarMeta.transact(profile, "equip", "", 1)
+	assert(profile.shards == 16 and profile.unlocked == 0 and profile.equipped == 0)
+	LunarMeta.transact(profile, "unlock", "", 1)
+	LunarMeta.transact(profile, "unlock", "", 1)
+	assert(profile.shards == 4 and profile.unlocked == 1 and profile.equipped == 1)
+	assert(LunarMeta.capacity(Rules.Packs[1].capacity, LunarMeta.effect(profile, "capacity")) == 23)
+	LunarMeta.transact(profile, "upgrade", "capacity", 1)
+	assert(profile.levels.capacity == nil and profile.shards == 4)
+	LunarMeta.credit(profile, "second moon", 90)
+	LunarMeta.transact(profile, "upgrade", "capacity", 2)
+	LunarMeta.transact(profile, "upgrade", "capacity", 1)
+	assert(profile.shards == 64 and profile.levels.capacity == 1)
+	assert(LunarMeta.capacity(22, LunarMeta.effect(profile, "capacity")) == 25)
+	LunarMeta.transact(profile, "unlock", "", 2)
+	assert(profile.equipped == 2 and LunarMeta.effect(profile, "speed") == 5 and LunarMeta.effect(profile, "capacity") == 10)
+	LunarMeta.transact(profile, "equip", "", 1)
+	assert(profile.shards == 40 and LunarMeta.effect(profile, "capacity") == 15)
+	LunarMeta.transact(profile, "equip", "", 0)
+	assert(profile.unlocked == 2 and LunarMeta.effect(profile, "capacity") == 10)
+	local tool = LunarMeta.tool(Rules.Tools[6], 10, 2)
+	assert(tool.reach == Rules.Tools[6].reach * 1.1 and tool.spread == Rules.Tools[6].spread * 1.1 and tool.tiles == 19)
+	assert(LunarMeta.tool(Rules.Tools[6]) == Rules.Tools[6])
+	local chinese = Strings.forLocale("zh-cn")
+	for _, upgrade in balance.upgrades do
+		assert(chinese(upgrade.name) ~= upgrade.name)
+		assert(LunarMeta.effectText(chinese, upgrade.stat, upgrade.step) ~= string.format(upgrade.format, upgrade.step))
+	end
+	for _, class in balance.classes do assert(chinese(class.title) ~= class.title) end
+	print("Moon Sweepers Lunar Shards and deterministic class progression: all assertions passed")
+end
+
+do
+	local function fixture()
+		local record, calls, serial = nil, 0, 0
+		local failures, delays = {}, {}
+		local function snapshot()
+			if not record then return nil end
+			local copy = table.clone(record)
+			copy.sessions, copy.levels = table.clone(record.sessions), table.clone(record.levels)
+			return copy
+		end
+		local store = {
+			GetAsync = snapshot,
+			UpdateAsync = function(_, _, transform)
+				calls += 1
+				if failures[calls] == "before" then error("throttled before commit") end
+				record = transform(snapshot())
+				if failures[calls] == "after" then error("response lost after commit") end
+				return snapshot()
+			end,
+		}
+		local meta = LunarMetaStore.create(LunarMeta, store, function()
+			serial += 1
+			return tostring(serial)
+		end, function(seconds) table.insert(delays, seconds) end)
+		return meta, failures, delays, function() return calls end
+	end
+
+	local player = { UserId = 7 }
+	local meta, failures, delays, calls = fixture()
+	local session = meta.load(player)
+	session.earned = 5
+	assert(meta.flush(session))
+	session.earned = 12
+	failures[2], failures[3] = "before", "after"
+	assert(meta.close(session))
+	local reloaded = meta.load(player).record
+	assert(reloaded.shards == 12 and reloaded.tiles == 12 and reloaded.sessions[session.id] == nil)
+	assert(calls() == 5 and #delays == 2 and delays[1] == 1 and delays[2] == 2)
+	assert(meta.close(session) and calls() == 5)
+
+	meta, failures, delays, calls = fixture()
+	session = meta.load(player)
+	session.earned = 12
+	failures[1], failures[2], failures[3] = "after", "before", "before"
+	assert(not meta.close(session))
+	assert(calls() == 3 and #delays == 2 and not session.busy and session.saved == 0)
+	reloaded = meta.load(player).record
+	assert(reloaded.shards == 12 and reloaded.tiles == 12 and reloaded.sessions[session.id] == 12)
+
+	meta, failures, delays, calls = fixture()
+	session = meta.load(player)
+	session.earned = 12
+	failures[2] = "before"
+	assert(meta.close(session))
+	reloaded = meta.load(player).record
+	assert(calls() == 2 and #delays == 0 and reloaded.shards == 12 and reloaded.sessions[session.id] == 12)
+	print("Moon Sweepers Lunar Shards exit retries and ambiguous writes: all assertions passed")
+end
 
 do
 	local function signal()
