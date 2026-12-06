@@ -109,6 +109,17 @@ local function capacity(state)
 	return Meta.capacity(Rules.Packs[state.packLevel.Value].capacity, effect(state, "capacity"))
 end
 
+local function setGuideTile(state, tile)
+	state.guideTile = tile
+	state.player:SetAttribute("MoonTileTarget", if tile then tile.position + Vector3.new(0, Rules.PlayableGroundY, 0) else nil)
+	state.player:SetAttribute("MoonTilePercent", if tile then Rules.tilePercent(tile.remaining, tile.original) else nil)
+end
+
+local function retargetGuideTile(state, zone)
+	setGuideTile(state, Onboarding.dirtyTile(zone.tiles, if state.guideTile then state.guideTile.position
+		else shared:GetAttribute("GuideSweep")))
+end
+
 local vec = Vector3.new
 local rgb = Color3.fromRGB
 local plastic = Enum.Material.SmoothPlastic
@@ -364,10 +375,10 @@ local function addPlayer(player)
 				bit32.btest(milestones, Onboarding.DeployedDrone), bit32.btest(milestones, Onboarding.ReachedGlacier),
 				bit32.btest(milestones, Onboarding.CleanedTile),
 				bit32.btest(milestones, Onboarding.SoldDust) or bit32.btest(milestones, MoonAnalytics.stepBit(3)))
-		if step ~= "Tile" then
-			state.guideTile = nil
-			player:SetAttribute("MoonTileTarget", nil)
-			player:SetAttribute("MoonTilePercent", nil)
+		if step == "Tile" and player:GetAttribute("MoonOnboarding") ~= "Tile" then
+			retargetGuideTile(state, zones[1])
+		elseif step ~= "Tile" and state.guideTile then
+			setGuideTile(state, nil)
 		end
 		player:SetAttribute("MoonOnboarding", step)
 	end
@@ -542,6 +553,13 @@ local function restartField(zone)
 	cleanedTiles.Value -= zone.cleaned
 	zone.cleaned = 0
 	zone.progress.Value = 0
+	if zone == zones[1] then
+		for player, state in players do
+			if player:GetAttribute("MoonOnboarding") == "Tile" and not state.guideTile then
+				retargetGuideTile(state, zone)
+			end
+		end
+	end
 	publishMap(zone)
 	broadcast("%s  /  FRESH DUST DETECTED", zone)
 end
@@ -581,16 +599,16 @@ local function updateFieldProgress(zone, cleaned)
 	end
 end
 
-local function clearTileDust(tile, amount)
+local function clearTileDust(zone, tile, amount)
 	tile.remaining = Rules.finishTile(tile.remaining - amount, tile.original)
 	World.paint(tile)
-	for player, state in players do
+	for _, state in players do
 		if state.guideTile == tile then
 			if tile.remaining == 0 then
-				state.guideTile = nil
-				player:SetAttribute("MoonTileTarget", nil)
+				retargetGuideTile(state, zone)
+			else
+				setGuideTile(state, tile)
 			end
-			player:SetAttribute("MoonTilePercent", if tile.remaining > 0 then Rules.tilePercent(tile.remaining, tile.original) else nil)
 		end
 	end
 	return tile.remaining == 0
@@ -653,12 +671,10 @@ local function collectNearby(state, zone, flat, target, sweeper)
 		dust += collected
 		state.cargoValue += Rules.sale(collected, zone.definition.dustValue)
 		firstHit = firstHit or tile.position
-		if clearTileDust(tile, collected) then
+		if clearTileDust(zone, tile, collected) then
 			cleaned += 1
-		elseif state.player:GetAttribute("MoonOnboarding") == "Tile" then
-			state.guideTile = tile
-			state.player:SetAttribute("MoonTilePercent", Rules.tilePercent(tile.remaining, tile.original))
-			state.player:SetAttribute("MoonTileTarget", tile.position + Vector3.new(0, Rules.PlayableGroundY, 0))
+		elseif zone == zones[1] and state.player:GetAttribute("MoonOnboarding") == "Tile" then
+			setGuideTile(state, tile)
 		end
 	end
 	state.dust.Value = dust
@@ -701,7 +717,7 @@ buildService = BuildService.start(shared, Rules, zones, getPilot, function(state
 		return 0
 	end
 	local amount = math.min(space, nearest.remaining)
-	local completed = clearTileDust(nearest, amount)
+	local completed = clearTileDust(zone, nearest, amount)
 	publishMap(zone)
 	zone.contributors[state.player.UserId] = true
 	awardTiles(state, if completed then 1 else 0)

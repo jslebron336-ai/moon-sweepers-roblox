@@ -1,6 +1,7 @@
 local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 local ToolPreview = require(script.Parent.ToolPreview)
+local Tools = require(script.Parent.HotbarTools)
 local MobileHotbar = {}
 local active = Color3.fromRGB(112, 245, 223)
 local idle = Color3.fromRGB(54, 75, 103)
@@ -15,23 +16,10 @@ function MobileHotbar.mount(player, viewport, touch)
 	container.BackgroundTransparency = 1
 	container.Parent = viewport
 
-	local backpack = player:WaitForChild("Backpack")
-	local connections = {}
 	local buttons = {}
-	local function findTool(attribute)
-		local character = player.Character
-		for _, parent in { character or backpack, backpack } do
-			for _, item in parent:GetChildren() do
-				if item:IsA("Tool") and item:GetAttribute(attribute) then
-					return item
-				end
-			end
-		end
-		return nil
-	end
 	local function refresh()
 		for _, entry in buttons do
-			local tool = findTool(entry.attribute)
+			local tool = Tools.find(player, entry.attribute)
 			entry.button.Visible = tool ~= nil
 			entry.showIcon(tool)
 			if tool then
@@ -43,7 +31,7 @@ function MobileHotbar.mount(player, viewport, touch)
 	local function equip(attribute)
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		local tool = findTool(attribute)
+		local tool = Tools.find(player, attribute)
 		if humanoid and tool then
 			if tool.Parent == character then
 				humanoid:UnequipTools()
@@ -52,7 +40,7 @@ function MobileHotbar.mount(player, viewport, touch)
 			end
 		end
 	end
-	for index, attribute in { "MoonSweeper", "MoonBuildHammer" } do
+	for index, attribute in Tools.slots do
 		local button = Instance.new("TextButton")
 		button.Name = attribute
 		button.Position = UDim2.fromOffset((index - 1) * 70, 0)
@@ -79,34 +67,26 @@ function MobileHotbar.mount(player, viewport, touch)
 			equip(attribute)
 		end)
 	end
-	if not touch then
-		UserInputService.InputBegan:Connect(function(input, processed)
-			if not processed then
-				if input.KeyCode == Enum.KeyCode.One then
-					equip("MoonSweeper")
-				elseif input.KeyCode == Enum.KeyCode.Two then
-					equip("MoonBuildHammer")
-				end
-			end
-		end)
-	end
-	local function watch(character)
-		for _, connection in connections do
-			connection:Disconnect()
+	local function showShortcuts(inputType)
+		local controller = inputType.Name:match("^Gamepad") ~= nil
+		for index, entry in buttons do
+			entry.button.Text = if controller then (if index == 1 then "RB" else "") else tostring(index)
 		end
-		connections = {
-			character.ChildAdded:Connect(refresh),
-			character.ChildRemoved:Connect(refresh),
-		}
-		refresh()
 	end
-	backpack.ChildAdded:Connect(refresh)
-	backpack.ChildRemoved:Connect(refresh)
-	player.CharacterAdded:Connect(watch)
-	if player.Character then
-		watch(player.Character)
-	end
-	refresh()
+	UserInputService.LastInputTypeChanged:Connect(showShortcuts)
+	showShortcuts(UserInputService:GetLastInputType())
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if processed then return end
+		if input.KeyCode == Enum.KeyCode.ButtonR1 then
+			local nextTool = Tools.cycle(player)
+			if nextTool then equip(nextTool) end
+		elseif not touch and input.KeyCode == Enum.KeyCode.One then
+			equip("MoonSweeper")
+		elseif not touch and input.KeyCode == Enum.KeyCode.Two then
+			equip("MoonBuildHammer")
+		end
+	end)
+	Tools.watch(player, refresh)
 end
 
 return MobileHotbar

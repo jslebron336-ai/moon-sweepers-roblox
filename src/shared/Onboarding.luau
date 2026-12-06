@@ -57,4 +57,20 @@ function Onboarding.waypointStep(step: string?, full: boolean?, shopTarget: stri
 	return if full then "Sell" else shopTarget or step
 end
 
+type GuideTile = { remaining: number, original: number, position: Vector3 }
+
+function Onboarding.dirtyTile(tiles: {GuideTile}, origin: Vector3): GuideTile?
+	local closest, distance = nil, math.huge
+	for _, tile in tiles do
+		if tile.remaining > 0 then
+			local dx, dz = tile.position.X - origin.X, tile.position.Z - origin.Z
+			local gap = dx * dx + dz * dz
+			if gap < distance then
+				closest, distance = tile, gap
+			end
+		end
+	end
+	return closest
+end
+
 return Onboarding
