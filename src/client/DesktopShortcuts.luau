@@ -1,4 +1,6 @@
 local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
+local ContextActionService = game:GetService("ContextActionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Dock = require(script.Parent.ActionDock)
 local make = require(script.Parent.ButtonStyle).make
@@ -24,6 +26,7 @@ function Shortcuts.mount(player, playerGui, T, toggleCamera)
 	local panel = make("Frame", shade, {
 		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(440, 388), BackgroundColor3 = navy,
+		SelectionGroup = true,
 	})
 	make("UICorner", panel, { CornerRadius = UDim.new(0, 14) })
 	make("UIStroke", panel, { Color = cyan, Transparency = 0.3 })
@@ -57,12 +60,14 @@ function Shortcuts.mount(player, playerGui, T, toggleCamera)
 	local hint = label(panel, "TextLabel", T("Auto hides the line at tool level 3."), 30, 173, 380, 24)
 	make("UITextSizeConstraint", hint, { MaxTextSize = 17 })
 
+	local adjustSlider = {}
 	local function slider(channel, y)
 		local attribute = "Moon" .. channel .. "Volume"
 		local value = label(panel, "TextLabel", "", 30, y, 380, 20)
 		value.TextXAlignment = Enum.TextXAlignment.Left
 		make("UITextSizeConstraint", value, { MaxTextSize = 18 })
 		local hit = label(panel, "TextButton", "", 30, y + 16, 380, 34)
+		hit.Selectable = true
 		local track = make("Frame", hit, {
 			Size = UDim2.new(1, -16, 0, 6), Position = UDim2.new(0, 8, 0.5, -3),
 			BackgroundColor3 = Color3.fromRGB(57, 77, 104), BorderSizePixel = 0,
@@ -102,6 +107,15 @@ function Shortcuts.mount(player, playerGui, T, toggleCamera)
 				remote:FireServer(channel, current)
 			end
 		end)
+		adjustSlider[hit] = function(direction)
+			if drag or player:GetAttribute(attribute) == nil then return end
+			local volume = Settings.stepVolume(current, direction)
+			if volume ~= current then
+				draw(volume)
+				Audio[channel].Volume = volume / 100
+				remote:FireServer(channel, volume)
+			end
+		end
 		local function sync()
 			if not drag then draw(Settings.volume(player:GetAttribute(attribute))) end
 		end
@@ -110,6 +124,32 @@ function Shortcuts.mount(player, playerGui, T, toggleCamera)
 	end
 	slider("Music", 203)
 	slider("SFX", 255)
+	local controllerAction = "MoonAdjustVolume"
+	local previousSelection
+	screen:GetPropertyChangedSignal("Enabled"):Connect(function()
+		if screen.Enabled then
+			local inputType = UserInputService:GetLastInputType()
+			if inputType.Name:match("^Gamepad") then
+				previousSelection = GuiService.SelectedObject
+				GuiService.SelectedObject = if camera.Visible then camera else guide
+			end
+			ContextActionService:BindActionAtPriority(controllerAction, function(_, inputState, input)
+				local adjust = adjustSlider[GuiService.SelectedObject]
+				if not adjust then return Enum.ContextActionResult.Pass end
+				if inputState == Enum.UserInputState.Begin then
+					adjust(if input.KeyCode == Enum.KeyCode.DPadLeft then -1 else 1)
+				end
+				return Enum.ContextActionResult.Sink
+			end, false, Enum.ContextActionPriority.High.Value + 1, Enum.KeyCode.DPadLeft, Enum.KeyCode.DPadRight)
+		else
+			ContextActionService:UnbindAction(controllerAction)
+			local selected = GuiService.SelectedObject
+			if selected and selected:IsDescendantOf(panel) then
+				GuiService.SelectedObject = if previousSelection and previousSelection.Parent then previousSelection else nil
+			end
+			previousSelection = nil
+		end
+	end)
 
 	local rescue = label(panel, "TextButton", "", 30, 314, 380, 48)
 	rescue.BackgroundColor3, rescue.BackgroundTransparency, rescue.TextColor3 = cyan, 0, navy

@@ -146,7 +146,6 @@ local function updateObjective()
 	local full = dust.Value >= capacity
 	local number, instruction = Onboarding.objective(step, equipped ~= nil, full)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	local _, target = Navigation.waypoint(player, step, false)
 	local _, objectiveTarget = Navigation.target(player, if number then step else nil)
 	local distance = if root and objectiveTarget then T("%d m", Navigation.distance(root.Position, objectiveTarget)) else ""
 	local title = if step == "Tile" then T(instruction, Rules.EarlyLoop.tileBonus, player:GetAttribute("MoonTilePercent") or 0)
@@ -156,7 +155,9 @@ local function updateObjective()
 	if unlocked then
 		local zone = Rules.Zones[unlocked]
 		number, title, subtext = 8, T("New zone: %s", T(zone.name)), T(if zone.gateX < 0 then "West airlock" else "East airlock")
-		distance = if target and root then T("%d m", Navigation.distance(root.Position, target)) else ""
+		local _, zoneTarget = Navigation.waypoint(player, step, false)
+		objectiveTarget = zoneTarget
+		distance = if objectiveTarget and root then T("%d m", Navigation.distance(root.Position, objectiveTarget)) else ""
 	elseif number and step ~= "Archive" and step ~= "Rebirth" and (player:GetAttribute("MoonShards") or 0) > 0
 		and player:GetAttribute("MoonArchiveIntroSeen") == false then
 		subtext = T("Spend Shards at 07 Archive")
@@ -176,7 +177,7 @@ local function updateObjective()
 		end
 		local markers = {}
 		for index, waypoint in { { "Depot", depot }, { "Fleet bays", Navigation.fleetBay(from) },
-			{ "Upgrades", shared:GetAttribute("GuideUpgrade") }, { "Objective", target } } do
+			{ "Upgrades", shared:GetAttribute("GuideUpgrade") }, { "Objective", objectiveTarget } } do
 			local name, point = table.unpack(waypoint)
 			if point then
 				markers[index] = { T(name), T("%d m", Navigation.distance(from, point)), turnTo(point) }

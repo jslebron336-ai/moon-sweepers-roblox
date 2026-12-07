@@ -12,6 +12,10 @@ function Settings.volume(value: any): number
 	return if Settings.validVolume(value) then value else Settings.defaultVolume
 end
 
+function Settings.stepVolume(volume: number, direction: number): number
+	return math.clamp(volume + direction * 5, 0, 100)
+end
+
 function Settings.cooldownRemaining(deadline: number?, now: number): number
 	return math.max(0, math.ceil((deadline or now) - now))
 end

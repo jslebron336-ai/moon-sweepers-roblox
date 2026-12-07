@@ -266,10 +266,6 @@ function View.create(playerGui, touch, player)
 	local function fit()
 		local size = viewport.AbsoluteSize
 		local factor = if touch then math.clamp(size.Y / 460, 0.68, 1) else 1
-		local bannerScale = math.clamp((size.X - 20) / 328, 0.55, 1)
-		objectiveScale.Scale = bannerScale
-		compassScale.Scale = bannerScale
-		objective.Position = UDim2.new(0.5, 0, 0, 12 + 51 * bannerScale)
 		hudScale.Scale = factor
 		card.Position = if touch then pos(10, MobileActionLayout.statsTop(size.X)) else UDim2.new(0, 10, 1, -154)
 		sector.Position = UDim2.new(1, -10, 0, if size.X < 570 then MobileActionLayout.narrowHudTop else 8)
@@ -297,11 +293,34 @@ function View.create(playerGui, touch, player)
 				end
 			end
 		end
-		restingScale = math.min(restingScale, maxWidth / 184)
+		local actionX = stackX
+		local fullOffset = if action.Visible then MobileActionLayout.cargoPillOffset else 0
+		local compact = touch and size.Y < size.X and (action.Visible or fullPill.Visible)
+		local actionBottom = size.Y - clearance
+		local fullWidth = math.min(MobileActionLayout.cargoPillWidth, maxWidth)
+		local actionWidth = maxWidth
+		if compact and action.Visible and fullPill.Visible and stackX == size.X / 2 then
+			local stackedTop = actionBottom - fullOffset - MobileActionLayout.cargoPillHeight
+			local sideWidth = size.X - 10 - (stackX + fullWidth / 2 + 8)
+			if sideWidth >= 130 and MobileActionLayout.bannerScale(size.X, stackedTop, objective.Visible) < 0.65 then
+				actionWidth = math.min(actionWidth, sideWidth)
+				actionX = size.X - 10 - math.min(184 * restingScale, actionWidth) / 2
+				fullOffset = 0
+			end
+		end
+		restingScale = math.min(restingScale, actionWidth / 184)
+		local stackTop = if compact then math.min(
+			if action.Visible then actionBottom - 42 * restingScale else math.huge,
+			if fullPill.Visible then actionBottom - fullOffset - MobileActionLayout.cargoPillHeight else math.huge
+		) else nil
+		local bannerScale = MobileActionLayout.bannerScale(size.X, stackTop, objective.Visible)
+		objectiveScale.Scale = bannerScale
+		compassScale.Scale = bannerScale
+		objective.Position = UDim2.new(0.5, 0, 0, 12 + 51 * bannerScale)
 		actionScale.Scale = restingScale
-		action.Position = UDim2.new(0, stackX, 1, -clearance)
-		fullPill.Position = UDim2.new(0, stackX, 1, -clearance - (if action.Visible then MobileActionLayout.cargoPillOffset else 0))
-		fullPill.Size = pos(math.min(MobileActionLayout.cargoPillWidth, maxWidth), MobileActionLayout.cargoPillHeight)
+		action.Position = UDim2.new(0, actionX, 1, -clearance)
+		fullPill.Position = UDim2.new(0, stackX, 1, -clearance - fullOffset)
+		fullPill.Size = pos(fullWidth, MobileActionLayout.cargoPillHeight)
 		toast.Position = UDim2.new(0.5, 0, 1, -clearance - (if fullPill.Visible and action.Visible then 81 else 41))
 		toastScale = math.min(1, (size.X - 18) / 304)
 		toastMotion.Scale = math.max(0.3, toastScale)

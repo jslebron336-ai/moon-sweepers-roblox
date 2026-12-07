@@ -648,6 +648,13 @@ do
 		local statsScale = MobileActionLayout.statsScale(width, height, 9, 316)
 		assert(math.round(9 + 316 * statsScale) <= dockLeft - 12)
 		local stackClearance = MobileActionLayout.promptClearance(width, 206, bottom, sweepRight, sweepSize, autoRight, autoSize)
+		if width == 568 then
+			local promptTop = height - stackClearance - 42
+			local headerScale = MobileActionLayout.bannerScale(width, promptTop, true)
+			assert(12 + (51 + 62) * headerScale + 5 <= promptTop + 0.001,
+				"Short landscape keeps the objective above the station prompt")
+			assert(headerScale < MobileActionLayout.bannerScale(width, nil, true))
+		end
 		for _, button in { { sweepRight, sweepSize }, { autoRight, autoSize } } do
 			assert(width / 2 + 103 <= button[1] - button[2] or width / 2 - 103 >= button[1]
 				or stackClearance >= bottom + button[2] + 8)
@@ -939,6 +946,8 @@ do
 		assert(MissionSettings.volume(invalid) == 100)
 	end
 	local expires = 10 + MissionSettings.safeGroundCooldown
+	assert(MissionSettings.stepVolume(50, -1) == 45 and MissionSettings.stepVolume(50, 1) == 55)
+	assert(MissionSettings.stepVolume(2, -1) == 0 and MissionSettings.stepVolume(98, 1) == 100)
 	assert(MissionSettings.cooldownRemaining(nil, 10) == 0 and MissionSettings.cooldownRemaining(expires, 10) == 60)
 	assert(MissionSettings.cooldownRemaining(expires, 69.9) == 1 and MissionSettings.cooldownRemaining(expires, 70) == 0)
 	print("Moon Sweepers volume save round trip and safe-ground cooldown: all assertions passed")
