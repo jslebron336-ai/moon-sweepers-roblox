@@ -671,8 +671,16 @@ do
 		local clearance = MobileActionLayout.promptClearance(500, 206, bottom, right, sweepSize, autoRight, autoSize)
 		local stackTop = 237 - clearance - MobileActionLayout.cargoPillOffset - MobileActionLayout.cargoPillHeight
 		local scale, objectiveHeight, headerBottom = MobileActionLayout.bannerScale(500, stackTop, true)
-		assert(stackTop == 17 and scale >= 0.58 and objectiveHeight == 30 and headerBottom > stackTop,
+		assert(stackTop == 17 and scale > 0 and objectiveHeight == 30 and headerBottom > stackTop,
 			"Full cargo and a station at 500×237 keep a compact header and require reflow")
+	end
+	do
+		local width, height = 440, 220
+		local clearance = MobileActionLayout.promptClearance(width, 206, 76, 0, 0, 0, 0, true)
+		local stationTop = height - clearance - 42
+		local scale, _, headerBottom, inline = MobileActionLayout.bannerScale(width, stationTop, true)
+		assert(inline and scale >= 0.6 and headerBottom <= stationTop + 0.001,
+			"Inline header keeps the station prompt above the hammer row on very short landscape")
 	end
 	assert(MobileActionLayout.promptClearance(830, 184, 76, 610, 88, 490, 63) == 147)
 	assert(MobileActionLayout.promptClearance(830, 184, 76, 610, 88, 490, 0) == 75)

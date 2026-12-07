@@ -302,8 +302,8 @@ function View.create(playerGui, touch, player)
 		if compact and action.Visible and fullPill.Visible and stackX == size.X / 2 then
 			local stackedTop = actionBottom - fullOffset - MobileActionLayout.cargoPillHeight
 			local sideWidth = size.X - 10 - (stackX + fullWidth / 2 + 8)
-			local stackedScale, _, stackedHeader = MobileActionLayout.bannerScale(size.X, stackedTop, objective.Visible)
-			if sideWidth >= 96 and (stackedScale < 0.65 or stackedHeader > stackedTop) then
+			local stackedScale = MobileActionLayout.bannerScale(size.X, stackedTop, objective.Visible)
+			if sideWidth >= 96 and stackedScale < 0.65 then
 				actionWidth = math.min(actionWidth, sideWidth)
 				actionX = size.X - 10 - math.min(184 * restingScale, actionWidth) / 2
 				fullOffset = 0
@@ -314,8 +314,7 @@ function View.create(playerGui, touch, player)
 			if action.Visible then actionBottom - 42 * restingScale else math.huge,
 			if fullPill.Visible then actionBottom - fullOffset - MobileActionLayout.cargoPillHeight else math.huge
 		) else nil
-		local bannerScale, objectiveHeight, headerBottom = MobileActionLayout.bannerScale(size.X, stackTop, objective.Visible)
-		if stackTop and stackTop < headerBottom then clearance -= headerBottom - stackTop end
+		local bannerScale, objectiveHeight, _, inline = MobileActionLayout.bannerScale(size.X, stackTop, objective.Visible)
 		local condensed = objectiveHeight < 62
 		objective.Size = pos(328, objectiveHeight)
 		objectiveIcon.Visible, stepLabel.Visible = not condensed, not condensed
@@ -327,7 +326,10 @@ function View.create(playerGui, touch, player)
 			if condensed then pos(53, 26) else pos(53, 40)
 		objectiveScale.Scale = bannerScale
 		compassScale.Scale = bannerScale
-		objective.Position = UDim2.new(0.5, 0, 0, 12 + 51 * bannerScale)
+		local headerOffset = 164 * bannerScale + 4
+		compass.Position = UDim2.new(0.5, if inline then -headerOffset else 0, 0, 5)
+		objective.Position = if inline then UDim2.new(0.5, headerOffset, 0, 5)
+			else UDim2.new(0.5, 0, 0, 12 + 51 * bannerScale)
 		actionScale.Scale = restingScale
 		action.Position = UDim2.new(0, actionX, 1, -clearance)
 		fullPill.Position = UDim2.new(0, stackX, 1, -clearance - fullOffset)
