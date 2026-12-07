@@ -54,8 +54,9 @@ function Onboarding.objective(step: unknown, equipped: boolean, full: boolean): 
 	return nil, nil
 end
 
-function Onboarding.waypointStep(step: string?, full: boolean?, shopTarget: string?, hasReturnAirlock: boolean?): string?
-	if hasReturnAirlock and (shopTarget or full or step == "Backpack" or step == "Tile") then
+function Onboarding.waypointStep(step: string?, full: boolean?, shopTarget: string?, hasReturnAirlock: boolean?, ignoreShop: boolean?): string?
+	if ignoreShop then shopTarget = nil end
+	if hasReturnAirlock and (shopTarget or full or step == "Backpack" or step == "Tile" or step == "Archive" or step == "Rebirth") then
 		return "Return"
 	end
 	return if full then "Sell" else shopTarget or step
