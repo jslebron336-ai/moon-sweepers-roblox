@@ -24,6 +24,7 @@ export type Profile = {
 	factorySalvage: { [string]: Cargo },
 	guidance: Guidance.Preferences,
 	moon: Moon.Snapshot?,
+	moonEpoch: number?,
 	runUpgrades: { [string]: number },
 }
 
@@ -32,7 +33,7 @@ function SaveData.copyBuild(build: Build): Build
 		cargo = if build.zone == 0 then Factory.copyCargo(build.kind, build.cargo, false) else nil }
 end
 
-function SaveData.encode(credits: number, toolLevel: number, packLevel: number, revision: string, rebirths: number?, builds: { Build }?, cameraMode: string?, onboardingSkipped: boolean?, onboardingMilestones: number?, factorySalvage: any?, guidance: any?, moon: Moon.Snapshot?, runUpgrades: any?): Profile
+function SaveData.encode(credits: number, toolLevel: number, packLevel: number, revision: string, rebirths: number?, builds: { Build }?, cameraMode: string?, onboardingSkipped: boolean?, onboardingMilestones: number?, factorySalvage: any?, guidance: any?, moon: Moon.Snapshot?, moonEpoch: number?, runUpgrades: any?): Profile
 	local placements = {}
 	if builds then
 		for _, build in builds do
@@ -53,6 +54,7 @@ function SaveData.encode(credits: number, toolLevel: number, packLevel: number, 
 		factorySalvage = Factory.copySalvage(factorySalvage),
 		guidance = Guidance.preferences(guidance),
 		moon = if moon then table.clone(moon) else nil,
+		moonEpoch = moonEpoch,
 		runUpgrades = Tree.levels(runUpgrades),
 	}
 end
@@ -92,7 +94,8 @@ function SaveData.decode(raw: any, maxToolLevel: number, maxPackLevel: number, v
 	return SaveData.encode(raw.credits, math.min(raw.toolLevel, maxToolLevel), math.min(raw.packLevel, maxPackLevel),
 		raw.revision, rebirths, builds, if validCameraMode and validCameraMode(raw.cameraMode) then raw.cameraMode else nil,
 		raw.onboardingSkipped == true, if isIntegerInRange(raw.onboardingMilestones, 0, 2047) then raw.onboardingMilestones else 0,
-		raw.factorySalvage, raw.guidance, moon, if raw.version >= 7 then raw.runUpgrades else nil)
+		raw.factorySalvage, raw.guidance, moon, if isIntegerInRange(raw.moonEpoch, 1, MAX_SAFE_INTEGER) then raw.moonEpoch else nil,
+		if raw.version >= 7 then raw.runUpgrades else nil)
 end
 
 function SaveData.sameSalvage(left: { [string]: Cargo }, right: { [string]: Cargo }): boolean

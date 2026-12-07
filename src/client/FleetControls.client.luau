@@ -14,6 +14,19 @@ local T = require(shared:WaitForChild("PlayerLocale"))(player)
 local Style = require(script.Parent.ButtonStyle)
 local View = require(script.Parent.FleetView)
 local make = Style.make
+local personal = shared:WaitForChild("RequestPersonalPathfinder")
+local depot = fleet:WaitForChild("Fleet unloading pad")
+local request = make("ProximityPrompt", depot, {
+	ActionText = T("Drive personal Pathfinder"), ObjectText = T("Head Start"), MaxActivationDistance = balance.unloadRadius,
+	KeyboardKeyCode = Enum.KeyCode.G, GamepadKeyCode = Enum.KeyCode.ButtonX, RequiresLineOfSight = false,
+})
+request.Triggered:Connect(function() personal:FireServer() end)
+local function refreshPersonal()
+	request.Enabled = player:GetAttribute("MoonPass_headStart") == true and not player:GetAttribute("MoonFleetVehicle")
+end
+player:GetAttributeChangedSignal("MoonPass_headStart"):Connect(refreshPersonal)
+player:GetAttributeChangedSignal("MoonFleetVehicle"):Connect(refreshPersonal)
+refreshPersonal()
 local gui = make("ScreenGui", player:WaitForChild("PlayerGui"), {
 	Name = "Fleet Driving", ResetOnSpawn = false, DisplayOrder = 6, ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets,
 	Enabled = false,
@@ -127,7 +140,9 @@ while gui.Parent do
 		for _, spec in balance.vehicles do
 			if spec.id == id then
 				name.Text = T(spec.name)
-				cargo.Text = T("Hopper %.2f / %.2f kg", (fleet[spec.id]:GetAttribute("Hopper") or 0) * rules.DustKgPerUnit,
+				local bay = if player:GetAttribute("MoonFleetPersonal") then fleet:FindFirstChild("PersonalPathfinder_" .. player.UserId)
+					else fleet:FindFirstChild(spec.id)
+				cargo.Text = T("Hopper %.2f / %.2f kg", (bay and bay:GetAttribute("Hopper") or 0) * rules.DustKgPerUnit,
 					spec.hopper * rules.DustKgPerUnit)
 				break
 			end

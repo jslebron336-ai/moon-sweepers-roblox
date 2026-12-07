@@ -74,6 +74,10 @@ function Tree.comparison(rules, branch, tier, previewBox)
 	}
 end
 
+function Tree.walkSpeedFactor(level, metaBonus, passFactor)
+	return (1 + (metaBonus + Tree.bonus("speed", level)) / 100) * passFactor
+end
+
 function Tree.openSelection(rows, step, routedRow, routedTier)
 	if routedRow then return routedRow, routedTier end
 	local row = rows[if step == "Backpack" then "storage" else "tools"]

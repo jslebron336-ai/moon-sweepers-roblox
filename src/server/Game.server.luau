@@ -5,6 +5,8 @@ local RunService = game:GetService("RunService")
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local Rules = require(shared.Rules)
 local UpgradeTree = require(shared.UpgradeTree)
+local Passes = require(shared.Passes)
+local PassService = require(script.Parent.PassService)
 local CameraConfig = require(shared.CameraConfig)
 local SweepPattern = require(shared.SweepPattern)
 local Onboarding = require(shared.Onboarding)
@@ -104,6 +106,17 @@ local serverClosing = false
 local buildService
 local factoryService
 local cancelFleetFunding
+local autoSellCargo
+
+local function passFactor(state, key)
+	return if state.player:GetAttribute("MoonPass_" .. key) then Passes.multiplier(key) else 1
+end
+
+local function earnCredits(state, amount)
+	local income = amount * passFactor(state, "cash")
+	state.credits.Value += income
+	return income
+end
 
 local function effect(state, stat)
 	return if state.meta and state.meta.record then Meta.effect(state.meta.record, stat) else 0
@@ -130,13 +143,14 @@ end
 local function applyWalkSpeed(state)
 	local humanoid = state.humanoid
 	if humanoid then
-		local bonus = state.baseSpeed * (Meta.factor(effect(state, "speed") + runBonus(state, "speed")) - 1)
+		local bonus = state.baseSpeed * (UpgradeTree.walkSpeedFactor(state.runUpgrades.speed, effect(state, "speed"), passFactor(state, "legs")) - 1)
 		humanoid.WalkSpeed += bonus - state.walkSpeedBonus
 		state.walkSpeedBonus = bonus
 	end
 end
 
 local function capacity(state)
+	if state.player:GetAttribute("MoonInfiniteCanister") then return math.huge end
 	return Meta.capacity(Rules.Packs[state.packLevel.Value].capacity, effect(state, "capacity"))
 end
 
@@ -384,10 +398,19 @@ local function addPlayer(player)
 		packLevel = create("IntValue", "PackLevel", inventory, profile and profile.packLevel or 1),
 		lastSweep = -math.huge,
 		session = session,
+		moonEpoch = profile and profile.moonEpoch,
+		moonSlot = if hostId == player.UserId then slot else nil,
 		meta = meta,
 	}
 	players[player] = state
 	for id, level in state.runUpgrades do player:SetAttribute("MoonRunUpgrade_" .. id, level) end
+	player:GetAttributeChangedSignal("MoonPass_legs"):Connect(function() applyWalkSpeed(state) end)
+	player:GetAttributeChangedSignal("MoonPass_autoSell"):Connect(function()
+		if autoSellCargo then autoSellCargo(state) end
+	end)
+	PassService.attach(player, state.moonSlot, state.moonEpoch or 0, function()
+		notify:FireClient(player, playerLocale(player)("Your one-moon credit applied. Storage is now unlimited."), "moonCredit")
+	end)
 	if hostId == player.UserId then
 		moonOwner = state
 		shared:SetAttribute("MoonHost", hostId)
@@ -486,7 +509,7 @@ local function saveProgress(state)
 		end
 		return ProgressStore.save(state.session, FleetFunding.savedCredits(state), state.toolLevel.Value, state.packLevel.Value,
 			state.rebirths.Value, state.builds, state.cameraMode, state.onboardingSkipped == true, state.onboardingMilestones,
-			state.factorySalvage, state.guidance, moon, state.runUpgrades)
+			state.factorySalvage, state.guidance, moon, state.moonEpoch, state.runUpgrades)
 	end
 	local result = saveSnapshot()
 	if result == "behind" then
@@ -494,7 +517,12 @@ local function saveProgress(state)
 	end
 	if result == "conflict" then
 		state.session = nil
-		if state == moonOwner then shared:SetAttribute("MoonReady", false) end
+		if state == moonOwner then
+			shared:SetAttribute("MoonReady", false)
+			PassService.nextMoon(state.player, nil)
+		end
+	elseif result == "saved" and state == moonOwner then
+		PassService.nextMoon(state.player, state.moonSlot, state.moonEpoch or 0)
 	end
 	state.saving = false
 	return result
@@ -539,6 +567,7 @@ local function closePlayer(player)
 		return
 	end
 	state.closing = true
+	PassService.detach(player)
 	if state == moonOwner then shared:SetAttribute("MoonReady", false) end
 	if cancelFleetFunding then cancelFleetFunding(state) end
 	buildService.detach(state)
@@ -650,6 +679,11 @@ freshMoon.OnServerEvent:Connect(function(player)
 		or (MoonParty.reserved and (state ~= moonOwner or state.saving)) then
 		return
 	end
+	if state == moonOwner then
+		if not PassService.canReset(player) then return end
+		state.moonEpoch = (state.moonEpoch or 0) + 1
+		PassService.nextMoon(player, nil)
+	end
 	applyMoon(nil)
 	if state == moonOwner then saveProgress(state) end
 end)
@@ -675,20 +709,20 @@ local function updateFieldProgress(zone, cleaned)
 			local reward = Rules.zoneCompletionReward(zone.definition)
 			for player, state in players do
 				if not state.closing and not state.traveling and zone.contributors[player.UserId] then
-					state.credits.Value += reward
-					analytics.economy(state, "Source", reward, gameplay, "ZoneCompletion")
+					local income = earnCredits(state, reward)
+					analytics.economy(state, "Source", income, gameplay, "ZoneCompletion")
 					analytics.event(player, "zone_cleaned", zone.index)
 					local T = playerLocale(player)
-					notify:FireClient(player, T("%s cleaned  /  +%d CR", T(zone.definition.name:upper()), reward), "zone")
+					notify:FireClient(player, T("%s cleaned  /  +%d CR", T(zone.definition.name:upper()), income), "zone")
 				end
 			end
 			table.clear(zone.contributors)
 		end
 		if cleanedTiles.Value == totalTiles then
+			local reward
 			if moonOwner then
 				local state = moonOwner
-				local reward = Moon.completionReward
-				state.credits.Value += reward
+				reward = earnCredits(state, Moon.completionReward)
 				analytics.economy(state, "Source", reward, gameplay, "MoonCompletion")
 				task.defer(function()
 					if not state.closing and not state.traveling and not state.saving and state.session then
@@ -698,7 +732,7 @@ local function updateFieldProgress(zone, cleaned)
 			end
 			for player in players do
 				local T = playerLocale(player)
-				local message = if moonOwner and moonOwner.player == player then T("Moon complete! +%d CR", Moon.completionReward)
+				local message = if moonOwner and moonOwner.player == player then T("Moon complete! +%d CR", reward)
 					else T("Moon complete!")
 				notify:FireClient(player, message, "moon")
 			end
@@ -734,8 +768,7 @@ local function awardTiles(state, count)
 		session.earned += count
 		syncMeta(state)
 	end
-	local bonus = (Rules.EarlyLoop.tileBonus + effect(state, "tileBonus") + runBonus(state, "tileBonus")) * count
-	state.credits.Value += bonus
+	local bonus = earnCredits(state, (Rules.EarlyLoop.tileBonus + effect(state, "tileBonus") + runBonus(state, "tileBonus")) * count)
 	analytics.economy(state, "Source", bonus, gameplay, "TileCompletion")
 	if player:GetAttribute("MoonOnboarding") == "Tile" then
 		state.markOnboarding(Onboarding.CleanedTile)
@@ -793,6 +826,7 @@ local function collectNearby(state, zone, flat, target, sweeper, width)
 		if state.funnel then
 			state.funnel(2)
 		end
+		if autoSellCargo then autoSellCargo(state) end
 	end
 	awardTiles(state, cleaned)
 	updateFieldProgress(zone, cleaned)
@@ -842,13 +876,14 @@ end, function(state, zone, stored, kind)
 	end
 	state.dust.Value = cargo
 	state.cargoValue += Rules.sale(amount, zone.definition.dustValue)
+	if autoSellCargo then autoSellCargo(state) end
 	return left, T(if kind == "Sweeper" then "Collected %d dust from the sweeper." else "Collected %d dust from the catcher.", amount)
 end)
 
 if factoryEnabled then
 	factoryService = require(script.Parent.FactoryService).start(shared, Factory, Rules, getPilot,
 		require(shared.Strings).forLocale("zh-cn"), function(state, value)
-			state.credits.Value += value
+			value = earnCredits(state, value)
 			analytics.economy(state, "Source", value, gameplay, "FactoryExport")
 		end, function(state, kind, price)
 			analytics.economy(state, "Sink", price, shop, "Factory" .. kind)
@@ -1045,20 +1080,21 @@ for _, zone in zones do
 	end
 end
 
-local function shipmentPayout(state, cargoValue, friendCount)
+local function shipmentPayout(state, cargoValue, friendCount, carry)
 	local dailyBonus = missions.saleBonus(state.player)
-	local income = Rules.salePayout(cargoValue, state.rebirths.Value, friendCount, dailyBonus)
-	return Meta.capacity(income, effect(state, "payout") + runBonus(state, "payout")), Rules.friendBonusPercent(friendCount), dailyBonus
+	local income = Rules.salePayout(cargoValue, state.rebirths.Value, friendCount, dailyBonus, effect(state, "payout") + runBonus(state, "payout"), carry)
+	return income, Rules.friendBonusPercent(friendCount), dailyBonus
 end
 
-local function settleSale(player, state, friendCount)
+local function settleSale(player, state, friendCount, automatic)
 	local T = playerLocale(player)
-	local income, friendBonus, dailyBonus = shipmentPayout(state, state.cargoValue, friendCount)
+	if automatic and not state.autoSaleCarry then state.autoSaleCarry = {} end
+	local income, friendBonus, dailyBonus = shipmentPayout(state, state.cargoValue, friendCount, if automatic then state.autoSaleCarry else nil)
 	state.cargoValue = 0
 	state.dust.Value = 0
-	state.credits.Value += income
+	income = earnCredits(state, income)
 	state.markOnboarding(Onboarding.SoldDust)
-	analytics.economy(state, "Source", income, gameplay, "DepotSale")
+	analytics.economy(state, "Source", income, gameplay, if automatic then "SweepAutoSale" else "DepotSale")
 	if state.funnel then
 		state.funnel(3)
 	end
@@ -1069,7 +1105,20 @@ local function settleSale(player, state, friendCount)
 	if dailyBonus > 0 then
 		message ..= T("  /  DAILY BONUS +%d%%", dailyBonus)
 	end
-	notify:FireClient(player, message, "sale", income, depot.Parent.Position, friendBonus, dailyBonus)
+	notify:FireClient(player, message, if automatic then "autoSale" else "sale", income, depot.Parent.Position, friendBonus, dailyBonus)
+end
+
+autoSellCargo = function(state)
+	if not state.player:GetAttribute("MoonPass_autoSell") or state.dust.Value <= 0 or state.checkingSale then return end
+	task.defer(function()
+		DepotSale.try(state, function()
+			return players[state.player] == state and not state.closing and not state.traveling and state.dust.Value > 0
+		end, function()
+			return FriendBonus.count(state.player)
+		end, function(friendCount)
+			settleSale(state.player, state, friendCount, true)
+		end)
+	end)
 end
 
 if fleetEnabled then
@@ -1100,7 +1149,7 @@ if fleetEnabled then
 			return amount
 		end, function(state, amount, friendCount)
 			local income, friendBonus, dailyBonus = shipmentPayout(state, Rules.sale(amount, zones[1].definition.dustValue), friendCount)
-			state.credits.Value += income
+			income = earnCredits(state, income)
 			analytics.economy(state, "Source", income, gameplay, "FleetUnload")
 			notify:FireClient(state.player, playerLocale(state.player)("FLEET UNLOADED  /  +%d CR", income),
 				"sale", income, depot.Parent.Position, friendBonus, dailyBonus)
@@ -1263,6 +1312,7 @@ onStation(rebirthStation, function(player, state)
 	analytics.event(player, "rebirth_completed", reset.rebirths)
 	state.dust.Value = reset.dust
 	state.cargoValue = reset.cargoValue
+	state.autoSaleCarry = nil
 	state.toolLevel.Value = reset.toolLevel
 	state.packLevel.Value = reset.packLevel
 	state.runUpgrades = UpgradeTree.levels()

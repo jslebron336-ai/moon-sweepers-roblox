@@ -84,6 +84,7 @@ fit()
 label(card, 16, 12, 265, 20, T("LUNAR OUTPOST / COSMETICS"), 11, cyan, true)
 label(card, 16, 32, 265, 32, T("Lunar Outfitters"), 25, white, true)
 local close = button(card, 310, 14, 52, 48, "×")
+local passes = button(card, 197, 15, 106, 30, T("Game Passes"))
 close.TextSize = 25
 close.Modal = true
 
@@ -250,6 +251,10 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, who)
 end)
 close.Activated:Connect(function()
 	setOpen(false)
+end)
+passes.Activated:Connect(function()
+	setOpen(false)
+	player:SetAttribute("MoonOpenPasses", os.clock())
 end)
 player.CharacterAdded:Connect(function()
 	setOpen(false)
