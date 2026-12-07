@@ -11,7 +11,7 @@ function RegolithTrail.style(remaining, original, tileSize, variation)
 end
 
 function RegolithTrail.dustTransparency(remaining, original)
-	return 1 - 0.46 * math.clamp(remaining / original, 0, 1)
+	return 1 - 0.79 * math.clamp(remaining / original, 0, 1)
 end
 
 return RegolithTrail

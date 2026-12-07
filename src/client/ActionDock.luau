@@ -1,4 +1,5 @@
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 local MobileActionLayout = require(script.Parent.MobileActionLayout)
 local Style = require(script.Parent.ButtonStyle)
 local Dock = {}
@@ -36,6 +37,15 @@ local function drawIcon(parent, kind)
 		block(9, 7, 16, 21, violet, 3)
 		block(13, 6, 8, 6, Style.ink, 3)
 		block(12, 20, 10, 4, white, 2)
+	elseif kind == "map" then
+		block(5, 9, 8, 17, cyan, 2, -12)
+		block(13, 8, 8, 17, white, 2, 10)
+		block(21, 7, 8, 17, cyan, 2, -12)
+	elseif kind == "settings" then
+		for row = 0, 2 do
+			block(5, 8 + row * 8, 24, 2, cyan, 1)
+			block(10 + row % 2 * 10, 5 + row * 8, 5, 8, white, 2)
+		end
 	elseif kind == "camera" then
 		block(10, 7, 12, 8, amber, 3)
 		block(4, 11, 26, 16, white, 4)
@@ -51,7 +61,7 @@ local function drawIcon(parent, kind)
 	end
 end
 
-function Dock.add(playerGui, order, kind, title, tint)
+function Dock.add(playerGui, order, kind, title, tint, key)
 	if not panel then
 		local screen = make("ScreenGui", playerGui, {
 			Name = "Lunar Action Dock", ResetOnSpawn = false, DisplayOrder = 7,
@@ -61,27 +71,50 @@ function Dock.add(playerGui, order, kind, title, tint)
 	end
 
 	local isShop = kind == "shop"
+	local desktop = not UserInputService.TouchEnabled
+	local shortcut = desktop and key ~= nil
+	local labeled = isShop or shortcut
 	local button = make("TextButton", panel, {
 		Name = title, LayoutOrder = order,
 		Text = "", BorderSizePixel = 0, BackgroundColor3 = tint,
 	})
 	local function fit()
 		local columns, size, top = MobileActionLayout.launcher(panel.AbsoluteSize.X)
+		if desktop then
+			button.Size = if labeled then UDim2.fromOffset(112, 44) else UDim2.fromOffset(44, 44)
+			button.Position = if isShop then UDim2.fromOffset(10, top)
+				elseif shortcut then UDim2.fromOffset(10, top + (if kind == "map" then 49 else 98))
+				else UDim2.fromOffset(10 + (order - 1) % 4 * 49, top + 147)
+			return
+		end
 		button.Size = if isShop then UDim2.fromOffset(112, 44) else UDim2.fromOffset(size, size)
 		button.Position = if isShop then UDim2.fromOffset(10, top)
+			elseif kind == "map" then UDim2.fromOffset(MobileActionLayout.mapPosition(panel.AbsoluteSize.X))
 			else UDim2.fromOffset(10 + (order - 1) % columns * (size + 5), top + 49 + math.floor((order - 1) / columns) * (size + 5))
 	end
 	panel:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 	fit()
 	local body = Style.face(button, UDim.new(0, 10), false, true)
 	local icon = make("Frame", body, {
-		AnchorPoint = if isShop then Vector2.new(0, 0.5) else Vector2.new(0.5, 0.5),
-		Position = UDim2.new(if isShop then 0 else 0.5, if isShop then 6 else 0, 0.5, -2),
+		AnchorPoint = if labeled then Vector2.new(0, 0.5) else Vector2.new(0.5, 0.5),
+		Position = UDim2.new(if labeled then 0 else 0.5, if labeled then 6 else 0, 0.5, -2),
 		Size = UDim2.fromOffset(34, 34), BackgroundColor3 = Style.ink, BorderSizePixel = 0,
 	})
 	make("UICorner", icon, { CornerRadius = UDim.new(0, 8) })
 	drawIcon(icon, kind)
-	if isShop then
+	if shortcut then
+		local label = make("TextLabel", body, {
+			Position = UDim2.fromOffset(44, 0), Size = UDim2.fromOffset(44, 39),
+			Text = title, TextColor3 = Style.ink, TextScaled = true,
+			Font = Enum.Font.SourceSansBold, BackgroundTransparency = 1, TextXAlignment = Enum.TextXAlignment.Left,
+		})
+		make("UITextSizeConstraint", label, { MaxTextSize = 17 })
+		make("TextLabel", body, {
+			Position = UDim2.fromOffset(88, 0), Size = UDim2.fromOffset(22, 39),
+			Text = "[" .. key .. "]", TextColor3 = Style.ink, TextSize = 14,
+			Font = Enum.Font.SourceSansBold, BackgroundTransparency = 1,
+		})
+	elseif isShop then
 		make("TextLabel", body, {
 			Position = UDim2.fromOffset(45, 0), Size = UDim2.fromOffset(62, 39),
 			Text = title, TextColor3 = Style.ink, TextSize = 17,

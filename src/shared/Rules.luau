@@ -1,4 +1,5 @@
 --!strict
+local Factory = if script then require(script.Parent.Factory) else require("./Factory")
 local Rules = {}
 
 Rules.TileSize = 8
@@ -8,6 +9,19 @@ Rules.DepotAutoSellRadius = 8
 Rules.PlayableGroundY = 2
 Rules.DustKgPerUnit = 0.1
 Rules.MetresPerStud = 0.28
+Rules.EarlyLoop = table.freeze({ tileSnapPercent = 95, tileBonus = 4, freePackLevel = 2 })
+
+function Rules.finishTile(remaining: number, original: number): number
+	return if (original - remaining) * 100 >= original * Rules.EarlyLoop.tileSnapPercent then 0 else remaining
+end
+
+function Rules.tilePercent(remaining: number, original: number): number
+	return math.floor((original - remaining) * 100 / original)
+end
+
+function Rules.freePackUpgrade(toolLevel: number, packLevel: number, rebirths: number, skipped: boolean?): boolean
+	return not skipped and rebirths == 0 and toolLevel > 1 and packLevel + 1 == Rules.EarlyLoop.freePackLevel
+end
 
 function Rules.zoneCompletionReward(zone: { dustValue: number }): number
 	return 10 * zone.dustValue
@@ -101,12 +115,20 @@ function Rules.validBuild(build: any): boolean
 end
 
 function Rules.validSavedBuilds(builds: any): boolean
-	if type(builds) ~= "table" or #builds > Rules.BuildLimit then
+	if type(builds) ~= "table" or #builds > Rules.BuildLimit + Factory.Balance.limit then
 		return false
 	end
 	local seen = {}
+	local legacy, factory = 0, 0
 	for index, build in builds do
-		if not integerIn(index, 1, #builds) or not Rules.validBuild(build) then
+		if not integerIn(index, 1, #builds) then
+			return false
+		end
+		if Rules.validBuild(build) then
+			legacy += 1
+		elseif Factory.validBuild(build) then
+			factory += 1
+		else
 			return false
 		end
 		local key = Rules.buildKey(build.zone, build.column, build.row)
@@ -120,7 +142,7 @@ function Rules.validSavedBuilds(builds: any): boolean
 			return false
 		end
 	end
-	return true
+	return legacy <= Rules.BuildLimit and factory <= Factory.Balance.limit
 end
 
 function Rules.buildCost(build: any, toolLevel: number, credits: number, count: number, occupied: boolean, translate: ((string, ...any) -> string)?): (number?, string?)
@@ -164,8 +186,9 @@ function Rules.friendBonusPercent(friendCount: number): number
 	return math.clamp(friendCount, 0, 3) * 10
 end
 
-function Rules.salePayout(cargoValue: number, rebirths: number, friendCount: number): number
-	return math.floor(cargoValue * Rules.rebirthMultiplier(rebirths) * (100 + Rules.friendBonusPercent(friendCount)) / 100)
+function Rules.salePayout(cargoValue: number, rebirths: number, friendCount: number, dailyBonus: number?): number
+	local income = math.floor(cargoValue * Rules.rebirthMultiplier(rebirths) * (100 + Rules.friendBonusPercent(friendCount)) / 100)
+	return income + math.floor(income * (dailyBonus or 0) / 100)
 end
 
 type RebirthReset = {

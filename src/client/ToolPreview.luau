@@ -36,10 +36,8 @@ function ToolPreview.icon(parent, position, size)
 	camera.FieldOfView = 32
 	camera.Parent = view
 	view.CurrentCamera = camera
-	local displayed, model
-	return function(tool)
-		if displayed == tool then return end
-		displayed = tool
+	local displayed, model, childAdded
+	local function render(tool)
 		if model then model:Destroy() end
 		model = ToolPreview.model(tool)
 		if model then
@@ -50,6 +48,22 @@ function ToolPreview.icon(parent, position, size)
 				* CFrame.Angles(0, 0, math.rad(-15))
 			model.Parent = view
 		end
+	end
+	return function(tool)
+		if displayed == tool then return end
+		displayed = tool
+		if childAdded then
+			childAdded:Disconnect()
+			childAdded = nil
+		end
+		if tool then
+			childAdded = tool.ChildAdded:Connect(function(child)
+				if child:IsA("BasePart") and displayed == tool then
+					render(tool)
+				end
+			end)
+		end
+		render(tool)
 	end
 end
 

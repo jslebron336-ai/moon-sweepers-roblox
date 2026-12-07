@@ -16,6 +16,466 @@ local StationLayout = require("../src/shared/StationLayout")
 local MobileActionLayout = require("../src/client/MobileActionLayout")
 local DroneDeployNotice = require("../src/client/DroneDeployNotice")
 local MoonAnalytics = require("../src/server/MoonAnalytics")
+local UpgradeTree = require("../src/shared/UpgradeTree")
+local MoonMapData = require("../src/shared/MoonMapData")
+local LunarMeta = require("../src/shared/LunarMeta")
+local LunarMetaStore = require("../src/server/LunarMetaStore")
+local HotbarTools = require("../src/client/HotbarTools")
+local Fleet = require("../src/shared/Fleet")
+local Factory = require("../src/shared/Factory")
+local FeatureFlags = require("../src/server/FeatureFlags")
+local FleetFunding = require("../src/server/FleetFunding")
+local FactoryControls = require("../src/client/FactoryControls")
+
+do
+	assert(FeatureFlags.enabled(nil), "An unset flag must enable the feature in Studio and live")
+	assert(FeatureFlags.enabled(true))
+	assert(not FeatureFlags.enabled(false), "Explicit false must remain a kill switch")
+	print("Moon Sweepers feature defaults and kill switches: all assertions passed")
+end
+
+do
+	local balance = Factory.Balance
+	local col, row = balance.portColumn, 2
+	local nodes, owner = {}, {}
+	local function add(kind, column, line, rotation, input, other)
+		local build = { zone = 0, kind = kind, column = column, row = line, rotation = rotation }
+		local node = { build = build, owner = other or owner, input = input or {},
+			output = if balance.buildings[kind].recipe then {} else nil }
+		assert(Factory.validBuild(build))
+		nodes[Factory.key(column, line)] = node
+		return node
+	end
+
+	local x, z = Factory.delta(col - 1, row)
+	local snappedColumn, snappedRow = Factory.cell(x + 0.2, z - 0.2)
+	assert(snappedColumn == col - 1 and snappedRow == row)
+	local crusher = add("Crusher", col - 1, row, 1, { Dust = 4 })
+	local press = add("Press", col, row, 2, { Dust = 2 })
+	local belt = add("Belt", col, 1, 2)
+	local farSolar = add("Solar3", balance.columns, balance.rows, 0)
+	assert(#Factory.step(nodes, 0) == 0 and crusher.input.Dust == 4 and crusher.power == 0)
+	local foreign = add("Solar3", col - 1, 1, 0, nil, {})
+	assert(#Factory.step(nodes, 0) == 0 and crusher.power == 0 and foreign.power == 8)
+	local solar = add("Solar3", col - 1, 1, 0)
+	assert(Factory.step(nodes, 0)[1] == nil and crusher.output.Sand == 1 and solar.power == 6 and farSolar.power == 8)
+	Factory.step(nodes, 1)
+	assert(press.input.Sand == 1 and (belt.input.Sand or 0) == 0, "Production and transport each advance one step per tick")
+	Factory.step(nodes, 2)
+	assert(press.input.Sand == 2 and press.input.Dust == 2)
+	Factory.step(nodes, 3)
+	assert(press.output.Blocks == 1 and press.input.Dust == 0 and press.input.Sand == 0)
+	assert(#Factory.step(nodes, 4) == 1 and belt.input.Blocks == 1)
+	local delivery = Factory.step(nodes, 5)
+	assert(#delivery == 1 and not delivery[1].to and delivery[1].material == "Blocks" and belt.input.Blocks == 0)
+	assert(balance.values.Blocks > balance.values.Sand and balance.values.Sand > Rules.Zones[1].dustValue)
+
+	table.clear(nodes)
+	local splitter = add("Splitter", col, 3, 2, { Dust = 3 })
+	local west, north, east = add("Belt", col - 1, 3, 2), add("Belt", col, 2, 2), add("Belt", col + 1, 3, 2)
+	assert(#Factory.step(nodes, 0) == 2 and splitter.input.Dust == 1)
+	Factory.step(nodes, 1)
+	assert(west.input.Dust == 1 and north.input.Dust == 1 and east.input.Dust == 1)
+
+	table.clear(nodes)
+	add("Belt", col - 1, 2, 1, { Dust = 1 })
+	add("Belt", col + 1, 2, 3, { Sand = 1 })
+	local merger = add("Merger", col, 2, 2)
+	local outlet = add("Belt", col, 1, 2)
+	assert(#Factory.step(nodes, 0) == 2 and merger.input.Dust == 1 and merger.input.Sand == 1)
+	assert(#Factory.step(nodes, 1) == 2 and outlet.input.Dust == 1 and outlet.input.Sand == 1)
+	assert(#Factory.step(nodes, 2) == 2 and Factory.quantity(outlet.input) == 0)
+
+	table.clear(nodes)
+	local secondOwner = {}
+	local firstOutlet = add("Belt", col, 1, 2, { Dust = 1 })
+	local secondOutlet = add("Belt", col + 1, 1, 2, { Blocks = 1 }, secondOwner)
+	local thirdBelt = add("Belt", col + 2, 1, 0, { Sand = 1 }, secondOwner)
+	local exports = Factory.step(nodes, 0)
+	assert(#exports == 2 and exports[1].portColumn == col and exports[2].portColumn == col + 1)
+	assert(exports[1].from == firstOutlet and exports[1].from.owner == owner and exports[1].material == "Dust")
+	assert(exports[2].from == secondOutlet and exports[2].from.owner == secondOwner and exports[2].material == "Blocks")
+	assert(thirdBelt.input.Sand == 1, "A belt pointing away from the shared lane cannot export")
+
+	for _, outputBlocked in { false, true } do
+		table.clear(nodes)
+		local panel = add("Solar2", col, 1, 0)
+		local nonProducing = add("Crusher", col - 1, 2, 3, if outputBlocked then { Dust = 2 } else {})
+		if outputBlocked then nonProducing.output.Sand = balance.buildings.Crusher.output end
+		local working = add("Press", col, 2, 1, { Dust = 2, Sand = 2 })
+		Factory.step(nodes, 0)
+		assert(working.made == 1 and working.power == 4 and panel.power == 0 and nonProducing.made == 0)
+	end
+
+	local stock = {}
+	local oldPress = add("Press", col, 2, 2, { Dust = 3, Sand = 2 })
+	oldPress.output.Blocks = balance.buildings.Press.output
+	assert(Factory.salvage(stock, oldPress))
+	assert(Factory.salvage(stock, oldPress))
+	local otherPress = add("Press", col + 1, 2, 2, nil, secondOwner)
+	Factory.restoreCargo({}, otherPress)
+	assert(Factory.quantity(otherPress.input) + Factory.quantity(otherPress.output) == 0)
+	local rebuilt = add("Press", col, 2, 2)
+	Factory.restoreCargo(stock, rebuilt)
+	assert(rebuilt.input.Dust == 6 and rebuilt.input.Sand == 4 and rebuilt.output.Blocks == balance.buildings.Press.output)
+	local rebuiltAgain = add("Press", col - 1, 2, 2)
+	Factory.restoreCargo(stock, rebuiltAgain)
+	assert(Factory.quantity(rebuiltAgain.input) == 0 and rebuiltAgain.output.Blocks == balance.buildings.Press.output and not stock.Press)
+	assert(not Factory.salvage(stock, add("Belt", col, 1, 2)))
+
+	local saved = SaveData.encode(0, 1, 1, "factory", 0, { crusher.build, press.build, solar.build })
+	assert(SaveData.sameBuilds(assert(SaveData.decode(saved, #Rules.Tools, #Rules.Packs, Rules.validSavedBuilds)).builds, saved.builds))
+	assert(not Rules.validSavedBuilds({ crusher.build, crusher.build }))
+	assert(not Factory.validBuild({ zone = 0, kind = "Belt", column = col, row = 0, rotation = 2 }))
+	local zh = Strings.forLocale("zh-cn")
+	for _, kind in balance.order do
+		local name = balance.buildings[kind].name
+		assert(zh(name) ~= name)
+	end
+	print("Moon Sweepers factory snap, routing, solar power, refinery, and layout saves: all assertions passed")
+end
+
+do
+	local build = { kind = "Press", zone = 0, column = 2, row = 3, rotation = 1,
+		cargo = { input = { Dust = 4, Sand = 2 }, output = { Blocks = 3 } } }
+	local salvaged = { Press = { input = { Dust = 12 }, output = { Blocks = 9 } } }
+	local pending = SaveData.encode(0, 1, 1, "cargo", 0, { build }, nil, false, 0, salvaged)
+	build.cargo.input.Dust = 5
+	salvaged.Press.output.Blocks = 0
+	assert(not SaveData.sameBuilds(pending.builds, { build }))
+	assert(not SaveData.sameSalvage(pending.factorySalvage, salvaged))
+	local rejoined = assert(SaveData.decode(pending, #Rules.Tools, #Rules.Packs, Rules.validSavedBuilds))
+	local copied = SaveData.copyBuild(rejoined.builds[1])
+	assert(copied.cargo.input.Dust == 4 and copied.cargo.input.Sand == 2 and copied.cargo.output.Blocks == 3)
+	local stock = Factory.copySalvage(rejoined.factorySalvage)
+	local node = { build = copied, input = copied.cargo.input, output = copied.cargo.output }
+	Factory.restoreCargo(stock, node)
+	assert(node.input.Dust == 6 and node.output.Blocks == 8 and stock.Press.output.Blocks == 4)
+	assert(rejoined.builds[1].cargo.output.Blocks == 3 and rejoined.factorySalvage.Press.output.Blocks == 9)
+
+	local owner, oldModel, newModel = {}, {}, {}
+	node.owner, node.model = owner, newModel
+	assert(not Factory.canEdit(node, owner, oldModel), "A stale edit must not affect a replacement at the same cell")
+	assert(not Factory.canEdit(node, {}, newModel) and not Factory.canEdit(nil, owner, newModel))
+	assert(Factory.canEdit(node, owner, newModel))
+	local keys = FactoryControls.gamepad
+	assert(keys.Grid == "DPadUp" and keys.Place == "ButtonR2" and keys.Switch ~= keys.Rotate and keys.Rotate ~= keys.Remove)
+	assert(FactoryControls.isGamepad("Gamepad1") and not FactoryControls.isGamepad("MouseMovement"))
+	print("Moon Sweepers factory cargo on rejoin, stale edit targets, and controller bindings: all assertions passed")
+end
+
+do
+	local push, rover = table.unpack(Fleet.Balance.vehicles)
+	assert(Fleet.contribution(80, 0, push.price) == Fleet.Balance.contribution)
+	assert(Fleet.contribution(13, 50, push.price) == 13)
+	assert(Fleet.contribution(80, push.price - 8, push.price) == 8)
+	assert(Fleet.contribution(80, push.price, push.price) == 0)
+	assert(Fleet.contribution(0, 0, push.price) == 0)
+	assert(Fleet.status(push.price - 1, push.price) == "Funding")
+	assert(Fleet.status(push.price, push.price) == "Parked")
+	assert(Fleet.status(push.price, push.price, "Pilot") == "Driving")
+	assert(Fleet.containsTile(push.width, push.depth, push.width / 2, -push.depth / 2))
+	assert(not Fleet.containsTile(push.width, push.depth, -push.width / 2 - 0.1, 0))
+	assert(not Fleet.containsTile(push.width, push.depth, 0, push.depth / 2 + 0.1))
+	assert(rover.width > push.width and rover.hopper > push.hopper and rover.speed > push.speed)
+	local reverse, right = Fleet.inputs(-1, 1)
+	assert(reverse == -1 and right == 1)
+	assert(Fleet.inputs(1, 0 / 0) == nil and Fleet.inputs("1", 0) == nil)
+	local zh = Strings.forLocale("zh-cn")
+	assert(zh(push.name) ~= push.name and zh(rover.name) ~= rover.name and zh("Parked") ~= "Parked")
+	print("Moon Sweepers fleet funding, sweep footprints and drive input: all assertions passed")
+end
+
+do
+	local first, second = { credits = { Value = 105 } }, { credits = { Value = 70 } }
+	local bay = { funded = 0, reservations = {} }
+	assert(FleetFunding.reserve(bay, first, 50, 90))
+	first.traveling = true
+	assert(not FleetFunding.reserve(bay, second, 40, 90), "An in-flight travel save must not race a completed bay debit")
+	assert(bay.funded == 50 and FleetFunding.savedCredits(first) == 105)
+	first.traveling = nil
+	assert(FleetFunding.reserve(bay, second, 30, 90), "A rejected trip leaves the original contribution in place")
+	assert(bay.funded == 80 and first.credits.Value == 55)
+	assert(FleetFunding.savedCredits(first) == 105 and FleetFunding.savedCredits(second) == 70,
+		"An unfinished bay must not reduce a restart snapshot")
+	FleetFunding.cancel(first, function(changed) assert(changed == bay and changed.funded == 30) end)
+	FleetFunding.cancel(first, function() error("Double refund") end)
+	assert(first.credits.Value == 105 and bay.reservations[first] == nil)
+	assert(FleetFunding.reserve(bay, first, 50, 90))
+	assert(FleetFunding.reserve(bay, second, 10, 90))
+	local settled = {}
+	FleetFunding.commit(bay, function(state, amount) settled[state] = amount end)
+	assert(settled[first] == 50 and settled[second] == 40)
+	assert(FleetFunding.savedCredits(first) == 55 and FleetFunding.savedCredits(second) == 30)
+	FleetFunding.cancel(second, function() error("Completed funding cannot be refunded") end)
+	assert(second.credits.Value == 30 and bay.funded == 90)
+	print("Moon Sweepers incomplete fleet funding survives a restart without charging contributors: all assertions passed")
+end
+
+do
+	local profile = LunarMeta.normalize(nil)
+	local balance = LunarMeta.Balance
+	assert(#balance.upgrades == 8 and #balance.classes == 10)
+	for _, upgrade in balance.upgrades do
+		assert(#upgrade.costs == 4 and LunarMeta.effect(profile, upgrade.stat) == 0)
+	end
+	LunarMeta.credit(profile, "first moon", 16)
+	LunarMeta.credit(profile, "first moon", 16)
+	LunarMeta.credit(profile, "first moon", 10)
+	LunarMeta.transact(profile, "unlock", "", 2)
+	LunarMeta.transact(profile, "equip", "", 1)
+	assert(profile.shards == 16 and profile.unlocked == 0 and profile.equipped == 0)
+	LunarMeta.transact(profile, "unlock", "", 1)
+	LunarMeta.transact(profile, "unlock", "", 1)
+	assert(profile.shards == 4 and profile.unlocked == 1 and profile.equipped == 1)
+	assert(LunarMeta.capacity(Rules.Packs[1].capacity, LunarMeta.effect(profile, "capacity")) == 23)
+	LunarMeta.transact(profile, "upgrade", "capacity", 1)
+	assert(profile.levels.capacity == nil and profile.shards == 4)
+	LunarMeta.credit(profile, "second moon", 90)
+	LunarMeta.transact(profile, "upgrade", "capacity", 2)
+	LunarMeta.transact(profile, "upgrade", "capacity", 1)
+	assert(profile.shards == 64 and profile.levels.capacity == 1)
+	assert(LunarMeta.capacity(22, LunarMeta.effect(profile, "capacity")) == 25)
+	LunarMeta.transact(profile, "unlock", "", 2)
+	assert(profile.equipped == 2 and LunarMeta.effect(profile, "speed") == 5 and LunarMeta.effect(profile, "capacity") == 10)
+	LunarMeta.transact(profile, "equip", "", 1)
+	assert(profile.shards == 40 and LunarMeta.effect(profile, "capacity") == 15)
+	LunarMeta.transact(profile, "equip", "", 0)
+	assert(profile.unlocked == 2 and LunarMeta.effect(profile, "capacity") == 10)
+	local tool = LunarMeta.tool(Rules.Tools[6], 10, 2)
+	assert(tool.reach == Rules.Tools[6].reach * 1.1 and tool.spread == Rules.Tools[6].spread * 1.1 and tool.tiles == 19)
+	assert(LunarMeta.tool(Rules.Tools[6]) == Rules.Tools[6])
+	local chinese = Strings.forLocale("zh-cn")
+	for _, upgrade in balance.upgrades do
+		assert(chinese(upgrade.name) ~= upgrade.name)
+		assert(LunarMeta.effectText(chinese, upgrade.stat, upgrade.step) ~= string.format(upgrade.format, upgrade.step))
+	end
+	for _, class in balance.classes do assert(chinese(class.title) ~= class.title) end
+	print("Moon Sweepers Lunar Shards and deterministic class progression: all assertions passed")
+end
+
+do
+	local function fixture()
+		local record, calls, serial = nil, 0, 0
+		local failures, delays = {}, {}
+		local function snapshot()
+			if not record then return nil end
+			local copy = table.clone(record)
+			copy.sessions, copy.levels = table.clone(record.sessions), table.clone(record.levels)
+			return copy
+		end
+		local store = {
+			GetAsync = function()
+				if failures.load then error("read unavailable") end
+				return snapshot()
+			end,
+			UpdateAsync = function(_, _, transform)
+				calls += 1
+				if failures[calls] == "before" then error("throttled before commit") end
+				record = transform(snapshot())
+				if failures[calls] == "after" then error("response lost after commit") end
+				return snapshot()
+			end,
+		}
+		local meta = LunarMetaStore.create(LunarMeta, store, function()
+			serial += 1
+			return tostring(serial)
+		end, function(seconds) table.insert(delays, seconds) end)
+		return meta, failures, delays, function() return calls end
+	end
+
+	local player = { UserId = 7 }
+	local meta, failures, delays, calls = fixture()
+	local session = meta.load(player)
+	session.earned = 5
+	assert(meta.flush(session))
+	session.earned = 12
+	failures[2], failures[3] = "before", "after"
+	assert(meta.close(session))
+	local reloaded = meta.load(player).record
+	assert(reloaded.shards == 12 and reloaded.tiles == 12 and reloaded.sessions[session.id] == nil)
+	assert(calls() == 5 and #delays == 2 and delays[1] == 1 and delays[2] == 2)
+	assert(meta.close(session) and calls() == 5)
+
+	meta, failures, delays, calls = fixture()
+	session = meta.load(player)
+	session.earned = 12
+	failures[1], failures[2], failures[3] = "after", "before", "before"
+	assert(not meta.close(session))
+	assert(calls() == 3 and #delays == 2 and not session.busy and session.saved == 0)
+	reloaded = meta.load(player).record
+	assert(reloaded.shards == 12 and reloaded.tiles == 12 and reloaded.sessions[session.id] == 12)
+
+	meta, failures, delays, calls = fixture()
+	session = meta.load(player)
+	session.earned = 12
+	failures[2] = "before"
+	assert(meta.close(session))
+	reloaded = meta.load(player).record
+	assert(calls() == 2 and #delays == 0 and reloaded.shards == 12 and reloaded.sessions[session.id] == 12)
+	print("Moon Sweepers Lunar Shards exit retries and ambiguous writes: all assertions passed")
+
+	meta, failures, delays, calls = fixture()
+	session = meta.load(player)
+	session.earned = 50
+	assert(meta.close(session))
+	failures.load = true
+	session = meta.load(player)
+	assert(session.record == nil and not meta.flush(session, "unlock", "", 1))
+	session.earned = 7
+	failures[3] = "after"
+	assert(meta.close(session), "Final save must retry buffered awards even when the Archive never loaded")
+	failures.load = false
+	assert(meta.load(player).record.shards == 57)
+	failures.load = true
+	session = meta.load(player)
+	assert(not meta.flush(session) and not session.record)
+	failures.load = false
+	assert(meta.flush(session) and session.record.shards == 57)
+	print("Moon Sweepers Lunar Shards buffered during Archive load failures: all assertions passed")
+end
+
+do
+	local function signal()
+		local listeners = {}
+		return {
+			Connect = function(_, callback)
+				listeners[callback] = true
+				return { Disconnect = function() listeners[callback] = nil end }
+			end,
+			fire = function(_, child)
+				for callback in listeners do callback(child) end
+			end,
+		}
+	end
+	local function instance(class, children, attribute)
+		return {
+			IsA = function(_, name) return class == name end,
+			GetChildren = function() return children end,
+			GetAttribute = function(_, name) return attribute == name end,
+			ChildAdded = signal(), ChildRemoved = signal(),
+		}
+	end
+	local sweeper = instance("Tool", {}, "MoonSweeper")
+	local stale = instance("Tool", {}, "MoonSweeper")
+	local hammer = instance("Tool", {}, "MoonBuildHammer")
+	local old = instance("Backpack", { stale })
+	local children = {}
+	local replacement = instance("Backpack", children)
+	local characterChildren = {}
+	local player = instance("Player", {})
+	player.Character = instance("Model", {})
+	player.CharacterAdded, player.CharacterRemoving = signal(), signal()
+	local backpack = old
+	player.FindFirstChildOfClass = function(_, class)
+		assert(class == "Backpack")
+		return backpack
+	end
+	local shown, updates
+	updates = 0
+	HotbarTools.watch(player, function()
+		shown = HotbarTools.find(player, "MoonSweeper")
+		updates += 1
+	end)
+	assert(shown == stale)
+	backpack = nil
+	player.ChildRemoved:fire(old)
+	assert(shown == nil)
+	local detached = updates
+	old.ChildAdded:fire(stale)
+	assert(updates == detached)
+	player.Character = instance("Model", characterChildren)
+	player.CharacterAdded:fire(player.Character)
+	backpack = replacement
+	player.ChildAdded:fire(replacement)
+	children[1], sweeper.Parent = sweeper, backpack
+	replacement.ChildAdded:fire(sweeper)
+	assert(shown == sweeper and HotbarTools.cycle(player) == "MoonSweeper")
+	children[1], hammer.Parent = hammer, backpack
+	characterChildren[1], sweeper.Parent = sweeper, player.Character
+	player.Character.ChildAdded:fire(sweeper)
+	assert(shown == sweeper and HotbarTools.cycle(player) == "MoonBuildHammer")
+	children[1], sweeper.Parent = sweeper, backpack
+	characterChildren[1], hammer.Parent = hammer, player.Character
+	assert(HotbarTools.cycle(player) == "MoonSweeper")
+	print("Moon Sweepers respawn hotbar and controller cycling: all assertions passed")
+end
+
+do
+	local origin = { X = 0, Z = 0 }
+	local near = { remaining = 0, original = 3, position = origin }
+	local nextTile = { remaining = 1, original = 3, position = { X = 8, Z = 0 } }
+	local far = { remaining = 3, original = 3, position = { X = 0, Z = 16 } }
+	local tiles = { near, far, nextTile }
+	assert(Onboarding.dirtyTile(tiles, origin) == nextTile)
+	nextTile.remaining = 0
+	assert(Onboarding.dirtyTile(tiles, nextTile.position) == far)
+	far.remaining = 0
+	assert(Onboarding.dirtyTile(tiles, far.position) == nil)
+	near.remaining = near.original
+	assert(Onboarding.dirtyTile(tiles, origin) == near)
+	print("Moon Sweepers live dirty-tile waypoint selection: all assertions passed")
+end
+
+do
+	local rows = {
+		tools = { level = { Value = 1 }, tiers = Rules.Tools },
+		storage = { level = { Value = 2 }, tiers = Rules.Packs },
+	}
+	local row, tier = UpgradeTree.openSelection(rows, "Build", rows.storage, 3)
+	assert(row == rows.storage and tier == 3)
+	row, tier = UpgradeTree.openSelection(rows, "Build")
+	assert(row == rows.tools and tier == 2)
+	row, tier = UpgradeTree.openSelection(rows, "Backpack")
+	assert(row == rows.storage and tier == 3)
+	assert(UpgradeTree.state(2, 2) == "Owned")
+	assert(UpgradeTree.state(2, 3) == "Available")
+	assert(UpgradeTree.state(2, 4) == "Locked")
+	assert(UpgradeTree.price(2, 1, Rules.Packs[2].cost, Rules.EarlyLoop.freePackLevel, true) == 0)
+	assert(UpgradeTree.price(2, 1, Rules.Packs[2].cost, Rules.EarlyLoop.freePackLevel, false) == Rules.Packs[2].cost)
+	assert(UpgradeTree.price(3, 1, Rules.Packs[3].cost, Rules.EarlyLoop.freePackLevel, true) == Rules.Packs[3].cost)
+	local pack = UpgradeTree.comparison(Rules, "storage", 2)[1]
+	assert(string.format(table.unpack(pack)) == "Capacity  2.20 → 4.00 KG")
+	local tool = UpgradeTree.comparison(Rules, "tools", 6, SweepPattern.previewBox)
+	assert(tool[1][2] == Rules.Tools[5].reach and tool[1][3] == Rules.Tools[6].reach)
+	assert(tool[2][2] == Rules.Tools[5].tiles and tool[2][3] == Rules.Tools[6].tiles)
+	assert(tool[3][2] == 0 and tool[3][3] == Rules.Tools[6].speedBonus)
+	assert(tool[4][3] == SweepPattern.previewBox(Rules.Tools[6].pattern, Rules.Tools[6].reach,
+		Rules.Tools[6].spread, Rules.Tools[6].tiles, Rules.TileSize))
+	assert(UpgradeTree.comparison(Rules, "tools", 7, SweepPattern.previewBox)[3][3] == 0)
+	assert(Strings.forLocale("zh-cn")("Buy · %d CR", 40) == "购买 · 40 信用点")
+	print("Moon Sweepers upgrade tree comparisons and prerequisites: all assertions passed")
+end
+
+do
+	local states = MoonMapData.encode({ { original = 4, remaining = 4 }, { original = 4, remaining = 1 },
+		{ original = 3, remaining = 0 } })
+	assert(states == "012")
+	local clean, partial, dirty = MoonMapData.counts(states)
+	assert(clean == 1 and partial == 1 and dirty == 1)
+	for i, zone in Rules.Zones do
+		local x, z = MoonMapData.cellPosition(zone, Rules.TileSize, zone.columns * zone.rows)
+		local expectedX, expectedZ = Rules.buildPosition(i, zone.columns, zone.rows)
+		assert(x == expectedX and z == expectedZ)
+	end
+	local u, v = MoonMapData.project(10, 15, 0, 5, 20, 25)
+	assert(u == 0.5 and v == 0.5)
+	assert(not MoonMapData.project(22, 15, 0, 5, 20, 25))
+	local shortScale = MoonMapData.scale(794, 51, 152, 166, Rules.TileSize)
+	assert(shortScale * Rules.TileSize - 1 >= 2 and shortScale * 166 > 51)
+	assert(MoonMapData.scale(670, 318, 152, 166, Rules.TileSize) == 304 / 166)
+	assert(MoonMapData.sameCrew("moon", "moon") and not MoonMapData.sameCrew("moon", nil))
+	assert(not MoonMapData.sameCrew(nil, nil) and not MoonMapData.sameCrew("moon", "other"))
+	assert(Strings.forLocale("zh-cn")("%d clean · %d dusty", 1, 2) == "1 已清扫 · 2 待清扫")
+	for _, zone in Rules.Zones do
+		assert(Strings.forLocale("zh-cn")(zone.name) ~= zone.name)
+	end
+	local x, y = MobileActionLayout.mapPosition(375)
+	assert(x > 122 and x + 36 < 375 - 113 and y == 105)
+	x, y = MobileActionLayout.mapPosition(540)
+	assert(x > (540 + 328) / 2 and y + 36 < 105)
+	print("Moon Sweepers map grid and crew filtering: all assertions passed")
+end
 
 do
 	local note = { Text = "", TextColor3 = "muted" }
@@ -145,8 +605,11 @@ do
 	assert(Onboarding.step(1, 0, 0, 1, firstCost) == "Sell")
 	assert(Onboarding.step(1, 0, 6, 0, firstCost) == "Sweep")
 	assert(Onboarding.step(1, 0, 44, 0, firstCost) == "Upgrade")
+	assert(Onboarding.step(1, 0, 44, 22, firstCost, 1, false, false, false, false, false) == "Sell")
 	assert(Onboarding.step(2, 0, 4, 0, firstCost) == "Backpack")
 	assert(Onboarding.step(2, 0, 0, 0, firstCost, 2) == "Build")
+	assert(Onboarding.step(2, 0, 0, 0, firstCost, 2, false, false, false, false) == "Tile")
+	assert(Onboarding.step(2, 0, 0, 0, firstCost, 2, false, false, false, true) == "Build")
 	assert(Onboarding.step(2, 0, 0, 0, firstCost, 2, true) == "Drone")
 	assert(Onboarding.step(2, 0, 0, 0, firstCost, 2, true, true) == "Glacier")
 	assert(Onboarding.step(3, 0, 0, 0, firstCost, 2, true, true, true) == "Done")
@@ -157,13 +620,14 @@ do
 		{ "Sell", true, false, 2, "Fill your pack, then go to 01 Depot" },
 		{ "Sell", true, true, 2, "Walk to 01 Depot to sell" },
 		{ "Upgrade", true, false, 3, "Upgrade at 02 Tools" },
-		{ "Backpack", true, false, 4, "Upgrade cargo at 03 Backpack" },
-		{ "Build", true, false, 5, "Equip your hammer and build an Auto-Sweeper" },
-		{ "Drone", true, false, 6, "Deploy a drone at 05 Drones" },
-		{ "Glacier", true, false, 7, "Get a Level 3 sweeper and enter Glacier Rift" },
+		{ "Backpack", true, false, 4, "Claim your free upgrade at 03 Backpack" },
+		{ "Tile", true, false, 5, "Clean a whole tile: +%d CR · %d%%" },
+		{ "Build", true, false, 6, "Equip your hammer and build an Auto-Sweeper" },
+		{ "Drone", true, false, 7, "Deploy a drone at 05 Drones" },
+		{ "Glacier", true, false, 8, "Get a Level 3 sweeper and enter Glacier Rift" },
 	} do
 		local number, instruction = Onboarding.objective(case[1], case[2], case[3])
-		assert(number == case[4] and instruction == case[5] and zh(instruction) ~= instruction)
+		assert(number == case[4] and instruction == case[5] and zh(instruction, 4, 75) ~= en(instruction, 4, 75))
 	end
 	assert(Onboarding.objective("Done", true, false) == nil)
 	assert(Onboarding.objective(nil, false, false) == nil)
@@ -177,20 +641,47 @@ do
 	assert(Onboarding.waypointStep("Sweep", false, nil, false) == "Sweep")
 	assert(Onboarding.waypointStep("Sweep", true, "Backpack", true) == "Return")
 	assert(Onboarding.waypointStep("Sweep", true, "Backpack", false) == "Sell")
+	assert(Onboarding.waypointStep("Tile", false, nil, true) == "Return")
+	assert(Onboarding.waypointStep("Tile", true) == "Sell")
 	assert(zh("Cargo %d/%d", 11, 22) == "货舱 11/22")
 	assert(zh("%s · %d m", zh("Deposit"), 18) == "存入 · 18 米")
 	assert(en("%.1f / %.1f KG", 11 * Rules.DustKgPerUnit, 22 * Rules.DustKgPerUnit) == "1.1 / 2.2 KG")
+	assert(en("%.2f / %.2f KG", 1.1, 2.2) == "1.10 / 2.20 KG")
+	assert(zh("Clean a whole tile: +%d CR · %d%%", 4, 75) == "清扫整格：+4 信用点 · 75%")
 	assert(zh("Skip") == "跳过")
 	local profile = SaveData.encode(0, 1, 1, "skip", nil, nil, nil, true)
 	assert(SaveData.decode(profile, #Rules.Tools, #Rules.Packs, Rules.validSavedBuilds).onboardingSkipped)
 	profile.onboardingSkipped = nil
 	assert(not SaveData.decode(profile, #Rules.Tools, #Rules.Packs, Rules.validSavedBuilds).onboardingSkipped)
 	local milestones = bit32.bor(Onboarding.BuiltSweeper, Onboarding.DeployedDrone, Onboarding.ReachedGlacier)
+	milestones = bit32.bor(milestones, Onboarding.CleanedTile, Onboarding.SoldDust)
 	local progressed = SaveData.encode(0, 3, 2, "progress", nil, nil, nil, false, milestones)
 	assert(SaveData.decode(progressed, #Rules.Tools, #Rules.Packs, Rules.validSavedBuilds).onboardingMilestones == milestones)
 	progressed.onboardingMilestones = nil
 	assert(SaveData.decode(progressed, #Rules.Tools, #Rules.Packs, Rules.validSavedBuilds).onboardingMilestones == 0)
 	print("Moon Sweepers onboarding: all assertions passed")
+end
+
+do
+	assert(Rules.finishTile(6, 100) == 6 and Rules.tilePercent(6, 100) == 94)
+	assert(Rules.finishTile(5, 100) == 0 and Rules.finishTile(1, 20) == 0)
+	assert(Rules.finishTile(1, 4) == 1 and Rules.tilePercent(0, 4) == 100)
+	assert(Rules.freePackUpgrade(2, 1, 0, false))
+	assert(not Rules.freePackUpgrade(1, 1, 0, false))
+	assert(not Rules.freePackUpgrade(2, 2, 0, false))
+	assert(not Rules.freePackUpgrade(2, 1, 1, false))
+	assert(not Rules.freePackUpgrade(2, 1, 0, true))
+	assert(Rules.Packs[Rules.EarlyLoop.freePackLevel].capacity == 40 and Rules.Packs[2].cost == 60)
+	local narrow = SweepPattern.previewBox(nil, 9, nil, 1, Rules.TileSize)
+	local fan = SweepPattern.previewBox("Fan", 13, 0.5, 3, Rules.TileSize)
+	local pull = SweepPattern.previewBox("Pull", 19, nil, 7, Rules.TileSize)
+	local strip, depth, offset = SweepPattern.previewBox("Strip", 31, 9, 17, Rules.TileSize)
+	assert(narrow < fan and fan < pull and strip == 18 and depth == 31 and offset == 15.5)
+	local x, z = SweepPattern.target("Fan", 13, 0, 1, 20, 0, CameraConfig.clampAim)
+	assert(x == 13 and z == 0)
+	x, z = SweepPattern.target("Pull", 19, 0, 1, 20, 0, CameraConfig.clampAim)
+	assert(x == 0 and z == 4)
+	print("Moon Sweepers tile snap, free canister, and sweep preview: all assertions passed")
 end
 
 local dust = 0
@@ -286,6 +777,11 @@ end
 
 do
 	assert(CameraConfig.validMode(CameraConfig.DefaultMode) and not CameraConfig.validMode({}))
+	assert(CameraConfig.isFirstPerson(CameraConfig.DefaultMode, false))
+	assert(not CameraConfig.isFirstPerson(CameraConfig.DefaultMode, true), "Vehicle zoom must not trigger walking camera shortcuts")
+	assert(CameraConfig.toggleMode("FirstPerson", true) == nil and CameraConfig.toggleMode("ThirdPerson", true) == nil)
+	assert(CameraConfig.toggleMode("FirstPerson", false) == "ThirdPerson" and CameraConfig.toggleMode("ThirdPerson", false) == "FirstPerson")
+	assert(not CameraConfig.isFirstPerson("ThirdPerson", false))
 	local x, z = CameraConfig.clampAim(30, 40, 10)
 	assert(x and z and math.abs(x - 6) < 1e-9 and math.abs(z - 8) < 1e-9)
 	assert(CameraConfig.clampAim(0 / 0, 0, 10) == nil)
@@ -307,7 +803,7 @@ do
 end
 
 local defaults = assert(decode(nil), "A missing save should start a new profile")
-assert(defaults.version == 3 and defaults.credits == 0 and defaults.toolLevel == 1 and defaults.packLevel == 1)
+assert(defaults.version == 4 and defaults.credits == 0 and defaults.toolLevel == 1 and defaults.packLevel == 1)
 assert(defaults.rebirths == 0)
 
 local snapshot = SaveData.encode(credits, tool, pack, "first-write")
@@ -322,7 +818,7 @@ assert(decode(SaveData.encode(10, 1, 0, "invalid-pack")) == nil)
 assert(decode(SaveData.encode(10, 1, 1, "")) == nil)
 assert(decode({ version = 1 }) == nil)
 local future = table.clone(snapshot)
-future.version = 4
+future.version = snapshot.version + 1
 assert(decode(future) == nil, "A newer version must not load or overwrite")
 
 assert(SaveData.acceptsWrite(defaults, defaults, snapshot))
@@ -332,6 +828,13 @@ assert(not SaveData.acceptsWrite(newer, defaults, snapshot), "A stale session mu
 assert(not SaveData.acceptsWrite(decode(future), loaded, snapshot), "An unreadable profile must not be overwritten")
 local legacy = assert(decode(SaveData.encode(50, 3, 3, "legacy")))
 assert(legacy.credits == 50 and legacy.toolLevel == 3 and legacy.packLevel == 3)
+local oldSchema = SaveData.encode(50, 3, 3, "v3", nil, nil, "ThirdPerson", true, 511)
+oldSchema.version, oldSchema.factorySalvage = 3, nil
+local migrated = assert(decode(oldSchema))
+assert(migrated.version == 4 and migrated.onboardingSkipped and migrated.onboardingMilestones == 511 and migrated.cameraMode == "ThirdPerson")
+local advanced = SaveData.encode(50, 3, 3, "v4", nil, nil, "ThirdPerson", true, 2047)
+assert(assert(decode(advanced)).onboardingMilestones == 2047 and advanced.version > oldSchema.version)
+assert(not SaveData.acceptsWrite(decode(advanced), migrated, oldSchema), "A stale v3 revision may not overwrite the migrated record")
 local clamped = assert(decode(SaveData.encode(50, #Rules.Tools + 1, #Rules.Packs + 1, "above-max")))
 assert(clamped.credits == 50 and clamped.toolLevel == #Rules.Tools and clamped.packLevel == #Rules.Packs)
 print("Moon Sweepers save data: all assertions passed")
@@ -398,7 +901,7 @@ assert(Rules.salePayout(5, 1, 0) == 7, "Round once when a mixed shipment is sold
 
 local v1 = { version = 1, credits = 57, toolLevel = 3, packLevel = 2, revision = "v1-write" }
 local migrated = assert(decode(v1))
-assert(migrated.version == 3 and migrated.rebirths == 0 and migrated.revision == v1.revision)
+assert(migrated.version == defaults.version and migrated.rebirths == 0 and migrated.revision == v1.revision)
 assert(migrated.credits == 57 and migrated.toolLevel == 3 and migrated.packLevel == 2)
 local v2 = { version = 2, credits = 0, toolLevel = 1, packLevel = 1, revision = "v2-write", rebirths = 3 }
 local migratedV2 = assert(decode(v2))
@@ -490,6 +993,9 @@ assert(Rules.friendBonusPercent(10) == 30, "Only the first three friends increas
 assert(Rules.salePayout(100, 0, 0) == 100 and Rules.salePayout(100, 0, 1) == 110)
 assert(Rules.salePayout(100, 1, 4) == 195, "The friend bonus stacks with rebirth")
 assert(Rules.salePayout(5, 1, 2) == 9, "Apply both bonuses before rounding")
+assert(Rules.salePayout(Rules.sale(50, Rules.Zones[1].dustValue), 0, 1, 10) == 121,
+	"Fleet dust sales stack the daily bonus on top of the friend bonus")
+assert(Rules.salePayout(5, 1, 2, 20) == 10, "Round the friend and rebirth payout before applying the daily bonus")
 print("Moon Sweepers first delivery and co-op bonus: all assertions passed")
 
 local day = MissionLedger.day(172799)

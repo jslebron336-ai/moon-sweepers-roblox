@@ -1,10 +1,140 @@
 Key,Source,Context,Example,zh-cn
+,Cargo saved for your next machine of this type.,,,货物已暂存，建造同类型设备时会返还。
+,Conveyor Belt,,,传送带
+,Belt Splitter,,,传送带分流器
+,Belt Merger,,,传送带合流器
+,Regolith Crusher,,,月壤粉碎机
+,Basalt Block Press,,,玄武岩压块机
+,Scout Solar Panel,,,侦察型太阳能板
+,Horizon Solar Panel,,,地平线太阳能板
+,Helios Solar Array,,,赫利俄斯太阳能阵列
+,Belt In,,,传送带入料口
+,Load Outpost dust,,,装入前哨站月尘
+,Factory accepts Outpost dust only.,,,工厂只接收前哨站月尘。
+,No Outpost dust in your backpack.,,,背包里没有前哨站月尘。
+,Input buffer full.,,,进料仓已满。
+,Loaded %d dust.,,,已装入 %d 单位月尘。
+,Factory building limit reached.,,,已达到工厂建筑上限。
+,Approach a socket or press G for the factory grid,,,靠近建造槽，或按 G 进入工厂网格
+,Grid,,,网格
+,Place,,,放置
+,Dust,,,月尘
+,Sand,,,精矿砂
+,Blocks,,,压缩月岩
+,%d units delivered,,,已交付 %d 单位
+,%d power · %d-tile range,,,%d 电力 · %d 格供电范围
+,%d dust → sand · %d power · %d CR each,,,%d 月尘 → 精矿砂 · 需 %d 电力 · 单价 %d 信用点
+,%d dust + %d sand → blocks · %d power · %d CR each,,,%d 月尘 + %d 精矿砂 → 压缩月岩 · 需 %d 电力 · 单价 %d 信用点
+,Moves up to %d units per cycle,,,每周期最多输送 %d 单位
+,Aim at the grid or an existing building.,,,瞄准网格或已有建筑。
+,[G] Sockets · [Q] Switch · [R] Rotate · [X] Remove,,,[G] 建造槽 · [Q] 切换 · [R] 旋转 · [X] 拆除
+,[↑] Sockets · [→] Switch · [↓] Rotate · [←] Remove · [RT] Place,,,[↑] 建造槽 · [→] 切换 · [↓] 旋转 · [←] 拆除 · [RT] 放置
+,%d / %d power available,,,可用电力 %d / %d
+,Dust %d · Sand %d · Blocks %d,,,月尘 %d · 精矿砂 %d · 压缩月岩 %d
+,%s %d/%d · %d/%d power,,,%s %d/%d · 电力 %d/%d
+,%d/%d stored · %d sent,,,已存 %d/%d · 已输送 %d
+,Fleet,,,车队
+,Pathfinder Push Sweeper,,,探路者手推清扫机
+,Mare Sweeper Rover,,,月海清扫车
+,Fleet Depot,,,车队卸货站
+,Unload hopper,,,卸载集尘箱
+,Hold to contribute,,,长按出资
+,Drive,,,驾驶
+,Park,,,停车
+,Parked,,,已停放
+,Driving: %s,,,驾驶员：%s
+,%d / %d CR funded,,,已筹集 %d / %d 信用点
+,Hopper %.2f / %.2f kg,,,集尘箱 %.2f / %.2f 千克
+,WASD Drive · X Park · F Unload,,,WASD 驾驶 · X 停车 · F 卸载
+,FLEET UNLOADED  /  +%d CR,,,车队已卸货  /  +%d 信用点
+,Park your vehicle before traveling.,,,请先停车再出发。
+,Lunar Survey,,,月面测绘
+,07  LUNAR ARCHIVE,,,07  月面档案馆
+,Open Lunar Archive,,,打开月面档案馆
+,Lunar Archive,,,月面档案馆
+,Permanent upgrades,,,永久升级
+,Space classes,,,太空职业
+,Shipment payout,,,货运收益
+,Stride speed,,,行走速度
+,Sweep reach,,,清扫距离
+,Sweep power,,,清扫力度
+,Backpack capacity,,,背包容量
+,Tile bounty,,,整格奖励
+,Drone reach,,,无人机范围
+,Machine reach,,,设备范围
+,Shipment payout +%d%%,,,货运收益 +%d%%
+,Walk speed +%d%%,,,行走速度 +%d%%
+,Sweep reach +%d%%,,,清扫距离 +%d%%
+,Tiles per sweep +%d,,,每次多扫 %d 格
+,Backpack capacity +%d%%,,,背包容量 +%d%%
+,Tile bounty +%d CR,,,整格奖励 +%d 信用点
+,Drone reach +%d%%,,,无人机范围 +%d%%
+,Auto-Sweeper reach +%d%%,,,自动清扫机范围 +%d%%
+,Dust Cadet,,,月尘新兵
+,Ridge Scout,,,山脊斥候
+,Dune Cartographer,,,沙丘测绘员
+,Cargo Pilot,,,货运飞行员
+,Signal Wrangler,,,信号调度员
+,Habitat Engineer,,,基地工程师
+,Regolith Specialist,,,月壤专家
+,Crater Warden,,,陨坑守卫
+,Orbit Broker,,,轨道商人
+,Eclipse Commander,,,月食指挥官
+,No class,,,无职业
+,Equip,,,装备
+,Equipped,,,已装备
+,No passive,,,无被动加成
+,%d Lunar Shards,,,%d 月晶碎片
+,%d Shards,,,%d 碎片
+,Shard balance unavailable,,,暂时无法读取碎片余额
+,Archive unavailable. Try again.,,,档案馆暂不可用，请重试。
+,Unlock classes in order. Equip one passive.,,,按顺序解锁职业，可装备一项被动加成。
+,Upgrades carry across saves and rebirths.,,,升级效果跨存档与转生保留。
+,Lv %d/%d · Next: %s,,,等级 %d/%d · 下一级：%s
+,Lv %d/%d · %s,,,等级 %d/%d · %s
+,Max level,,,已满级
+,+%d CR · +%d Shards,,,+%d 信用点 · +%d 碎片
+,Dusty,,,未清扫
+,Partial,,,部分清扫
+,Clean,,,已清扫
+,You,,,你
+,Crew,,,队友
+,Machines,,,机器
+,Drones,,,无人机
+,Depot / Exit,,,仓库 / 出口
+,Zoom in,,,放大
+,Zoom out,,,缩小
+,%d clean · %d dusty,,,%d 已清扫 · %d 待清扫
+,Requires tool level %d,,,需要 %d 级工具
+,Upgrade Tree,,,升级树
+,Owned,,,已拥有
+,Available,,,可升级
+,Locked,,,未解锁
+,Requires level %d,,,需要 %d 级
+,Capacity  %.2f → %.2f KG,,,容量  %.2f → %.2f 公斤
+,Reach  %g → %g studs,,,清扫距离  %g → %g 格
+,Sweep width  %.1f → %.1f studs,,,清扫宽度  %.1f → %.1f 格
+,Tiles per sweep  %d → %d,,,每次清扫格数  %d → %d
+,Walk speed bonus  %+g → %+g,,,移速加成  %+g → %+g
+,Buy · %d CR,,,购买 · %d 信用点
+,Claim your free upgrade at 03 Backpack,,,前往 03 号背包站领取免费升级
+,Clean a whole tile: +%d CR · %d%%,,,清扫整格：+%d 信用点 · %d%%
+,Tile clean   +%d CR,,,整格清扫完成   +%d 信用点
+,%.2f / %.2f KG,,,%.2f / %.2f 公斤
+,Map,,,地图
+,Settings,,,设置
+,Tool Lv %d · %d/%d,,,工具 %d 级 · %d/%d
+,CURRENT ZONE,,,当前区域
+,FREE,,,免费
+,CLAIM,,,领取
 ,Upgrade cargo at 03 Backpack,,,前往 03 号背包站升级货舱
 ,Equip your hammer and build an Auto-Sweeper,,,装备建造锤，在建造台安装自动清扫机
 ,Deploy a drone at 05 Drones,,,前往 05 号无人机站部署无人机
 ,Get a Level 3 sweeper and enter Glacier Rift,,,将清扫工具升至 3 级，再进入冰川裂谷
 ,05 Drones,,,05 号无人机站
 ,Glacier Rift,,,冰川裂谷
+,Outpost Field,,,前哨尘区
+,Ember Basin,,,余烬盆地
 ,CLEANED,,,已清扫
 ,OUTPOST 07   /   SURFACE OPERATIONS,,,07 号前哨站  /  月面作业
 ,MOON SWEEPERS,,,月球清扫队

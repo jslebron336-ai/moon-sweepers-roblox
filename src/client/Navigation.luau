@@ -7,9 +7,10 @@ local Navigation = {}
 
 Navigation.labels = {
 	Sweep = "Dust field", Sell = "Deposit", Upgrade = "Tools", Backpack = "Backpack",
+	Tile = "Dust field",
 	Build = "Build socket", Drone = "05 Drones", Glacier = "Glacier Rift", Return = "Return to depot",
 }
-Navigation.icons = { Sweep = "✦", Sell = "↓", Upgrade = "↑", Backpack = "▣", Build = "+", Drone = "✦", Glacier = "↑", Return = "↑" }
+Navigation.icons = { Sweep = "✦", Sell = "↓", Upgrade = "↑", Backpack = "▣", Tile = "▣", Build = "+", Drone = "✦", Glacier = "↑", Return = "↑" }
 
 function Navigation.target(player, step)
 	if step == "Glacier" then
@@ -19,7 +20,8 @@ function Navigation.target(player, step)
 			return "Upgrade", shared:GetAttribute("GuideUpgrade")
 		end
 	end
-	local target = if Navigation.labels[step] then shared:GetAttribute("Guide" .. step) else nil
+	local target = if step == "Tile" then player:GetAttribute("MoonTileTarget")
+		elseif Navigation.labels[step] then shared:GetAttribute("Guide" .. step) else nil
 	if step == "Build" then
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		local nearest = math.huge

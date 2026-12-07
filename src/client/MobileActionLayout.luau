@@ -15,6 +15,14 @@ function MobileActionLayout.launcher(width: number)
 	return if narrow then 2 else 4, if narrow then 36 else 44, if width < 520 then 105 else 8
 end
 
+function MobileActionLayout.mapPosition(width: number): (number, number)
+	local _, size, top = MobileActionLayout.launcher(width)
+	if top == 8 and (width - 328) / 2 < 127 + size then
+		return width - size - 10, top + 60
+	end
+	return 127, top
+end
+
 function MobileActionLayout.statsTop(width: number): number
 	local columns, size, top = MobileActionLayout.launcher(width)
 	return top + 49 + (4 / columns) * (size + 5) + 6

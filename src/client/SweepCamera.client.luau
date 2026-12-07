@@ -10,6 +10,9 @@ local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local config = require(shared:WaitForChild("CameraConfig"))
 local Rules = require(shared:WaitForChild("Rules"))
+local Meta = require(shared:WaitForChild("LunarMeta"))
+local Fleet = require(shared:WaitForChild("Fleet"))
+local SweepPattern = require(shared:WaitForChild("SweepPattern"))
 local T = require(shared:WaitForChild("PlayerLocale"))(player)
 local preference = shared:WaitForChild("CameraPreference")
 local playerGui = player:WaitForChild("PlayerGui")
@@ -20,7 +23,8 @@ gui.ResetOnSpawn = false
 gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 gui.Parent = playerGui
 
-local toggle = ActionDock.add(playerGui, 3, "camera", T("Third person"), Color3.fromRGB(255, 202, 123))
+local toggle = if UserInputService.TouchEnabled
+	then ActionDock.add(playerGui, 3, "camera", T("Third person"), Color3.fromRGB(255, 202, 123)) else nil
 
 local crosshair = Instance.new("TextLabel")
 crosshair.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -36,33 +40,74 @@ crosshair.Parent = gui
 local visuals = Instance.new("Folder")
 visuals.Name = "Local sweep camera"
 visuals.Parent = workspace
-local ring = Instance.new("Model")
-local radius, segments = 1.55, 14
-for i = 1, segments do
-	local angle = i * math.pi * 2 / segments
+local edges = {}
+for i = 1, 4 do
 	local part = Instance.new("Part")
-	part.Size = Vector3.new(2 * radius * math.sin(math.pi / segments), 0.045, 0.045)
-	part.CFrame = CFrame.new(math.cos(angle) * radius, 0, math.sin(angle) * radius) * CFrame.Angles(0, -angle + math.pi / 2, 0)
+	part.Name = "Sweep width"
 	part.Anchored = true
 	part.CanCollide, part.CanTouch, part.CanQuery = false, false, false
 	part.CastShadow = false
 	part.Material = Enum.Material.Neon
-	part.Color = Color3.fromRGB(102, 241, 218)
-	part.Parent = ring
+	part.Color = Color3.fromRGB(57, 231, 255)
+	edges[i] = part
 end
-ring.WorldPivot = CFrame.identity
+
+local function showSweepWidth(root, tool, aim, spec)
+	local position = root and root.Position
+	local zone = Rules.Zones[player:GetAttribute("MoonZoneIndex") or 1]
+	local halfTile = Rules.TileSize / 2
+	local visible = spec and zone and Rules.canEnterZone(tool:GetAttribute("MoonToolLevel") or 1, zone)
+		and math.abs(position.Y) <= 9
+	if visible then
+		local forward = root.CFrame.LookVector
+		local dx, dz = SweepPattern.target(spec.pattern, spec.reach, forward.X, forward.Z,
+			aim and aim.X - position.X, aim and aim.Y - position.Z, config.clampAim)
+		local y = Rules.PlayableGroundY + 0.1
+		local direction = Vector3.new(dx, 0, dz)
+		direction = if direction.Magnitude > 0 then direction.Unit else Vector3.zAxis
+		local width, depth, offset = SweepPattern.previewBox(spec.pattern, spec.reach, spec.spread, spec.tiles, Rules.TileSize)
+		local origin = Vector3.new(position.X, y, position.Z)
+		local center = origin + (if offset then direction * offset else Vector3.new(dx, 0, dz))
+		visible = math.abs(center.X - zone.centerX) <= zone.columns * halfTile
+			and center.Z >= zone.firstRowZ - halfTile and center.Z <= zone.firstRowZ + zone.rows * Rules.TileSize - halfTile
+		if visible then
+			local box = CFrame.lookAt(center, center + direction)
+			for i, edge in edges do
+				local side = if i % 2 == 1 then -1 else 1
+				if i <= 2 then
+					edge.Size = Vector3.new(width, 0.06, 0.08)
+					edge.CFrame = box * CFrame.new(0, 0, side * depth / 2)
+				else
+					edge.Size = Vector3.new(0.08, 0.06, depth)
+					edge.CFrame = box * CFrame.new(side * width / 2, 0, 0)
+				end
+			end
+		end
+	end
+	for _, edge in edges do
+		edge.Parent = if visible then visuals else nil
+	end
+end
 
 local mode
 local changedLocally = false
 local initialMin = player.CameraMinZoomDistance
+local function isDriving()
+	return player:GetAttribute("MoonFleetVehicle") ~= nil
+end
+
 local function setMode(value)
 	mode = value
-	local first = mode == "FirstPerson"
-	player.CameraMinZoomDistance = if first then initialMin else math.clamp(4, initialMin, player.CameraMaxZoomDistance)
+	local driving = isDriving()
+	local first = config.isFirstPerson(mode, driving)
+	player.CameraMinZoomDistance = if first then initialMin else math.clamp(if driving then Fleet.Balance.cameraDistance else 4, initialMin, player.CameraMaxZoomDistance)
 	player.CameraMode = if first then Enum.CameraMode.LockFirstPerson else Enum.CameraMode.Classic
 	local label = T(if first then "Third person" else "First person")
-	toggle.Name = if UserInputService.TouchEnabled then label else T("%s [V]", label)
-	toggle.BackgroundColor3 = if first then Color3.fromRGB(255, 202, 123) else Color3.fromRGB(112, 245, 223)
+	if toggle then
+		toggle.Visible = not driving
+		toggle.Name = label
+		toggle.BackgroundColor3 = if first then Color3.fromRGB(255, 202, 123) else Color3.fromRGB(112, 245, 223)
+	end
 end
 
 local function choose(value)
@@ -74,6 +119,7 @@ local function choose(value)
 end
 
 setMode(player:GetAttribute("MoonCameraPreference") or config.DefaultMode)
+player:GetAttributeChangedSignal("MoonFleetVehicle"):Connect(function() setMode(mode) end)
 player:GetAttributeChangedSignal("MoonCameraPreference"):Connect(function()
 	if changedLocally then
 		if player:GetAttribute("MoonCameraPreference") ~= mode then
@@ -83,21 +129,30 @@ player:GetAttributeChangedSignal("MoonCameraPreference"):Connect(function()
 		setMode(player:GetAttribute("MoonCameraPreference") or config.DefaultMode)
 	end
 end)
+local function toggleCamera()
+	local nextMode = config.toggleMode(mode, isDriving())
+	if nextMode then choose(nextMode) end
+end
 UserInputService.InputBegan:Connect(function(input, processed)
 	if not processed and input.KeyCode == Enum.KeyCode.V then
-		choose(if mode == "FirstPerson" then "ThirdPerson" else "FirstPerson")
+		toggleCamera()
 	end
 end)
-toggle.Activated:Connect(function()
-	choose(if mode == "FirstPerson" then "ThirdPerson" else "FirstPerson")
-end)
+task.spawn(require(script.Parent.MoonMap).mount, player, playerGui, shared, Rules, T)
+if toggle then
+	toggle.Activated:Connect(toggleCamera)
+else
+	task.spawn(require(script.Parent.DesktopShortcuts).mount, player, playerGui, T, toggleCamera)
+end
 UserInputService.InputChanged:Connect(function(input, processed)
-	if not processed and mode == "FirstPerson" and input.UserInputType == Enum.UserInputType.MouseWheel and input.Position.Z < 0 then
+	if not processed and input.UserInputType == Enum.UserInputType.MouseWheel and input.Position.Z < 0
+		and config.isFirstPerson(mode, isDriving()) then
 		choose("ThirdPerson")
 	end
 end)
 UserInputService.TouchPinch:Connect(function(_, scale, _, state, processed)
-	if not processed and mode == "FirstPerson" and state == Enum.UserInputState.Change and scale < 0.85 then
+	if not processed and state == Enum.UserInputState.Change and scale < 0.85
+		and config.isFirstPerson(mode, isDriving()) then
 		choose("ThirdPerson")
 	end
 end)
@@ -144,7 +199,7 @@ local faded = {}
 local castCharacter
 local function protectCamera(camera, character, root)
 	local nearby = {}
-	if mode == "FirstPerson" and camera and root and camera.CameraType == Enum.CameraType.Custom then
+	if camera and root and camera.CameraType == Enum.CameraType.Custom and config.isFirstPerson(mode, isDriving()) then
 		if character ~= castCharacter then
 			castCharacter = character
 			worldCast.FilterDescendantsInstances = { character }
@@ -185,11 +240,14 @@ RunService:BindToRenderStep("MoonSweepCamera", Enum.RenderPriority.Camera.Value 
 	local tool = character and character:FindFirstChildOfClass("Tool")
 	local camera = workspace.CurrentCamera
 	protectCamera(camera, character, root)
-	local firstPerson = mode == "FirstPerson" and camera and root and tool
+	local driving = isDriving()
+	local firstPerson = config.isFirstPerson(mode, driving) and camera and root and tool
 	local sweeping = firstPerson and tool:GetAttribute("MoonSweeper")
 	crosshair.Visible = sweeping == true
 	setTool(if firstPerson and (sweeping or tool:GetAttribute("MoonBuildHammer")) then tool else nil)
 	local aim
+	local base = tool and Rules.Tools[tool:GetAttribute("MoonToolLevel") or 0]
+	local spec = base and Meta.tool(base, player:GetAttribute("MoonMetaEffect_reach"), player:GetAttribute("MoonMetaEffect_tiles"))
 	if viewmodel then
 		for source in sourceParts do
 			source.LocalTransparencyModifier = 1
@@ -202,20 +260,16 @@ RunService:BindToRenderStep("MoonSweepCamera", Enum.RenderPriority.Camera.Value 
 		viewmodel:PivotTo(camera.CFrame * CFrame.new(inset, -0.56 + bob, -depth)
 			* CFrame.Angles(math.rad(-27 + swing * 7), math.rad(-38 + swing * 10), math.rad(-12)))
 	end
-	if sweeping then
+	if sweeping and spec then
 		local pos, direction = camera.CFrame.Position, camera.CFrame.LookVector
-		local reach = tool:GetAttribute("MoonSweepReach") or 9
+		local reach = spec.reach
 		local surfaceY = Rules.PlayableGroundY + 0.06
 		local point = pos + direction * (if direction.Y < -0.03 then math.max(0, (surfaceY - pos.Y) / direction.Y) else reach)
 		local x, z = config.clampAim(point.X - root.Position.X, point.Z - root.Position.Z, reach)
 		if x and z then
 			aim = Vector2.new(root.Position.X + x, root.Position.Z + z)
-			ring:PivotTo(CFrame.new(aim.X, surfaceY + 0.06, aim.Y))
-			ring.Parent = visuals
 		end
 	end
-	if not aim then
-		ring.Parent = nil
-	end
+	showSweepWidth(root, tool, aim, not driving and root and spec)
 	player:SetAttribute("MoonLocalSweepAim", aim)
 end)

@@ -10,6 +10,7 @@ local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local T = require(shared:WaitForChild("PlayerLocale"))(player)
 local Rules = require(shared:WaitForChild("Rules"))
+local Meta = require(shared:WaitForChild("LunarMeta"))
 local Onboarding = require(shared:WaitForChild("Onboarding"))
 local sweep = shared:WaitForChild("Sweep")
 local skipOnboarding = shared:WaitForChild("SkipOnboarding")
@@ -30,12 +31,14 @@ end
 local toolLevel = inventory:WaitForChild("ToolLevel")
 local packLevel = inventory:WaitForChild("PackLevel")
 
+local function packCapacity()
+	return Meta.capacity(Rules.Packs[packLevel.Value].capacity, player:GetAttribute("MoonMetaEffect_capacity"))
+end
+
 local touch = UserInputService.TouchEnabled
 local playerGui = player:WaitForChild("PlayerGui")
 local hud = View.create(playerGui, touch, player)
-if touch then
-	task.spawn(require(script.Parent.MobileHotbar).mount, player, hud.viewport)
-end
+task.spawn(require(script.Parent.MobileHotbar).mount, player, hud.viewport, touch)
 hud.skip.Activated:Connect(function()
 	skipOnboarding:FireServer()
 end)
@@ -73,7 +76,7 @@ local function start(tool)
 	local attempt = sequence
 	task.spawn(function()
 		while activeTool == tool and sequence == attempt do
-			if dust.Value >= Rules.Packs[packLevel.Value].capacity then
+			if dust.Value >= packCapacity() then
 				stop(tool)
 				break
 			end
@@ -130,7 +133,9 @@ local function action()
 	else
 		local nextTier = if id == "tools" then Rules.Tools[toolLevel.Value + 1] else Rules.Packs[packLevel.Value + 1]
 		title = if id == "tools" then T("UPGRADE SWEEPER") else T("UPGRADE CARGO")
-		info, tint = if nextTier then T("%d CR", nextTier.cost) else T("MAX LEVEL"),
+		info, tint = if not nextTier then T("MAX LEVEL")
+			elseif id == "storage" and player:GetAttribute("MoonFreePackUpgrade") then T("FREE")
+			else T("%d CR", nextTier.cost),
 			if id == "tools" then View.amber else View.lilac
 	end
 	hud.showAction(title, control .. "  ·  " .. info, tint)
@@ -138,29 +143,35 @@ end
 
 local function updateObjective()
 	local step = player:GetAttribute("MoonOnboarding")
-	local capacity = Rules.Packs[packLevel.Value].capacity
+	local capacity = packCapacity()
 	local full = dust.Value >= capacity
 	local number, instruction = Onboarding.objective(step, equipped ~= nil, full)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local targetStep, target = Navigation.waypoint(player, step, full)
 	local _, objectiveTarget = Navigation.target(player, if number then step else nil)
 	local distance = if root and objectiveTarget then T("%d m", Navigation.distance(root.Position, objectiveTarget)) else ""
-	hud.showObjective(number, if instruction then T(instruction) else nil, T("Cargo %d/%d", dust.Value, capacity), distance)
+	local title = if step == "Tile" then T(instruction, Rules.EarlyLoop.tileBonus, player:GetAttribute("MoonTilePercent") or 0)
+		elseif instruction then T(instruction) else nil
+	hud.showObjective(number, title, T("Cargo %d/%d", dust.Value, capacity), distance)
 
 	local depot = shared:GetAttribute("GuideSell")
 	hud.showFull(if dust.Value < capacity then nil elseif root and depot
 		then T("%s · %d m", T("Cargo full"), Navigation.distance(root.Position, depot)) else T("Cargo full"))
 	local camera = workspace.CurrentCamera
-	if root and target and camera then
-		local delta = target - root.Position
+	if root and camera and (target or not touch) then
 		local forward = camera.CFrame.LookVector
 		local bearing = math.atan2(forward.X, -forward.Z)
-		local targetBearing = math.atan2(delta.X, -delta.Z)
-		local turn = math.deg((targetBearing - bearing + math.pi) % (2 * math.pi) - math.pi)
+		local turn, marker = 0, ""
+		if target then
+			local delta = target - root.Position
+			local targetBearing = math.atan2(delta.X, -delta.Z)
+			turn = math.deg((targetBearing - bearing + math.pi) % (2 * math.pi) - math.pi)
+			marker = Navigation.icons[targetStep] .. " " .. T("%d m", Navigation.distance(root.Position, target))
+		end
 		local directions = { "N", "E", "S", "W" }
 		local heading = math.round(bearing / (math.pi / 2))
 		hud.showCompass({ T(directions[(heading - 1) % 4 + 1]), T(directions[heading % 4 + 1]),
-			T(directions[(heading + 1) % 4 + 1]) }, turn, Navigation.icons[targetStep] .. " " .. T("%d m", Navigation.distance(root.Position, target)))
+			T(directions[(heading + 1) % 4 + 1]) }, turn, marker)
 	else
 		hud.showCompass(nil)
 	end
@@ -179,13 +190,13 @@ local function updateMobile()
 			end
 		end
 	end
-	local hasRoom = dust.Value < Rules.Packs[packLevel.Value].capacity
-	hud.showMobile(character ~= nil and (not tool or equipped ~= nil), equipped ~= nil, hasRoom, autoSweep,
+	local hasRoom = dust.Value < packCapacity()
+	hud.showMobile(not player:GetAttribute("MoonFleetVehicle") and character ~= nil and (not tool or equipped ~= nil), equipped ~= nil, hasRoom, autoSweep,
 		tool ~= nil and tool:GetAttribute("MoonBuildHammer") == true, previewTool)
 end
 
 local function render()
-	local capacity = Rules.Packs[packLevel.Value].capacity
+	local capacity = packCapacity()
 	local full = dust.Value >= capacity
 	player:SetAttribute("MoonCargoFull", full)
 	local index = player:GetAttribute("MoonZoneIndex") or 1
@@ -365,7 +376,10 @@ for _, value in zoneProgress:GetChildren() do
 	watchProgress(value)
 end
 player:GetAttributeChangedSignal("MoonZoneIndex"):Connect(render)
+player:GetAttributeChangedSignal("MoonMetaEffect_capacity"):Connect(render)
+player:GetAttributeChangedSignal("MoonFleetVehicle"):Connect(updateMobile)
 player:GetAttributeChangedSignal("MoonOnboarding"):Connect(render)
+player:GetAttributeChangedSignal("MoonFreePackUpgrade"):Connect(action)
 player.CharacterAdded:Connect(watchCharacter)
 if player.Character then
 	watchCharacter(player.Character)
@@ -380,7 +394,7 @@ sweep.OnClientEvent:Connect(function(position, level)
 	local vacuumActive = equipped and Rules.Tools[toolLevel.Value].pattern == "Pull"
 	fx.sweep(position, if (activeTool or vacuumActive) and level == toolLevel.Value then level else nil)
 end)
-notify.OnClientEvent:Connect(function(message, kind, amount, position, friendBonus, dailyBonus)
+notify.OnClientEvent:Connect(function(message, kind, amount, position, friendBonus, dailyBonus, shards)
 	if kind == "sale" then
 		fx.sale(position)
 		local bonuses = {}
@@ -395,6 +409,8 @@ notify.OnClientEvent:Connect(function(message, kind, amount, position, friendBon
 	elseif kind == "upgrade" then
 		fx.sound("upgrade")
 		hud.toast(T("Upgrade installed"), message, View.lilac, "↑")
+	elseif kind == "tile" then
+		hud.tileBonus(amount, shards)
 	elseif kind == "zone" then
 		hud.toast(T("Zone complete"), message, View.amber, "★")
 	else
