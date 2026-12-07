@@ -1052,15 +1052,16 @@ for _, zone in zones do
 	end
 end
 
-local function shipmentPayout(state, cargoValue, friendCount)
+local function shipmentPayout(state, cargoValue, friendCount, carry)
 	local dailyBonus = missions.saleBonus(state.player)
-	local income = Rules.salePayout(cargoValue, state.rebirths.Value, friendCount, dailyBonus)
-	return Meta.capacity(income, effect(state, "payout")), Rules.friendBonusPercent(friendCount), dailyBonus
+	local income = Rules.salePayout(cargoValue, state.rebirths.Value, friendCount, dailyBonus, effect(state, "payout"), carry)
+	return income, Rules.friendBonusPercent(friendCount), dailyBonus
 end
 
 local function settleSale(player, state, friendCount, automatic)
 	local T = playerLocale(player)
-	local income, friendBonus, dailyBonus = shipmentPayout(state, state.cargoValue, friendCount)
+	if automatic and not state.autoSaleCarry then state.autoSaleCarry = {} end
+	local income, friendBonus, dailyBonus = shipmentPayout(state, state.cargoValue, friendCount, if automatic then state.autoSaleCarry else nil)
 	state.cargoValue = 0
 	state.dust.Value = 0
 	income = earnCredits(state, income)
@@ -1271,6 +1272,7 @@ onStation(rebirthStation, function(player, state)
 	analytics.event(player, "rebirth_completed", reset.rebirths)
 	state.dust.Value = reset.dust
 	state.cargoValue = reset.cargoValue
+	state.autoSaleCarry = nil
 	state.toolLevel.Value = reset.toolLevel
 	state.packLevel.Value = reset.packLevel
 	state.rebirths.Value = reset.rebirths

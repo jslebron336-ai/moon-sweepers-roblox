@@ -68,7 +68,7 @@ for index, item in Config.order do
 	local function render()
 		local owned = player:GetAttribute("MoonPass_" .. item.key)
 		local price = prices[item.key]
-		local eligible = not item.product or player:GetAttribute("MoonCanBuyTemporary")
+		local eligible = not item.product or player:GetAttribute("MoonCanBuyTemporary") == true
 		buy.Interactable = not owned and eligible and price ~= nil and player:GetAttribute("MoonPassesReady") == true
 		buy.BackgroundColor3 = if buy.Interactable then gold else Style.ink
 		buy.TextColor3 = if buy.Interactable then Style.ink else white

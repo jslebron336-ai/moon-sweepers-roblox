@@ -1156,6 +1156,22 @@ assert(Rules.salePayout(Rules.sale(50, Rules.Zones[1].dustValue), 0, 1, 10) == 1
 assert(Rules.salePayout(5, 1, 2, 20) == 10, "Round the friend and rebirth payout before applying the daily bonus")
 print("Moon Sweepers first delivery and co-op bonus: all assertions passed")
 
+do
+	local function sweptPayout(rebirths, friends, daily, payout)
+		local carry = {}
+		local total = 0
+		for _, cargo in { 4, 6, 8 } do
+			total += Rules.salePayout(cargo, rebirths, friends, daily, payout, carry)
+		end
+		return total
+	end
+	assert(sweptPayout(0, 0, 10, 0) == 19, "Small auto-sales retain the daily bonus")
+	assert(sweptPayout(0, 1, 0, 0) == 19, "Small auto-sales retain the friend bonus")
+	assert(sweptPayout(1, 2, 10, 5) == Rules.salePayout(18, 1, 2, 10, 5),
+		"Auto-sales match a single shipment when all bonuses are unchanged")
+	print("Moon Sweepers automatic shipment bonus carry: all assertions passed")
+end
+
 local day = MissionLedger.day(172799)
 assert(day == 1 and MissionLedger.day(172800) == 2, "UTC midnight starts a new reward day")
 assert(not MissionLedger.snapshot(nil, day).claimed)

@@ -197,7 +197,12 @@ remote.OnServerEvent:Connect(function(player, key)
 		if os.time() >= deadline or sessions[player] ~= state or target ~= state.target then return nil end
 		return Receipts.intent(old, target, token, now) or old
 	end)
-	if sessions[player] ~= state then return end
+	if sessions[player] ~= state then
+		if ok and record and record.pending and record.pending.token == token then
+			cancel(player, state, token)
+		end
+		return
+	end
 	if state.busyUntil == deadline then state.busyUntil = nil end
 	if not ok or not record then return end
 	adopt(player, state, record)
