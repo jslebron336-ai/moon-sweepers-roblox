@@ -22,8 +22,8 @@ end
 function Layout.depotWaypoint(x: number, z: number): (number, number)
 	if z < Layout.depotApproachZ - 0.5 and not Layout.atAutomaticDepot(x, z) then
 		local side = if x < 0 then -1 else 1
-		if math.abs(x) >= 16 then return side * 17, Layout.depotApproachZ end
 		local laneX = side * 5.5
+		if math.abs(x) > 6 and z < -23 then return laneX, -25 end
 		if math.abs(x) < 4.75 and z < Layout.depotZ then return laneX, z end
 		return laneX, Layout.depotApproachZ
 	end

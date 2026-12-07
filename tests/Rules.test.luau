@@ -48,11 +48,26 @@ do
 	local toolsX, terminalZ = -Outpost.roomSpacing, Outpost.roomZ + StationLayout.terminalZ
 	for index = 2, 3 do
 		local gateX = Rules.Zones[index].gateX
-		local approachX, approachZ = Outpost.depotWaypoint(gateX, Outpost.roomZ + 11)
-		assert(math.sign(approachX) == math.sign(gateX) and math.abs(approachX) >= 16)
+		local landingZ = Outpost.roomZ + 11
+		local laneX, laneZ = Outpost.depotWaypoint(gateX, landingZ)
+		assert(math.sign(laneX) == math.sign(gateX) and math.abs(laneX) == 5.5)
+		assert(laneZ < Outpost.depotZ - StationLayout.halfDepth - 1, "Cross behind the front wing doors")
+		local approachX, approachZ = Outpost.depotWaypoint(laneX, laneZ)
+		assert(approachX == laneX, "Keep the central bypass lane until clear of the receiver")
 		assert(approachZ == Outpost.depotApproachZ)
 		local sellX, sellZ = Outpost.depotWaypoint(approachX, approachZ)
 		assert(Outpost.atAutomaticDepot(sellX, sellZ), "The return route ends in autosell range")
+		for _, segment in { { gateX, landingZ, laneX, laneZ }, { laneX, laneZ, approachX, approachZ },
+			{ approachX, approachZ, sellX, sellZ } } do
+			for sample = 0, 100 do
+				local t = sample / 100
+				local sx, sz = segment[1] + (segment[3] - segment[1]) * t, segment[2] + (segment[4] - segment[2]) * t
+				assert(math.abs(sx + Outpost.roomSpacing) > StationLayout.halfWidth + 0.75
+					or math.abs(sz - Outpost.depotZ) > StationLayout.halfDepth + 0.75, "Depot route clears Factory Control")
+				assert(math.abs(math.abs(sx) - 8.75) > 2.2 or math.abs(sz + 27.7) > 1.35, "Depot route clears shelves")
+				assert(math.abs(math.abs(sx) - 11) > 4.25 or math.abs(sz + 21.8) > 1.675, "Depot route clears counters")
+			end
+		end
 		local x, z = Outpost.airlockWaypoint(toolsX + 4, terminalZ, gateX, terminalZ)
 		assert(x == toolsX and z == terminalZ, "Align with the Tools door before exiting")
 		x, z = Outpost.airlockWaypoint(x, z, gateX, terminalZ)
