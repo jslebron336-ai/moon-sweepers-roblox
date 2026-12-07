@@ -429,6 +429,7 @@ local chinese: { [string]: string } = {
 	["Owned"] = "已拥有",
 	["%d R$"] = "%d R$",
 	["Never fill again · %d R$"] = "储尘罐永不满 · %d R$",
+	["Your one-moon credit applied. Storage is now unlimited."] = "单月权益已生效，本月储尘容量不限。",
 	["Cargo %d/∞"] = "货舱 %d/∞",
 	["%.2f / ∞ KG"] = "%.2f / ∞ 千克",
 	["Sold while sweeping."] = "已在清扫时出售。",

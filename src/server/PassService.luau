@@ -18,6 +18,12 @@ remote:SetAttribute("StudioPreview", preview)
 remote.Parent = shared
 
 local function sync(player, state)
+	local now = os.time()
+	if state.prompt and now >= state.prompt.expiresAt then
+		state.prompt = nil
+		-- A late close event has no token and could cancel a newer prompt.
+		state.ignorePromptClosed = true
+	end
 	local granted = state.target and state.record and state.record.grants[state.target] == true
 	local canister = Config.owns(state.owned, "infinite") or granted == true
 	for _, item in Config.order do
@@ -26,11 +32,60 @@ local function sync(player, state)
 	player:SetAttribute("MoonInfiniteCanister", canister)
 	player:SetAttribute("MoonPassesReady", state.ready == true)
 	player:SetAttribute("MoonCanBuyTemporary", state.target ~= nil and state.record ~= nil and not canister
-		and not state.record.pending)
+		and (state.record.credits or 0) == 0 and not state.prompt and not Receipts.active(state.record, now))
+	local pending = Receipts.active(state.record, now)
+	local deadline = math.max(state.prompt and state.prompt.expiresAt or 0, pending and pending.expiresAt or 0)
+	if deadline > now and state.refreshAt ~= deadline then
+		state.refreshAt = deadline
+		task.delay(deadline - now, function()
+			if sessions[player] ~= state or state.refreshAt ~= deadline then return end
+			state.refreshAt = nil
+			sync(player, state)
+		end)
+	end
 end
 
-function Service.attach(player, slot, epoch)
-	local state = { owned = {}, target = if slot then Receipts.target(slot, epoch) else nil }
+local function adopt(player, state, record)
+	if sessions[player] ~= state or not record then return end
+	if not state.record or (record.revision or 0) >= (state.record.revision or 0) then
+		state.record = record
+		sync(player, state)
+	end
+end
+
+local function canApply(state, target)
+	return target and state.target == target and state.ready and not Config.owns(state.owned, "infinite")
+		and state.record and not state.record.grants[target] and (state.record.credits or 0) > 0
+end
+
+local function applyCredit(player, state)
+	local target = state.target
+	if not store or state.applying or not canApply(state, target) then return end
+	state.applying = true
+	task.spawn(function()
+		local applied
+		local ok, record = pcall(store.UpdateAsync, store, tostring(player.UserId), function(old)
+			applied = false
+			if sessions[player] ~= state or not canApply(state, target) or not old then return nil end
+			local updated = Receipts.applyCredit(old, target)
+			applied = updated ~= nil
+			return updated or old
+		end)
+		state.applying = false
+		if sessions[player] ~= state then return end
+		if ok then
+			adopt(player, state, record)
+			if record and applied and state.target == target then state.onCredit() end
+		else
+			task.delay(5, function()
+				if sessions[player] == state then applyCredit(player, state) end
+			end)
+		end
+	end)
+end
+
+function Service.attach(player, slot, epoch, onCredit)
+	local state = { owned = {}, target = if slot then Receipts.target(slot, epoch) else nil, onCredit = onCredit }
 	sessions[player] = state
 	if preview then
 		state.target = Receipts.target(slot or 1, epoch or 0)
@@ -56,13 +111,14 @@ function Service.attach(player, slot, epoch)
 		end
 		state.ready = ready
 		sync(player, state)
+		applyCredit(player, state)
 	end)
 	if store and state.target then
 		task.spawn(function()
 			local ok, record = pcall(store.GetAsync, store, tostring(player.UserId))
 			if ok and sessions[player] == state and not state.record then
-				state.record = record or { grants = {}, receipts = {} }
-				sync(player, state)
+				adopt(player, state, record or { grants = {}, receipts = {} })
+				applyCredit(player, state)
 			end
 		end)
 	end
@@ -70,8 +126,10 @@ end
 
 function Service.canReset(player)
 	local state = sessions[player]
-	local pending = state and state.record and state.record.pending
-	return not state or not (state.busy or (state.target and store and not state.record)
+	local now = os.time()
+	local pending = state and Receipts.active(state.record, now)
+	return not state or not ((state.busyUntil or 0) > now or state.applying
+		or (state.target and store and not state.record)
 		or (pending and pending.target == state.target))
 end
 
@@ -80,6 +138,7 @@ function Service.nextMoon(player, slot, epoch)
 	if state then
 		state.target = if slot then Receipts.target(slot, epoch) else nil
 		sync(player, state)
+		applyCredit(player, state)
 	end
 end
 
@@ -92,35 +151,32 @@ function Service.process(receipt, player)
 		return false
 	end
 	local ok, record = pcall(store.UpdateAsync, store, tostring(receipt.PlayerId), function(old)
-		return Receipts.grant(old, receipt.PurchaseId)
+		return Receipts.grant(old, receipt.PurchaseId, os.time())
 	end)
 	if not ok or not record or not record.receipts[receipt.PurchaseId] then return false end
 	local state = sessions[player]
 	if state then
-		state.record = record
-		sync(player, state)
+		adopt(player, state, record)
+		applyCredit(player, state)
 	end
 	return true
 end
 
-local function cancel(player, state)
-	local token = state.prompt
-	state.prompt = nil
-	if not token then return end
+local function cancel(player, state, token)
 	local ok, record = pcall(store.UpdateAsync, store, tostring(player.UserId), function(old)
 		return Receipts.cancel(old, token)
 	end)
-	if ok and record and sessions[player] == state then
-		state.record = record
-		sync(player, state)
-	end
+	if ok then adopt(player, state, record) end
 end
 
 remote.OnServerEvent:Connect(function(player, key)
 	local state = sessions[player]
 	local item = if type(key) == "string" then Config.byKey[key] else nil
-	if not state or not item or state.busy or state.prompt or not state.ready then return end
+	if not state or not item or not state.ready then return end
 	if Config.owns(state.owned, key) then return end
+	local now = os.time()
+	sync(player, state)
+	if (state.busyUntil or 0) > now or state.prompt then return end
 	if item.product and not player:GetAttribute("MoonCanBuyTemporary") then return end
 	if preview then
 		if item.product then state.record.grants[state.target] = true else state.owned[key] = true end
@@ -133,19 +189,32 @@ remote.OnServerEvent:Connect(function(player, key)
 		return
 	end
 	if not store then return end
-	state.busy = true
+	local deadline = now + Receipts.timeout
+	state.busyUntil = deadline
 	local token = HttpService:GenerateGUID(false)
 	local target = state.target
 	local ok, record = pcall(store.UpdateAsync, store, tostring(player.UserId), function(old)
-		return Receipts.intent(old, target, token)
+		if os.time() >= deadline or sessions[player] ~= state or target ~= state.target then return nil end
+		return Receipts.intent(old, target, token, now) or old
 	end)
 	if sessions[player] ~= state then return end
-	if ok and record and record.pending and record.pending.token == token then
-		state.record, state.prompt = record, record.pending.token
-		sync(player, state)
-		if not pcall(MarketplaceService.PromptProductPurchase, MarketplaceService, player, product) then cancel(player, state) end
+	if state.busyUntil == deadline then state.busyUntil = nil end
+	if not ok or not record then return end
+	adopt(player, state, record)
+	local pending = state.record and state.record.pending
+	if pending and pending.token == token then
+		if state.target ~= target or not Receipts.active(state.record, os.time()) then
+			cancel(player, state, token)
+		else
+			state.prompt = pending
+			sync(player, state)
+			if not pcall(MarketplaceService.PromptProductPurchase, MarketplaceService, player, product) then
+				state.prompt = nil
+				cancel(player, state, token)
+			end
+		end
 	end
-	state.busy = false
+	applyCredit(player, state)
 end)
 
 MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, id, purchased)
@@ -164,13 +233,13 @@ MarketplaceService.PromptProductPurchaseFinished:Connect(function(userId, id, pu
 	if not store or id ~= product then return end
 	local player = Players:GetPlayerByUserId(userId)
 	local state = player and sessions[player]
-	if not state or not state.prompt then return end
-	if purchased then
+	if not state or not state.prompt or state.ignorePromptClosed then return end
+	local prompt = state.prompt
+	sync(player, state)
+	if state.prompt == prompt then
 		state.prompt = nil
-	else
-		state.busy = true
-		cancel(player, state)
-		state.busy = false
+		sync(player, state)
+		if not purchased then cancel(player, state, prompt.token) end
 	end
 end)
 

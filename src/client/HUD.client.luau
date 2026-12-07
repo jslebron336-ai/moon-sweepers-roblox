@@ -424,6 +424,8 @@ notify.OnClientEvent:Connect(function(message, kind, amount, position, friendBon
 		hud.toast(T("Zone complete"), message, View.amber, "★")
 	elseif kind == "moon" then
 		hud.toast(message, T("Open the map to start fresh."), View.amber, "★")
+	elseif kind == "moonCredit" then
+		hud.toast(T("This Moon Only"), message, View.ice, "∞")
 	elseif kind == "zoneUnlocked" then
 		fx.sound("upgrade")
 		hud.toast(T("NEW ZONE UNLOCKED"), message, View.amber, "↗")

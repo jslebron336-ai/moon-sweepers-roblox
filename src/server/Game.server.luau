@@ -399,7 +399,9 @@ local function addPlayer(player)
 	player:GetAttributeChangedSignal("MoonPass_autoSell"):Connect(function()
 		if autoSellCargo then autoSellCargo(state) end
 	end)
-	PassService.attach(player, state.moonSlot, state.moonEpoch or 0)
+	PassService.attach(player, state.moonSlot, state.moonEpoch or 0, function()
+		notify:FireClient(player, playerLocale(player)("Your one-moon credit applied. Storage is now unlimited."), "moonCredit")
+	end)
 	if hostId == player.UserId then
 		moonOwner = state
 		shared:SetAttribute("MoonHost", hostId)
