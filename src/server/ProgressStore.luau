@@ -6,6 +6,7 @@ local CameraConfig = require(shared:WaitForChild("CameraConfig"))
 local Guidance = require(shared.ProgressionGuidance)
 local MoonSlots = require(shared.MoonSlots)
 local Moon = require(shared.PersistentMoon)
+local Tree = require(shared.UpgradeTree)
 local SaveData = require(script.Parent.SaveData)
 
 local STORE_NAME = "MoonSweepersProgress"
@@ -48,7 +49,7 @@ function ProgressStore.load(userId, slot)
 	return { key = key, saved = profile }
 end
 
-local function sameProgress(profile, credits, toolLevel, packLevel, rebirths, builds, cameraMode, onboardingSkipped, onboardingMilestones, factorySalvage, guidance, moon)
+local function sameProgress(profile, credits, toolLevel, packLevel, rebirths, builds, cameraMode, onboardingSkipped, onboardingMilestones, factorySalvage, guidance, moon, runUpgrades)
 	return profile.credits == credits and profile.toolLevel == toolLevel and profile.packLevel == packLevel and profile.rebirths == rebirths
 		and SaveData.sameBuilds(profile.builds, builds)
 		and profile.cameraMode == cameraMode
@@ -57,16 +58,17 @@ local function sameProgress(profile, credits, toolLevel, packLevel, rebirths, bu
 		and SaveData.sameSalvage(profile.factorySalvage, factorySalvage)
 		and Guidance.same(profile.guidance, guidance)
 		and Moon.same(profile.moon, moon)
+		and Tree.same(profile.runUpgrades, runUpgrades)
 end
 
-function ProgressStore.save(session, credits, toolLevel, packLevel, rebirths, builds, cameraMode, onboardingSkipped, onboardingMilestones, factorySalvage, guidance, moon)
+function ProgressStore.save(session, credits, toolLevel, packLevel, rebirths, builds, cameraMode, onboardingSkipped, onboardingMilestones, factorySalvage, guidance, moon, runUpgrades)
 	local saved = session.saved
 	if not session.pending then
-		if sameProgress(saved, credits, toolLevel, packLevel, rebirths, builds, cameraMode, onboardingSkipped, onboardingMilestones, factorySalvage, guidance, moon) then
+		if sameProgress(saved, credits, toolLevel, packLevel, rebirths, builds, cameraMode, onboardingSkipped, onboardingMilestones, factorySalvage, guidance, moon, runUpgrades) then
 			return "saved"
 		end
 		session.pending = SaveData.encode(credits, toolLevel, packLevel, HttpService:GenerateGUID(false), rebirths, builds, cameraMode,
-			onboardingSkipped, onboardingMilestones, factorySalvage, guidance, moon)
+			onboardingSkipped, onboardingMilestones, factorySalvage, guidance, moon, runUpgrades)
 	end
 
 	local pending = session.pending
@@ -90,7 +92,7 @@ function ProgressStore.save(session, credits, toolLevel, packLevel, rebirths, bu
 
 	session.saved = pending
 	session.pending = nil
-	if not sameProgress(pending, credits, toolLevel, packLevel, rebirths, builds, cameraMode, onboardingSkipped, onboardingMilestones, factorySalvage, guidance, moon) then
+	if not sameProgress(pending, credits, toolLevel, packLevel, rebirths, builds, cameraMode, onboardingSkipped, onboardingMilestones, factorySalvage, guidance, moon, runUpgrades) then
 		return "behind"
 	end
 	return "saved"

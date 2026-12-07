@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local Rules = require(shared.Rules)
+local UpgradeTree = require(shared.UpgradeTree)
 local CameraConfig = require(shared.CameraConfig)
 local SweepPattern = require(shared.SweepPattern)
 local Onboarding = require(shared.Onboarding)
@@ -120,10 +121,14 @@ local function syncMeta(state)
 	player:SetAttribute("MoonClassEquipped", profile.equipped)
 end
 
-local function applyMetaSpeed(state)
+local function runBonus(state, id)
+	return UpgradeTree.bonus(id, state.runUpgrades[id])
+end
+
+local function applyWalkSpeed(state)
 	local humanoid = state.humanoid
 	if humanoid then
-		local bonus = state.baseSpeed * (Meta.factor(effect(state, "speed")) - 1)
+		local bonus = state.baseSpeed * (Meta.factor(effect(state, "speed") + runBonus(state, "speed")) - 1)
 		humanoid.WalkSpeed += bonus - state.metaSpeed
 		state.metaSpeed = bonus
 	end
@@ -370,6 +375,7 @@ local function addPlayer(player)
 		factorySalvage = Factory.copySalvage(profile and profile.factorySalvage),
 		cameraMode = profile and profile.cameraMode,
 		guidance = Guidance.preferences(profile and profile.guidance),
+		runUpgrades = UpgradeTree.levels(profile and profile.runUpgrades),
 		onboardingSkipped = profile and profile.onboardingSkipped == true,
 		onboardingMilestones = profile and profile.onboardingMilestones or 0,
 		toolLevel = create("IntValue", "ToolLevel", inventory, profile and profile.toolLevel or 1),
@@ -379,6 +385,7 @@ local function addPlayer(player)
 		meta = meta,
 	}
 	players[player] = state
+	for id, level in state.runUpgrades do player:SetAttribute("MoonRunUpgrade_" .. id, level) end
 	if hostId == player.UserId then
 		moonOwner = state
 		shared:SetAttribute("MoonHost", hostId)
@@ -451,7 +458,7 @@ local function addPlayer(player)
 			local humanoid = character:WaitForChild("Humanoid")
 			if player.Character ~= character or state.closing then return end
 			state.humanoid, state.baseSpeed, state.metaSpeed = humanoid, humanoid.WalkSpeed, 0
-			applyMetaSpeed(state)
+			applyWalkSpeed(state)
 		end
 		giveSweeper(player, state, character)
 		BuildService.giveHammer(state, character)
@@ -477,7 +484,7 @@ local function saveProgress(state)
 		end
 		return ProgressStore.save(state.session, FleetFunding.savedCredits(state), state.toolLevel.Value, state.packLevel.Value,
 			state.rebirths.Value, state.builds, state.cameraMode, state.onboardingSkipped == true, state.onboardingMilestones,
-			state.factorySalvage, state.guidance, moon)
+			state.factorySalvage, state.guidance, moon, state.runUpgrades)
 	end
 	local result = saveSnapshot()
 	if result == "behind" then
@@ -578,7 +585,7 @@ task.spawn(function()
 				task.spawn(function()
 					if metaStore.flush(state.meta) and not state.closing then
 						syncMeta(state)
-						applyMetaSpeed(state)
+						applyWalkSpeed(state)
 					end
 				end)
 			end
@@ -725,7 +732,7 @@ local function awardTiles(state, count)
 		session.earned += count
 		syncMeta(state)
 	end
-	local bonus = (Rules.EarlyLoop.tileBonus + effect(state, "tileBonus")) * count
+	local bonus = (Rules.EarlyLoop.tileBonus + effect(state, "tileBonus") + runBonus(state, "tileBonus")) * count
 	state.credits.Value += bonus
 	analytics.economy(state, "Source", bonus, gameplay, "TileCompletion")
 	if player:GetAttribute("MoonOnboarding") == "Tile" then
@@ -734,7 +741,7 @@ local function awardTiles(state, count)
 	notify:FireClient(player, "", "tile", bonus, nil, nil, nil, shards)
 end
 
-local function collectNearby(state, zone, flat, target, sweeper)
+local function collectNearby(state, zone, flat, target, sweeper, width)
 	local startingDust = state.dust.Value
 	local dust = startingDust
 	local capacity = capacity(state)
@@ -745,11 +752,11 @@ local function collectNearby(state, zone, flat, target, sweeper)
 	local candidates = {}
 	local aim = target - flat
 	local facing = if aim.Magnitude > 0 then aim.Unit else Vector3.zAxis
-	for tile in Grid.nearby(zone.tiles, zone.definition, Rules.TileSize, flat.X, flat.Z, sweeper.reach) do
+	for tile in Grid.nearby(zone.tiles, zone.definition, Rules.TileSize, flat.X, flat.Z, sweeper.reach * (width or 1)) do
 		if tile.remaining > 0 then
 			local offset = tile.position - flat
 			local score = SweepPattern.score(sweeper.pattern, sweeper.reach, sweeper.spread,
-				offset.X, offset.Z, facing.X, facing.Z, aim.X, aim.Z)
+				offset.X, offset.Z, facing.X, facing.Z, aim.X, aim.Z, width)
 			if score then
 				table.insert(candidates, { tile = tile, distance = score })
 			end
@@ -885,7 +892,7 @@ local function performSweep(player, aim, passive)
 		return
 	end
 	local level = state.toolLevel.Value
-	local config = Meta.tool(Rules.Tools[level], effect(state, "reach"), effect(state, "tiles"))
+	local config = Meta.tool(Rules.Tools[level], effect(state, "reach"), effect(state, "tiles") + runBonus(state, "power"))
 	if passive and config.pattern ~= "Pull" then
 		return
 	end
@@ -915,7 +922,7 @@ local function performSweep(player, aim, passive)
 		if typeof(aim) == "Vector2" then aim.X - flat.X else nil,
 		if typeof(aim) == "Vector2" then aim.Y - flat.Z else nil, CameraConfig.clampAim)
 	local target = flat + Vector3.new(x, 0, z)
-	local hit = collectNearby(state, zone, flat, target, config)
+	local hit = collectNearby(state, zone, flat, target, config, Meta.factor(runBonus(state, "width")))
 	if hit then
 		sweep:FireClient(player, hit, level)
 	end
@@ -988,7 +995,7 @@ if metaStation then
 		state.nextMetaAction = os.clock() + Meta.Balance.requestInterval
 		if metaStore.flush(state.meta, action, stat, target) then
 			syncMeta(state)
-			applyMetaSpeed(state)
+			applyWalkSpeed(state)
 		else
 			metaAction:FireClient(player, "error")
 		end
@@ -1022,7 +1029,7 @@ end
 local function shipmentPayout(state, cargoValue, friendCount)
 	local dailyBonus = missions.saleBonus(state.player)
 	local income = Rules.salePayout(cargoValue, state.rebirths.Value, friendCount, dailyBonus)
-	return Meta.capacity(income, effect(state, "payout")), Rules.friendBonusPercent(friendCount), dailyBonus
+	return Meta.capacity(income, effect(state, "payout") + runBonus(state, "payout")), Rules.friendBonusPercent(friendCount), dailyBonus
 end
 
 local function settleSale(player, state, friendCount)
@@ -1191,12 +1198,24 @@ onStation(toolShop, upgradeTool)
 onStation(packShop, upgradePack)
 upgradeShop.OnServerEvent:Connect(function(player, kind, currentLevel)
 	local isTool = kind == "tools"
-	if not isTool and kind ~= "storage" then
+	local specialty = if type(kind) == "string" then UpgradeTree.byId[kind] else nil
+	if not isTool and kind ~= "storage" and not specialty then
 		return
 	end
 	local root, state = getPilot(player)
-	local prompt = if isTool then toolShop else packShop
+	local prompt = if isTool or specialty then toolShop else packShop
 	if not root or not World.nearTerminal(prompt, root.Position, prompt.MaxActivationDistance + 1) then
+		return
+	end
+	if specialty then
+		local level, credits, cost = UpgradeTree.purchase(kind, state.runUpgrades[kind], currentLevel, state.credits.Value)
+		if not level then return end
+		state.runUpgrades[kind], state.credits.Value = level, credits
+		player:SetAttribute("MoonRunUpgrade_" .. kind, level)
+		if kind == "speed" then applyWalkSpeed(state) end
+		analytics.economy(state, "Sink", cost, shop, "RunUpgrade_" .. kind)
+		local T = playerLocale(player)
+		notify:FireClient(player, T("%s  /  LEVEL %d INSTALLED", T(specialty.name), level), "upgrade")
 		return
 	end
 	local level = if isTool then state.toolLevel else state.packLevel
@@ -1227,6 +1246,9 @@ onStation(rebirthStation, function(player, state)
 	state.cargoValue = reset.cargoValue
 	state.toolLevel.Value = reset.toolLevel
 	state.packLevel.Value = reset.packLevel
+	state.runUpgrades = UpgradeTree.levels()
+	for id, level in state.runUpgrades do player:SetAttribute("MoonRunUpgrade_" .. id, level) end
+	applyWalkSpeed(state)
 	state.rebirths.Value = reset.rebirths
 	buildService.reset(state)
 	if factoryService then factoryService.reset(state) end

@@ -549,6 +549,36 @@ do
 end
 
 do
+	assert(#UpgradeTree.specialties == 5)
+	local levels = UpgradeTree.levels({ width = 5, power = 3, speed = 5, tileBonus = 5, payout = 5 })
+	for _, branch in UpgradeTree.specialties do
+		local tier, remaining, cost = UpgradeTree.purchase(branch.id, 1, 1, 180)
+		assert(tier == 2 and remaining == 120 and cost == 60)
+		assert(not UpgradeTree.purchase(branch.id, 1, 1, 59))
+		assert(not UpgradeTree.purchase(branch.id, 2, 1, 10000))
+		assert(not UpgradeTree.purchase(branch.id, 5, 5, 10000))
+		local comparison = UpgradeTree.comparison(Rules, branch.id, 2, SweepPattern.previewBox)[1]
+		assert(comparison[2] == 0 and comparison[3] == branch.step)
+		assert(Strings.forLocale("zh-cn")(branch.name) ~= branch.name and MenuArt.upgrades[branch.art])
+	end
+	assert(not UpgradeTree.purchase("invalid", 1, 1, 10000))
+	assert(UpgradeTree.bonus("width", levels.width) == 40)
+	assert(UpgradeTree.bonus("power", levels.power) == 2)
+	assert(UpgradeTree.bonus("speed", levels.speed) == 20)
+	assert(UpgradeTree.bonus("tileBonus", levels.tileBonus) == 4)
+	assert(UpgradeTree.bonus("payout", levels.payout) == 20)
+	assert(not SweepPattern.score("Strip", 20, 5, 6, 10, 0, 1, 0, 20))
+	assert(SweepPattern.score("Strip", 20, 5, 6, 10, 0, 1, 0, 20, 1.4))
+	assert(not SweepPattern.score("Strip", 20, 5, 0, 21, 0, 1, 0, 20, 1.4), "Wider head does not increase forward reach")
+	local saved = SaveData.encode(200, 3, 4, "run-upgrades", nil, nil, nil, nil, nil, nil, nil, nil, levels)
+	local restored = assert(SaveData.decode(saved, #Rules.Tools, #Rules.Packs, Rules.validSavedBuilds))
+	assert(UpgradeTree.same(restored.runUpgrades, levels) and restored.packLevel == 4)
+	levels.width = 6
+	assert(restored.runUpgrades.width == 5 and UpgradeTree.levels(levels).width == 1)
+	print("Moon Sweepers in-run upgrade purchases, effects and persistence: all assertions passed")
+end
+
+do
 	local states = MoonMapData.encode({ { original = 4, remaining = 4 }, { original = 4, remaining = 1 },
 		{ original = 3, remaining = 0 } })
 	assert(states == "012")
@@ -915,7 +945,7 @@ do
 end
 
 local defaults = assert(decode(nil), "A missing save should start a new profile")
-assert(defaults.version == 6 and defaults.credits == 0 and defaults.toolLevel == 1 and defaults.packLevel == 1)
+assert(defaults.version == 7 and defaults.credits == 0 and defaults.toolLevel == 1 and defaults.packLevel == 1)
 assert(defaults.rebirths == 0)
 
 do
@@ -987,7 +1017,7 @@ assert(legacy.credits == 50 and legacy.toolLevel == 3 and legacy.packLevel == 3)
 local oldSchema = SaveData.encode(50, 3, 3, "v3", nil, nil, "ThirdPerson", true, 511)
 oldSchema.version, oldSchema.factorySalvage = 3, nil
 local migrated = assert(decode(oldSchema))
-assert(migrated.version == 6 and migrated.onboardingSkipped and migrated.onboardingMilestones == 511 and migrated.cameraMode == "ThirdPerson")
+assert(migrated.version == 7 and migrated.onboardingSkipped and migrated.onboardingMilestones == 511 and migrated.cameraMode == "ThirdPerson")
 local advanced = SaveData.encode(50, 3, 3, "v4", nil, nil, "ThirdPerson", true, 2047)
 assert(assert(decode(advanced)).onboardingMilestones == 2047 and advanced.version > oldSchema.version)
 assert(not SaveData.acceptsWrite(decode(advanced), migrated, oldSchema), "A stale v3 revision may not overwrite the migrated record")
@@ -1288,6 +1318,10 @@ do
 	assert(restored.credits == 1050 and restored.moon and string.sub(restored.moon[1], 1, 1) == "1")
 	assert(not Moon.same(moon, restored.moon) and Moon.same(restored.moon, profile.moon))
 	assert(SaveData.sameBuilds(restored.builds, { build }))
+	local v6 = table.clone(profile)
+	v6.version, v6.runUpgrades = 6, nil
+	local fromV6 = assert(decode(v6))
+	assert(Moon.same(restored.moon, fromV6.moon) and UpgradeTree.same(fromV6.runUpgrades, UpgradeTree.levels()))
 	local legacy = table.clone(profile)
 	legacy.version, legacy.moon = 5, nil
 	local migrated = assert(decode(legacy))
