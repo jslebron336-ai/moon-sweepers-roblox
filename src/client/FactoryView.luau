@@ -44,12 +44,14 @@ function View.mount(player, shared, T, touch, mouse)
 	local function fit()
 		local size = gui.AbsoluteSize
 		local short = touch and Layout.shortLandscape(size.X, size.Y)
-		icon.Visible, status.Visible = not short, not short
+		icon.Visible = not short
+		local line = Layout.factoryLineHeight
 		title.Position = UDim2.fromOffset(if short then 4 else 60, if short then 0 else 3)
-		title.Size = UDim2.new(1, if short then -8 else -65, 0, if short then 11 else 21)
-		detail.Position = UDim2.fromOffset(if short then 4 else 60, if short then 11 else 24)
-		detail.Size = UDim2.new(1, if short then -8 else -65, 0, if short then 11 else 30)
-		status.Position, status.Size = UDim2.fromOffset(60, 55), UDim2.new(1, -65, 0, 22)
+		title.Size = UDim2.new(1, if short then -8 else -65, 0, if short then line else 21)
+		detail.Position = UDim2.fromOffset(if short then 4 else 60, if short then line else 24)
+		detail.Size = UDim2.new(1, if short then -8 else -65, 0, if short then line else 30)
+		status.Position = UDim2.fromOffset(if short then 4 else 60, if short then 2 * line else 55)
+		status.Size = UDim2.new(1, if short then -8 else -65, 0, if short then line else 22)
 		if short then
 			local rect = Layout.landscape(size.X, size.Y, nil, false, false).factory
 			card.Position = UDim2.fromOffset(rect.x + rect.width / 2, rect.y + rect.height)
