@@ -3,6 +3,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
 local ActionDock = require(script.Parent.ActionDock)
 local Style = require(script.Parent.ButtonStyle)
+local Art = require(script.Parent.MenuArt)
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -98,6 +99,8 @@ block(root, 10, 11, 24, 17, Style.ink, 3)
 block(root, 13, 14, 18, 11, cyan, 2)
 block(root, 16, 29, 12, 4, Style.ink, 2)
 local details = block(card, 11, 235, 438, 120, rgb(13, 23, 43), 11)
+local selectedArt = Art.image(details, nil, UDim2.fromOffset(352, 28), UDim2.fromOffset(38, 29))
+local currentArt = Art.image(details, nil, UDim2.fromOffset(302, 28), UDim2.fromOffset(38, 29))
 local heading = text("TextLabel", details, 12, 4, 410, 24, "", 20, pale)
 local comparison = {}
 for i = 1, 4 do
@@ -144,6 +147,8 @@ local function render()
 	end
 	if not selected then return end
 	local tier, row = selectedTier, selected
+	selectedArt.Image = Art.content(Art[row.id][tier])
+	currentArt.Image = Art.content(Art[row.id][tier - 1])
 	local state, cost = Tree.state(row.level.Value, tier), price(row, tier)
 	heading.Text = if row.id == "tools" then T(row.tiers[tier - 1].name) .. "  →  " .. T(row.tiers[tier].name)
 		else T(row.name) .. "  ·  " .. T("Level %d → %d", tier - 1, tier)
@@ -185,7 +190,8 @@ for index, config in {
 		node.BorderSizePixel = 0
 		make("UICorner", node, { CornerRadius = UDim.new(0, 13) })
 		local stroke = make("UIStroke", node, { Color = row.tint, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
-		local number = text("TextLabel", node, 0, 0, 54, 23, tostring(tier), 19, pale)
+		Art.image(node, Art[row.id][tier], UDim2.fromOffset(5, 0), UDim2.fromOffset(24, 23))
+		local number = text("TextLabel", node, 28, 0, 24, 23, tostring(tier), 16, pale)
 		local cost = text("TextLabel", node, 2, 22, 50, 17, "", 13, muted)
 		number.TextXAlignment, cost.TextXAlignment = Enum.TextXAlignment.Center, Enum.TextXAlignment.Center
 		cost.TextScaled = true

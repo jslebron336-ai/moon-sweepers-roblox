@@ -6,6 +6,8 @@ local Navigation = require(script.Parent.Navigation)
 local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local T = require(shared:WaitForChild("PlayerLocale"))(player)
+local Guidance = require(shared:WaitForChild("ProgressionGuidance"))
+local toolLevel = player:WaitForChild("MoonInventory"):WaitForChild("ToolLevel")
 local marker = Instance.new("Part")
 marker.Name = "Onboarding waypoint"
 marker.Size = Vector3.new(0.6, 0.6, 0.6)
@@ -48,19 +50,20 @@ TweenService:Create(arrow, TweenInfo.new(0.55, Enum.EasingStyle.Sine, Enum.Easin
 	Position = UDim2.fromOffset(0, 37),
 }):Play()
 
-local origin, attachedRoot, attachedTarget
+local origin, attachedRoot, attachedTarget, attachedLine
 local function update()
 	local full = player:GetAttribute("MoonCargoFull")
-	local step, target = Navigation.waypoint(player, player:GetAttribute("MoonOnboarding"), full)
+	local step, target, zoneGuide = Navigation.waypoint(player, Navigation.objective(player, toolLevel.Value), full)
+	local line = Guidance.showLine(player:GetAttribute("MoonGuideMode"), toolLevel.Value, zoneGuide == true)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if target and root then
 		caption.Text = T("%s · %d m", T(Navigation.labels[step]), Navigation.distance(root.Position, target))
 	end
-	if root == attachedRoot and target == attachedTarget then
+	if root == attachedRoot and target == attachedTarget and line == attachedLine then
 		return
 	end
-	attachedRoot, attachedTarget = root, target
+	attachedRoot, attachedTarget, attachedLine = root, target, line
 	if origin then
 		origin:Destroy()
 		origin = nil
@@ -71,6 +74,7 @@ local function update()
 	end
 	marker.Position = target
 	marker.Parent = workspace
+	if not line then return end
 	origin = Instance.new("Attachment")
 	origin.Position = Vector3.new(0, -2, 0)
 	origin.Parent = root

@@ -1,7 +1,7 @@
 local Factory = {}
 
 Factory.Balance = {
-	columns = 9, rows = 7, cell = 6, portColumn = 5, portOffsetZ = -10.9,
+	columns = 9, rows = 7, cell = 6, portColumn = 5,
 	limit = 36, tick = 0.6, actionDelay = 0.15, reach = 24, loadReach = 9, throughput = 2,
 	materials = { "Dust", "Sand", "Blocks" },
 	values = { Sand = 8, Blocks = 25 },

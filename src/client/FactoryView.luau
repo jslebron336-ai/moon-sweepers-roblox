@@ -2,6 +2,7 @@ local UserInputService = game:GetService("UserInputService")
 local Style = require(script.Parent.ButtonStyle)
 local Layout = require(script.Parent.MobileActionLayout)
 local FactoryControls = require(script.Parent.FactoryControls)
+local Art = require(script.Parent.MenuArt)
 local make, rgb, vec = Style.make, Color3.fromRGB, Vector3.new
 local View = {}
 
@@ -39,6 +40,11 @@ function View.mount(player, shared, T, touch, mouse)
 	make("UICorner", card, { CornerRadius = UDim.new(0, 10) })
 	make("UIStroke", card, { Color = rgb(105, 247, 210), Transparency = 0.4 })
 	local title, detail, status = label(card, 3, 21, 17), label(card, 24, 30, 15), label(card, 55, 22, 14)
+	local icon = Art.image(card, nil, UDim2.fromOffset(4, 9), UDim2.fromOffset(55, 55))
+	for _, item in { title, detail, status } do
+		item.Position += UDim2.fromOffset(55, 0)
+		item.Size -= UDim2.fromOffset(55, 0)
+	end
 	local function fit()
 		if touch then
 			local center, width = Layout.hammerRow(gui.AbsoluteSize.X)
@@ -81,6 +87,7 @@ function View.mount(player, shared, T, touch, mouse)
 		previews.Parent = workspace
 		for _, item in previews:GetChildren() do item.Parent = nil end
 		local kind = B.order[selection]
+		icon.Image = Art.content(Art.factory[kind])
 		local spec = B.buildings[kind]
 		local char = player.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -120,6 +127,7 @@ function View.mount(player, shared, T, touch, mouse)
 			build.kind, build.rotation = target:GetAttribute("Kind"), target:GetAttribute("Rotation")
 			spec = B.buildings[build.kind]
 			if not spec or build.rotation == nil then target = nil return end
+			icon.Image = Art.content(Art.factory[build.kind])
 			title.Text = T(spec.name)
 			if spec.supply then
 				detail.Text = T("%d power · %d-tile range", spec.supply, spec.range)

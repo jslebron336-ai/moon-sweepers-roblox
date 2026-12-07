@@ -7,6 +7,8 @@ local Rules = require(shared.Rules)
 local CameraConfig = require(shared.CameraConfig)
 local SweepPattern = require(shared.SweepPattern)
 local Onboarding = require(shared.Onboarding)
+local Guidance = require(shared.ProgressionGuidance)
+local OutpostLayout = require(shared.OutpostLayout)
 local MapData = require(shared.MoonMapData)
 local Meta = require(shared.LunarMeta)
 local playerLocale = require(shared.PlayerLocale)
@@ -44,6 +46,7 @@ end
 local sweep = create("RemoteEvent", "Sweep", shared)
 local notify = create("RemoteEvent", "Notify", shared)
 local cameraPreference = create("RemoteEvent", "CameraPreference", shared)
+local guidanceAction = create("RemoteEvent", "GuidanceAction", shared)
 local skipOnboarding = create("RemoteEvent", "SkipOnboarding", shared)
 local upgradeShop = create("RemoteEvent", "UpgradeShop", shared)
 local metaEnabled = FeatureFlags.enabled(workspace:GetAttribute("MoonMetaEnabled"))
@@ -56,15 +59,17 @@ local factoryEnabled = FeatureFlags.enabled(workspace:GetAttribute("MoonFactoryE
 shared:SetAttribute("MoonFactoryEnabled", factoryEnabled)
 local missions = MissionCalendar.start(shared)
 local zones, depot, toolShop, packShop, rebirthStation, spawn, droneShop, metaStation =
-	World.build(Rules.TileSize, Rules.Zones, Rules.RebirthBonus, metaEnabled)
+	World.build(Rules.TileSize, Rules.Zones, Rules.RebirthBonus, metaEnabled, fleetEnabled, factoryEnabled)
 shared:SetAttribute("GuideSweep", zones[1].tiles[math.ceil(Rules.Zones[1].columns / 2)].position + Vector3.new(0, 0.8, 0))
-shared:SetAttribute("GuideSell", depot.Parent.Position)
+shared:SetAttribute("GuideSell", Vector3.new(0, depot.Parent.Position.Y, OutpostLayout.depotApproachZ))
 shared:SetAttribute("GuideUpgrade", toolShop.Parent.Position)
 shared:SetAttribute("GuideBackpack", packShop.Parent.Position)
 shared:SetAttribute("UpgradeTerminal", toolShop.Parent.CFrame)
 shared:SetAttribute("BackpackTerminal", packShop.Parent.CFrame)
 shared:SetAttribute("GuideDrone", droneShop.Parent.Position)
 shared:SetAttribute("GuideGlacier", zones[2].entry.Parent.Position)
+shared:SetAttribute("GuideRebirth", rebirthStation.Parent.Position)
+if metaStation then shared:SetAttribute("GuideArchive", metaStation.Parent.Position) end
 local cleanedTiles = create("IntValue", "CleanedTiles", shared, 0)
 local zoneProgress = create("Folder", "ZoneProgress", shared)
 local totalTiles = 0
@@ -79,6 +84,7 @@ for index, zone in zones do
 	zone.progress:SetAttribute("MapMin", Vector2.new(math.min(zone.minX, mapDepot.X - padding), math.min(zone.minZ, mapDepot.Z - padding)))
 	zone.progress:SetAttribute("MapMax", Vector2.new(math.max(zone.maxX, mapDepot.X + padding), math.max(zone.maxZ, mapDepot.Z + padding)))
 	zone.progress:SetAttribute("MapDepot", mapDepot)
+	if zone.entry then zone.progress:SetAttribute("EntryGate", zone.entry.Parent.Position) end
 	zone.progress.Parent = zoneProgress
 end
 create("IntValue", "TotalTiles", shared, totalTiles)
@@ -346,6 +352,7 @@ local function addPlayer(player)
 		builds = builds,
 		factorySalvage = Factory.copySalvage(profile and profile.factorySalvage),
 		cameraMode = profile and profile.cameraMode,
+		guidance = Guidance.preferences(profile and profile.guidance),
 		onboardingSkipped = profile and profile.onboardingSkipped == true,
 		onboardingMilestones = profile and profile.onboardingMilestones or 0,
 		toolLevel = create("IntValue", "ToolLevel", inventory, profile and profile.toolLevel or 1),
@@ -372,6 +379,9 @@ local function addPlayer(player)
 	end
 	player:SetAttribute("MoonSlot", slot)
 	player:SetAttribute("MoonCameraPreference", state.cameraMode or CameraConfig.DefaultMode)
+	player:SetAttribute("MoonGuideMode", state.guidance.guide or "Auto")
+	player:SetAttribute("MoonArchiveIntroSeen", state.guidance.archiveSeen)
+	player:SetAttribute("MoonRebirthIntroSeen", state.guidance.rebirthSeen)
 	buildService.attach(state)
 	if factoryService then factoryService.attach(state) end
 	local function updateOnboarding()
@@ -436,7 +446,7 @@ local function saveProgress(state)
 	state.saving = true
 	local function saveSnapshot()
 		return ProgressStore.save(state.session, FleetFunding.savedCredits(state), state.toolLevel.Value, state.packLevel.Value,
-			state.rebirths.Value, state.builds, state.cameraMode, state.onboardingSkipped == true, state.onboardingMilestones, state.factorySalvage)
+			state.rebirths.Value, state.builds, state.cameraMode, state.onboardingSkipped == true, state.onboardingMilestones, state.factorySalvage, state.guidance)
 	end
 	local result = saveSnapshot()
 	if result == "behind" then
@@ -768,7 +778,7 @@ end, function(state, zone, stored, kind)
 end)
 
 if factoryEnabled then
-	factoryService = require(script.Parent.FactoryService).start(shared, Factory, Rules, depot.Parent, getPilot,
+	factoryService = require(script.Parent.FactoryService).start(shared, Factory, Rules, getPilot,
 		require(shared.Strings).forLocale("zh-cn"), function(state, value)
 			state.credits.Value += value
 			analytics.economy(state, "Source", value, gameplay, "FactoryExport")
@@ -782,6 +792,22 @@ cameraPreference.OnServerEvent:Connect(function(player, mode)
 	if state and not state.closing and not state.traveling and CameraConfig.validMode(mode) and state.cameraMode ~= mode then
 		state.cameraMode = mode
 		player:SetAttribute("MoonCameraPreference", mode)
+	end
+end)
+
+guidanceAction.OnServerEvent:Connect(function(player, action, value)
+	local state = players[player]
+	if not state or state.closing or state.traveling then return end
+	if action == "Guide" and Guidance.validMode(value) then
+		state.guidance.guide = if value == "Auto" then nil else value
+		player:SetAttribute("MoonGuideMode", value)
+	elseif action == "Archive" and state.archiveIntroOpened then
+		state.guidance.archiveSeen = true
+		state.archiveIntroOpened = nil
+		player:SetAttribute("MoonArchiveIntroSeen", true)
+	elseif action == "Rebirth" and state.toolLevel.Value == #Rules.Tools then
+		state.guidance.rebirthSeen = true
+		player:SetAttribute("MoonRebirthIntroSeen", true)
 	end
 end)
 
@@ -878,7 +904,11 @@ local function onStation(prompt, action)
 end
 
 if metaStation then
-	onStation(metaStation, function(player)
+	onStation(metaStation, function(player, state)
+		if not state.guidance.archiveSeen then
+			state.archiveIntroOpened = true
+			player:SetAttribute("MoonArchiveIntroOpened", true)
+		end
 		metaAction:FireClient(player, "open")
 	end)
 	metaAction.OnServerEvent:Connect(function(player, action, stat, target)
@@ -914,6 +944,10 @@ for _, zone in zones do
 				return
 			end
 			moveThroughAirlock(player, root, zone.arrival)
+			if player:GetAttribute("MoonUnlockedZone") == zone.index then
+				player:SetAttribute("MoonUnlockedZone", nil)
+				player:SetAttribute("MoonZoneGuideUntil", nil)
+			end
 			player:SetAttribute("MoonReturnAirlock", zone.exit.Parent.Position)
 			if zone == zones[2] then
 				state.markOnboarding(Onboarding.ReachedGlacier)
@@ -955,7 +989,7 @@ end
 
 if fleetEnabled then
 	cancelFleetFunding = require(script.Parent.FleetService).start(shared, Fleet, require(shared.Strings).forLocale("zh-cn"), zones[1],
-		depot.Parent, Rules, getPilot, function(state, frame, spec, space)
+		Rules, getPilot, function(state, frame, spec, space)
 			local zone = zones[1]
 			if zone.cleaned == #zone.tiles then return 0 end
 			local amount, completed = 0, 0
@@ -993,7 +1027,8 @@ local function trySell(player, state, radius, automatic)
 	return DepotSale.try(state, function()
 		local root, current = getPilot(player)
 		return current == state and root ~= nil and state.dust.Value > 0 and (not automatic or not state.autoSold)
-			and World.nearTerminal(depot, root.Position, radius)
+			and (if automatic then World.nearAutomaticDepot(depot, root.Position, radius)
+				else World.nearTerminal(depot, root.Position, radius))
 	end, function()
 		return FriendBonus.count(player)
 	end, function(friendCount)
@@ -1023,7 +1058,7 @@ task.spawn(function()
 				if player:GetAttribute("MoonZoneIndex") ~= index then
 					player:SetAttribute("MoonZoneIndex", index)
 				end
-				if not World.nearTerminal(depot, root.Position, Rules.DepotAutoSellRadius) then
+				if not World.nearAutomaticDepot(depot, root.Position, Rules.DepotAutoSellRadius) then
 					state.autoSold = false
 				elseif state.dust.Value > 0 and not state.checkingSale and not state.autoSold then
 					task.spawn(trySell, player, state, Rules.DepotAutoSellRadius, true)
@@ -1056,12 +1091,14 @@ local function upgrade(player, state, level, upgrades, label)
 	if not free then
 		analytics.economy(state, "Sink", upgrades[newLevel].cost, shop, (if toolUpgrade then "Tool" else "Pack") .. newLevel)
 	end
+	local unlockedZone
 	if toolUpgrade then
 		if state.funnel and newLevel == 2 then
 			state.funnel(4)
 		end
 		for _, zone in zones do
-			if not Rules.canEnterZone(previousLevel, zone.definition) and Rules.canEnterZone(newLevel, zone.definition) then
+			if Guidance.justUnlocked(previousLevel, newLevel, zone.definition.requiredTool) then
+				unlockedZone = zone
 				analytics.event(player, "zone_unlocked", zone.index)
 				if state.funnel and zone.index == 2 then
 					state.funnel(6)
@@ -1069,7 +1106,14 @@ local function upgrade(player, state, level, upgrades, label)
 			end
 		end
 	end
-	notify:FireClient(player, T("%s  /  LEVEL %d INSTALLED", T(label), newLevel), "upgrade")
+	if unlockedZone then
+		player:SetAttribute("MoonZoneGuideUntil", workspace:GetServerTimeNow() + Guidance.ZoneDuration)
+		player:SetAttribute("MoonUnlockedZone", unlockedZone.index)
+		local direction = if unlockedZone.definition.gateX < 0 then "West airlock" else "East airlock"
+		notify:FireClient(player, T("%s → %s", T(unlockedZone.definition.name), T(direction)), "zoneUnlocked")
+	else
+		notify:FireClient(player, T("%s  /  LEVEL %d INSTALLED", T(label), newLevel), "upgrade")
+	end
 	return true
 end
 
@@ -1110,8 +1154,11 @@ onStation(rebirthStation, function(player, state)
 		notify:FireClient(player, T("REBIRTH LOCKED  /  UPGRADE YOUR TOOL TO MAX"))
 		return
 	end
+	if not state.guidance.rebirthSeen then return end
 
 	if cancelFleetFunding then cancelFleetFunding(state) end
+	player:SetAttribute("MoonUnlockedZone", nil)
+	player:SetAttribute("MoonZoneGuideUntil", nil)
 	local discardedCredits = state.credits.Value - reset.credits
 	state.credits.Value = reset.credits
 	analytics.economy(state, "Sink", discardedCredits, gameplay, "Rebirth")

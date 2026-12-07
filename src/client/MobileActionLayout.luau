@@ -12,7 +12,7 @@ MobileActionLayout.cargoPillOffset = 48
 
 function MobileActionLayout.launcher(width: number)
 	local narrow = width < 690
-	return if narrow then 2 else 4, if narrow then 36 else 44, if width < 520 then 105 else 8
+	return if narrow then 3 else 4, if narrow then 36 else 44, if width < 520 then 105 else 8
 end
 
 function MobileActionLayout.mapPosition(width: number): (number, number)
@@ -25,7 +25,12 @@ end
 
 function MobileActionLayout.statsTop(width: number): number
 	local columns, size, top = MobileActionLayout.launcher(width)
-	return top + 49 + (4 / columns) * (size + 5) + 6
+	return top + 49 + math.ceil(5 / columns) * (size + 5) + 6
+end
+
+function MobileActionLayout.launcherPosition(width: number, order: number): (number, number)
+	local columns, size, top = MobileActionLayout.launcher(width)
+	return 10 + (order - 1) % columns * (size + 5), top + 49 + math.floor((order - 1) / columns) * (size + 5)
 end
 
 function MobileActionLayout.statsScale(width: number, height: number, cardLeft: number, cardWidth: number): number

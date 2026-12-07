@@ -1,9 +1,14 @@
 local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Dock = require(script.Parent.ActionDock)
 local make = require(script.Parent.ButtonStyle).make
 local Shortcuts = {}
 
 function Shortcuts.mount(player, playerGui, T, toggleCamera)
+	local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
+	local remote = shared:WaitForChild("GuidanceAction")
+	local Guidance = require(shared:WaitForChild("ProgressionGuidance"))
+	local toolLevel = player:WaitForChild("MoonInventory"):WaitForChild("ToolLevel")
 	local cyan = Color3.fromRGB(112, 245, 223)
 	local white = Color3.fromRGB(239, 247, 255)
 	local navy = Color3.fromRGB(24, 34, 57)
@@ -16,7 +21,7 @@ function Shortcuts.mount(player, playerGui, T, toggleCamera)
 	})
 	local panel = make("Frame", shade, {
 		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(440, 182), BackgroundColor3 = navy,
+		Size = UDim2.fromOffset(440, 210), BackgroundColor3 = navy,
 	})
 	make("UICorner", panel, { CornerRadius = UDim.new(0, 14) })
 	make("UIStroke", panel, { Color = cyan, Transparency = 0.3 })
@@ -43,15 +48,29 @@ function Shortcuts.mount(player, playerGui, T, toggleCamera)
 	camera.TextColor3 = navy
 	make("UICorner", camera, { CornerRadius = UDim.new(0, 8) })
 	make("UITextSizeConstraint", camera, { MaxTextSize = 22 })
+	local guide = label(panel, "TextButton", "", 30, 120, 380, 48)
+	guide.BackgroundColor3, guide.BackgroundTransparency, guide.TextColor3 = cyan, 0, navy
+	make("UICorner", guide, { CornerRadius = UDim.new(0, 8) })
+	make("UITextSizeConstraint", guide, { MaxTextSize = 22 })
+	local hint = label(panel, "TextLabel", T("Auto hides the line at tool level 3."), 30, 173, 380, 24)
+	make("UITextSizeConstraint", hint, { MaxTextSize = 17 })
 	local function refresh()
 		camera.Visible = player:GetAttribute("MoonFleetVehicle") == nil
-		camera.Text = T("%s [V]", T(if player.CameraMode == Enum.CameraMode.LockFirstPerson then "Third person" else "First person"))
+		local cameraMode = T(if player.CameraMode == Enum.CameraMode.LockFirstPerson then "Third person" else "First person")
+		camera.Text = if UserInputService.TouchEnabled then cameraMode else T("%s [V]", cameraMode)
+		local mode = player:GetAttribute("MoonGuideMode")
+		local state = if Guidance.showLine(mode, toolLevel.Value, false) then T("On") else T("Off")
+		guide.Text = T("Guide line: %s", if mode == "On" or mode == "Off" then state else T("Auto (%s)", state))
+		guide.Interactable = mode ~= nil
 	end
 	close.Activated:Connect(function()
 		screen.Enabled = false
 	end)
 	camera.Activated:Connect(toggleCamera)
-	Dock.add(playerGui, 0, "settings", T("Settings"), Color3.fromRGB(255, 202, 123), "K").Activated:Connect(function()
+	guide.Activated:Connect(function()
+		remote:FireServer("Guide", Guidance.nextMode(player:GetAttribute("MoonGuideMode")))
+	end)
+	Dock.add(playerGui, 5, "settings", T("Settings"), Color3.fromRGB(255, 202, 123), "K").Activated:Connect(function()
 		screen.Enabled = not screen.Enabled
 	end)
 	UserInputService.InputBegan:Connect(function(input, processed)
@@ -65,6 +84,8 @@ function Shortcuts.mount(player, playerGui, T, toggleCamera)
 	end)
 	player:GetPropertyChangedSignal("CameraMode"):Connect(refresh)
 	player:GetAttributeChangedSignal("MoonFleetVehicle"):Connect(refresh)
+	player:GetAttributeChangedSignal("MoonGuideMode"):Connect(refresh)
+	toolLevel.Changed:Connect(refresh)
 	refresh()
 end
 

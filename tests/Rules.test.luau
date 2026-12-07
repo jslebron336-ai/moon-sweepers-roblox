@@ -26,6 +26,107 @@ local Factory = require("../src/shared/Factory")
 local FeatureFlags = require("../src/server/FeatureFlags")
 local FleetFunding = require("../src/server/FleetFunding")
 local FactoryControls = require("../src/client/FactoryControls")
+local Guidance = require("../src/shared/ProgressionGuidance")
+local MenuArt = require("../src/shared/MenuArtIds")
+local Outpost = require("../src/shared/OutpostLayout")
+
+do
+	assert(Outpost.roomZ < Outpost.depotZ and Outpost.depotZ < Outpost.spawnZ and Outpost.spawnZ < Outpost.entryZ)
+	assert(Outpost.entryZ - Outpost.depotZ <= Rules.DepotAutoSellRadius)
+	assert(Outpost.roomSpacing > 2 * StationLayout.halfWidth)
+	assert(Rules.Zones[2].gateX == -4 * Outpost.roomSpacing and Rules.Zones[3].gateX == 4 * Outpost.roomSpacing)
+	assert(Outpost.fleetZ >= Outpost.entryZ and Outpost.fleetX < Rules.Zones[1].columns * Rules.TileSize / 2)
+	assert(Outpost.factoryZ + Factory.Balance.cell / 2 < Outpost.rearZ)
+	assert(Outpost.factoryZ - (Factory.Balance.rows + 0.5) * Factory.Balance.cell > Outpost.minZ)
+	assert(Outpost.atAutomaticDepot(0, Outpost.spawnZ), "Walking straight in still sells")
+	for _, x in { -5.4, 5.4 } do
+		for z = Outpost.rearZ, Outpost.entryZ do
+			assert(not Outpost.atAutomaticDepot(x, z), "Both through lanes bypass autosell")
+		end
+	end
+	assert(not Outpost.atAutomaticDepot(0, Outpost.depotZ - 1), "Walking behind the receiver does not sell")
+	local toolsX, terminalZ = -Outpost.roomSpacing, Outpost.roomZ + StationLayout.terminalZ
+	for index = 2, 3 do
+		local gateX = Rules.Zones[index].gateX
+		local x, z = Outpost.airlockWaypoint(toolsX + 4, terminalZ, gateX, terminalZ)
+		assert(x == toolsX and z == terminalZ, "Align with the Tools door before exiting")
+		x, z = Outpost.airlockWaypoint(x, z, gateX, terminalZ)
+		assert(x == toolsX and z > Outpost.roomZ + StationLayout.halfDepth, "Exit into the aisle")
+		local aisleZ = z
+		x, z = Outpost.airlockWaypoint(x, z, gateX, terminalZ)
+		assert(x == gateX and z == aisleZ, "Stay in the aisle until aligned with the airlock")
+		x, z = Outpost.airlockWaypoint(x, z, gateX, terminalZ)
+		assert(x == gateX and z == terminalZ, "Then go through the airlock door")
+	end
+	local wings = {
+		{ "Glacier", -4, 1 }, { "Archive", -2, 1 }, { "Tools", -1, 1 }, { "Backpack", 1, 1 },
+		{ "Rebirth", 2, 1 }, { "Outfits", 3, 1 }, { "Ember", 4, 1 },
+		{ "Drones", -2, -1 }, { "Factory Control", -1, -1 }, { "Fleet", 2, -1 },
+	}
+	local function assertDepotRoute(name, x, z)
+		for _ = 1, 6 do
+			if Outpost.atAutomaticDepot(x, z) then return end
+			local nextX, nextZ = Outpost.depotWaypoint(x, z)
+			assert((x == nextX) ~= (z == nextZ), name .. ": each waypoint advances along one aisle axis")
+			for sample = 0, 100 do
+				local t = sample / 100
+				local sx, sz = x + (nextX - x) * t, z + (nextZ - z) * t
+				for _, wing in wings do
+					local direction = wing[3]
+					local ox = math.abs(sx - wing[2] * Outpost.roomSpacing)
+					local oz = (sz - (if direction == 1 then Outpost.roomZ else Outpost.depotZ)) * direction
+					assert(oz > StationLayout.halfDepth + 1 or oz < -StationLayout.halfDepth - 1
+						or ox > StationLayout.halfWidth + 1 or (ox < StationLayout.halfWidth - 0.5
+							and oz > -StationLayout.halfDepth + 0.5
+							and (oz < StationLayout.halfDepth - 0.5 or ox < 3.6)),
+						name .. ": depot route clears " .. wing[1] .. " walls")
+				end
+				assert(math.abs(math.abs(sx) - 8.75) > 2.2 or math.abs(sz + 27.7) > 1.35, name .. ": clears shelves")
+				assert(math.abs(math.abs(sx) - 11) > 4.25 or math.abs(sz + 21.8) > 1.675, name .. ": clears counters")
+				assert(sx * sx + (sz - (Outpost.depotZ - 5.2)) ^ 2 > 4.6 ^ 2, name .. ": clears glass core")
+				assert(math.abs(sx) > 3.5 or math.abs(sz - Outpost.depotZ) > 2.65, name .. ": clears receiver")
+			end
+			x, z = nextX, nextZ
+		end
+		assert(Outpost.atAutomaticDepot(x, z), name .. ": route ends in autosell range")
+	end
+	for _, wing in wings do
+		local doorX = wing[2] * Outpost.roomSpacing
+		local direction = wing[3]
+		local centerZ = if direction == 1 then Outpost.roomZ else Outpost.depotZ
+		local doorZ = centerZ + direction * StationLayout.halfDepth
+		assertDepotRoute(wing[1] .. " just outside", doorX, doorZ + direction * 0.5)
+		for _, offset in { -3, 0, 3 } do
+			assertDepotRoute(wing[1] .. " just inside", doorX + offset, doorZ - direction * 1.25)
+		end
+	end
+	for index = 2, 3 do
+		assertDepotRoute(Rules.Zones[index].name .. " airlock return", Rules.Zones[index].gateX, Outpost.roomZ + 11)
+	end
+	assertDepotRoute("Hall beside depot (east)", 11, -7)
+	assertDepotRoute("Hall beside depot (west)", -8.9, -7)
+	for _, side in { -1, 1 } do
+		assertDepotRoute("Hall between wings", side * 8.5, -38)
+	end
+	print("Moon Sweepers connected outpost layout: all assertions passed")
+end
+
+do
+	assert(#MenuArt.tools == #Rules.Tools and #MenuArt.storage == #Rules.Packs and #MenuArt.zones == #Rules.Zones)
+	assert(#MenuArt.classes == #LunarMeta.Balance.classes and #MenuArt.upgrades == #LunarMeta.Balance.upgrades)
+	assert(#MenuArt.fleet == #Fleet.Balance.vehicles and #MenuArt.shop == 2)
+	assert(MenuArt.intros.Archive and MenuArt.intros.Rebirth)
+	for _, kind in Factory.Balance.order do assert(MenuArt.factory[kind], kind) end
+	for _, kind in Rules.BuildOrder do assert(MenuArt.factory[kind], kind) end
+	local seen = {}
+	for _, group in MenuArt do
+		for _, id in group do
+			assert(type(id) == "number" and id > 0 and id % 1 == 0 and not seen[id])
+			seen[id] = true
+		end
+	end
+	print("Moon Sweepers menu art coverage: all assertions passed")
+end
 
 do
 	assert(FeatureFlags.enabled(nil), "An unset flag must enable the feature in Studio and live")
@@ -573,6 +674,17 @@ do
 		local dockBottom = dockTop + 49 + (4 / columns - 1) * (iconSize + 5) + iconSize
 		assert(MobileActionLayout.statsTop(width) >= dockBottom + 8)
 		assert(10 + columns * (iconSize + 5) < width / 2)
+		local mapX, mapY = MobileActionLayout.mapPosition(width)
+		local bounds = { { 10, dockTop, 112, 44 }, { mapX, mapY, iconSize, iconSize } }
+		for order = 1, 5 do
+			local x, y = MobileActionLayout.launcherPosition(width, order)
+			assert(y + iconSize + 8 <= MobileActionLayout.statsTop(width))
+			for _, rect in bounds do
+				assert(x + iconSize <= rect[1] or x >= rect[1] + rect[3]
+					or y + iconSize <= rect[2] or y >= rect[2] + rect[4], "Touch launchers must not overlap")
+			end
+			table.insert(bounds, { x, y, iconSize, iconSize })
+		end
 	end
 	print("Moon Sweepers mobile control spacing: all assertions passed")
 end
@@ -803,8 +915,52 @@ do
 end
 
 local defaults = assert(decode(nil), "A missing save should start a new profile")
-assert(defaults.version == 4 and defaults.credits == 0 and defaults.toolLevel == 1 and defaults.packLevel == 1)
+assert(defaults.version == 5 and defaults.credits == 0 and defaults.toolLevel == 1 and defaults.packLevel == 1)
 assert(defaults.rebirths == 0)
+
+do
+	local v4 = SaveData.encode(0, 3, 1, "v4")
+	v4.version, v4.guidance = 4, nil
+	local previous = assert(decode(v4))
+	assert(Guidance.same(previous.guidance, Guidance.preferences(nil)))
+	local state = Guidance.preferences({ guide = "On", archiveSeen = true, rebirthSeen = true })
+	local saved = SaveData.encode(0, 3, 1, "guide", 0, {}, nil, false, 0, nil, state)
+	state.archiveSeen = false
+	local loaded = assert(decode(saved))
+	assert(loaded.guidance.guide == "On" and loaded.guidance.archiveSeen and loaded.guidance.rebirthSeen)
+	assert(not Guidance.same(loaded.guidance, previous.guidance))
+	local malformed = Guidance.preferences({ guide = "invalid", archiveSeen = 1, rebirthSeen = "true" })
+	assert(Guidance.same(malformed, previous.guidance))
+	assert(Guidance.preferences({ guide = "Off" }).guide == "Off")
+	assert(Guidance.preferences({ guide = "Auto" }).guide == nil)
+
+	assert(Guidance.showLine(nil, 2, false) and not Guidance.showLine("Auto", 3, false))
+	assert(Guidance.showLine("On", 7, false) and not Guidance.showLine("Off", 1, false))
+	assert(Guidance.showLine("Off", 3, true))
+	assert(Guidance.nextMode("Auto") == "On" and Guidance.nextMode("On") == "Off" and Guidance.nextMode("Off") == "Auto")
+	assert(Guidance.justUnlocked(2, 3, Rules.Zones[2].requiredTool))
+	assert(Guidance.justUnlocked(4, 5, Rules.Zones[3].requiredTool))
+	assert(not Guidance.justUnlocked(3, 4, Rules.Zones[2].requiredTool))
+	assert(Guidance.zoneActive(2, 100 + Guidance.ZoneDuration, 159.9) == 2)
+	assert(Guidance.zoneActive(2, 160, 160) == nil and Guidance.zoneActive(nil, nil, 120) == nil)
+	assert(Guidance.nextIntro(false, false, false, false) == nil)
+	assert(Guidance.nextIntro(true, false, true, false) == "Archive")
+	assert(Guidance.nextIntro(true, true, true, false) == "Rebirth")
+	assert(Guidance.nextIntro(true, true, true, true) == nil)
+	assert(Guidance.objective("Done", 3, #Rules.Tools, 1, false) == "Archive")
+	assert(Guidance.objective("Done", 3, #Rules.Tools, 1, true) == nil)
+	assert(Guidance.objective("Glacier", 7, #Rules.Tools, 1, false) == "Rebirth")
+	assert(Guidance.objective("Glacier", 3, #Rules.Tools, 1, false) == "Glacier")
+	assert(Guidance.objective("Done", 3, #Rules.Tools, 1, false, { Archive = true }) == nil)
+	assert(Guidance.objective("Done", 7, #Rules.Tools, 1, false, { Archive = true }) == "Rebirth")
+	assert(Guidance.objective("Done", 7, #Rules.Tools, 1, true, { Rebirth = true }) == nil)
+	assert(Guidance.objective("Glacier", 7, #Rules.Tools, 1, true, { Rebirth = true }) == "Glacier")
+	assert(select(2, Onboarding.objective("Archive", false, false)) == "Spend Shards at 07 Archive")
+	assert(select(2, Onboarding.objective("Rebirth", false, false)) == "Rebirth available at 04")
+	local zh = Strings.forLocale("zh-cn")
+	assert(zh("NEW ZONE UNLOCKED") == "新区域已解锁" and zh("Guide line: %s", "开启") == "引导线：开启")
+	print("Moon Sweepers persisted guide, area unlocks and progression intros: all assertions passed")
+end
 
 local snapshot = SaveData.encode(credits, tool, pack, "first-write")
 local loaded = assert(decode(snapshot), "A valid progress record should load")
@@ -831,7 +987,7 @@ assert(legacy.credits == 50 and legacy.toolLevel == 3 and legacy.packLevel == 3)
 local oldSchema = SaveData.encode(50, 3, 3, "v3", nil, nil, "ThirdPerson", true, 511)
 oldSchema.version, oldSchema.factorySalvage = 3, nil
 local migrated = assert(decode(oldSchema))
-assert(migrated.version == 4 and migrated.onboardingSkipped and migrated.onboardingMilestones == 511 and migrated.cameraMode == "ThirdPerson")
+assert(migrated.version == 5 and migrated.onboardingSkipped and migrated.onboardingMilestones == 511 and migrated.cameraMode == "ThirdPerson")
 local advanced = SaveData.encode(50, 3, 3, "v4", nil, nil, "ThirdPerson", true, 2047)
 assert(assert(decode(advanced)).onboardingMilestones == 2047 and advanced.version > oldSchema.version)
 assert(not SaveData.acceptsWrite(decode(advanced), migrated, oldSchema), "A stale v3 revision may not overwrite the migrated record")
