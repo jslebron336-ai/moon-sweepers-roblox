@@ -25,7 +25,14 @@ function SweepPattern.previewBox(pattern: string?, reach: number, spread: number
 end
 
 function SweepPattern.score(pattern: string?, reach: number, spread: number?, dx: number, dz: number,
-	fx: number, fz: number, aimX: number, aimZ: number): number?
+	fx: number, fz: number, aimX: number, aimZ: number, width: number?): number?
+	if width and width ~= 1 then
+		local stretch = 1 / width - 1
+		local side = (dx * fz - dz * fx) * stretch
+		local aimSide = (aimX * fz - aimZ * fx) * stretch
+		dx, dz = dx + side * fz, dz - side * fx
+		aimX, aimZ = aimX + aimSide * fz, aimZ - aimSide * fx
+	end
 	local distance = dx * dx + dz * dz
 	if distance > reach * reach then
 		return nil
