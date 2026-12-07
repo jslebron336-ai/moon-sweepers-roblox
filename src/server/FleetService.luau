@@ -4,6 +4,7 @@ local DepotSale = require(script.Parent.DepotSale)
 local Funding = require(script.Parent.FleetFunding)
 
 local Service = {}
+local Passes = require(game:GetService("ReplicatedStorage").MoonSweepers.Passes)
 local vec, rgb = Vector3.new, Color3.fromRGB
 local navy, silver, cyan, gold = rgb(22, 36, 56), rgb(167, 194, 211), rgb(74, 244, 224), rgb(255, 179, 86)
 
@@ -74,12 +75,33 @@ function Service.start(shared, Fleet, T, zone, rules, getPilot, sweep, sell, spe
 	input.Name = "FleetDrive"
 	input.Parent = shared
 	local drivers = {}
+	local personal = {}
 	local layout = require(shared.OutpostLayout)
 	local unloadPosition = vec(layout.fleetX, rules.PlayableGroundY + 0.07, layout.fleetZ)
 	local unloadPad = block(folder, "Fleet unloading pad", vec(11, 0.12, 8), CFrame.new(unloadPosition), cyan, Enum.Material.DiamondPlate)
 	local unloadPrompt = prompt(unloadPad, "Fleet Depot", "Unload hopper", T, 0, config.unloadRadius)
 	local function near(root, position, radius)
 		return (root.Position - position).Magnitude <= radius
+	end
+
+	local function mount(bay, driver, rover)
+		local driverRoot = getPilot(driver)
+		if bay.driver or drivers[driver] or not driverRoot or driverRoot.Anchored
+			or not near(driverRoot, bay.frame.Position, config.promptRange) then return end
+		local humanoid = driverRoot.Parent:FindFirstChildOfClass("Humanoid")
+		if not humanoid then return end
+		humanoid:UnequipTools()
+		driverRoot.Anchored = true
+		bay.riderOffset = if rover then CFrame.new(0, 3, 0.3) else CFrame.new(0, 3.5, 3.5)
+		driverRoot.CFrame = bay.frame * bay.riderOffset
+		humanoid.Sit = rover
+		bay.driver, bay.root, bay.inputAt = driver, driverRoot, 0
+		bay.ride = {}
+		drivers[driver] = bay
+		bay.mount.Enabled = false
+		bay.item:SetAttribute("Driver", driver.DisplayName)
+		driver:SetAttribute("MoonFleetPersonal", bay.item:GetAttribute("OwnerId") ~= nil)
+		driver:SetAttribute("MoonFleetVehicle", bay.spec.id)
 	end
 
 	local function release(bay)
@@ -90,6 +112,7 @@ function Service.start(shared, Fleet, T, zone, rules, getPilot, sweep, sell, spe
 		bay.ride = nil
 		bay.item:SetAttribute("Driver", nil)
 		player:SetAttribute("MoonFleetVehicle", nil)
+		player:SetAttribute("MoonFleetPersonal", nil)
 		bay.mount.Enabled = true
 		if root.Parent then
 			local side = if bay.frame.Position.X > zone.maxX - 7 then -1 else 1
@@ -154,26 +177,39 @@ function Service.start(shared, Fleet, T, zone, rules, getPilot, sweep, sell, spe
 			bay.model = vehicle(item, home, index > 1)
 			bay.mount = prompt(bay.model.PrimaryPart, spec.name, "Drive", T, 0, config.promptRange)
 			bay.mount.Triggered:Connect(function(driver)
-				local driverRoot = getPilot(driver)
-				if bay.driver or drivers[driver] or not driverRoot or driverRoot.Anchored
-					or not near(driverRoot, bay.frame.Position, config.promptRange) then return end
-				local humanoid = driverRoot.Parent:FindFirstChildOfClass("Humanoid")
-				if not humanoid then return end
-				humanoid:UnequipTools()
-				driverRoot.Anchored = true
-				bay.riderOffset = if index == 1 then CFrame.new(0, 3.5, 3.5) else CFrame.new(0, 3, 0.3)
-				driverRoot.CFrame = bay.frame * bay.riderOffset
-				humanoid.Sit = index > 1
-				bay.driver, bay.root, bay.inputAt = driver, driverRoot, 0
-				bay.ride = {}
-				drivers[driver] = bay
-				bay.mount.Enabled = false
-				item:SetAttribute("Driver", driver.DisplayName)
-				driver:SetAttribute("MoonFleetVehicle", spec.id)
+				mount(bay, driver, index > 1)
 			end)
 			Funding.commit(bay, spent)
 		end)
 	end
+
+	local request = Instance.new("RemoteEvent")
+	request.Name = "RequestPersonalPathfinder"
+	request.Parent = shared
+	request.OnServerEvent:Connect(function(player)
+		local root = getPilot(player)
+		if not root or root.Anchored or drivers[player] or not player:GetAttribute("MoonPass_headStart")
+			or not near(root, unloadPosition, config.unloadRadius) then return end
+		local bay = personal[player]
+		if not bay then
+			local item = Instance.new("Folder")
+			item.Name = "PersonalPathfinder_" .. player.UserId
+			item:SetAttribute("OwnerId", player.UserId)
+			item.Parent = folder
+			local frame = CFrame.new(unloadPosition) * CFrame.Angles(0, math.pi, 0)
+			bay = { spec = config.vehicles[1], item = item, frame = frame, hopper = 0, throttle = 0, steer = 0 }
+			bay.model = vehicle(item, frame, false)
+			bay.mount = prompt(bay.model.PrimaryPart, bay.spec.name, "Drive", T, 0, config.promptRange)
+			bay.mount.Triggered:Connect(function(driver)
+				if driver == player then mount(bay, driver, false) end
+			end)
+			personal[player] = bay
+		elseif not near(root, bay.frame.Position, config.promptRange) then
+			bay.frame = CFrame.new(unloadPosition) * CFrame.Angles(0, math.pi, 0)
+			bay.model:PivotTo(bay.frame * CFrame.new(0, 0.8, 0))
+		end
+		mount(bay, player, false)
+	end)
 
 	unloadPrompt.Triggered:Connect(function(player)
 		local bay = drivers[player]
@@ -219,7 +255,8 @@ function Service.start(shared, Fleet, T, zone, rules, getPilot, sweep, sell, spe
 			if os.clock() - bay.inputAt > config.inputTimeout then bay.throttle, bay.steer = 0, 0 end
 			if bay.throttle == 0 and bay.steer == 0 then continue end
 			local frame = bay.frame * CFrame.Angles(0, -math.rad(config.turnSpeed) * bay.steer * dt, 0)
-			local step = bay.throttle * bay.spec.speed * dt * (if bay.throttle < 0 then config.reverseFactor else 1)
+			local speed = bay.spec.speed * (if player:GetAttribute("MoonPass_vehicles") then Passes.multiplier("vehicles") else 1)
+			local step = bay.throttle * speed * dt * (if bay.throttle < 0 then config.reverseFactor else 1)
 			local position = frame.Position + frame.LookVector * step
 			position = vec(math.clamp(position.X, zone.definition.centerX - halfField, zone.definition.centerX + halfField), frame.Y,
 				math.clamp(position.Z, unloadPosition.Z, zone.maxZ - 4))
@@ -237,6 +274,10 @@ function Service.start(shared, Fleet, T, zone, rules, getPilot, sweep, sell, spe
 	end)
 	game:GetService("Players").PlayerRemoving:Connect(function(player)
 		if drivers[player] then release(drivers[player]) end
+		if personal[player] then
+			personal[player].item:Destroy()
+			personal[player] = nil
+		end
 	end)
 	return function(state)
 		Funding.cancel(state, function(bay)

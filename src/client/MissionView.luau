@@ -2,6 +2,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local T = require(ReplicatedStorage:WaitForChild("MoonSweepers"):WaitForChild("PlayerLocale"))(Players.LocalPlayer)
 local Rules = require(ReplicatedStorage.MoonSweepers.Rules)
+local Passes = require(ReplicatedStorage.MoonSweepers.Passes)
 local TweenService = game:GetService("TweenService")
 local MobileActionLayout = require(script.Parent.MobileActionLayout)
 local ButtonStyle = require(script.Parent.ButtonStyle)
@@ -119,9 +120,36 @@ function View.create(playerGui, touch, player)
 		return T("%d CR", value)
 	end)
 	local setCargo = counter(cargoLabel, function(value, capacity)
+		if capacity == math.huge then return T("%.2f / ∞ KG", value * Rules.DustKgPerUnit) end
 		return T(if touch then "%.1f / %.1f KG" else "%.2f / %.2f KG",
 			value * Rules.DustKgPerUnit, capacity * Rules.DustKgPerUnit)
 	end)
+	local offer = panel(card, 153, 51, 185, 44, Color3.fromRGB(150, 67, 111), 8)
+	offer.Visible = false
+	local offerOpen = new("TextButton", offer, {
+		Size = UDim2.new(1, -39, 1, 0), BackgroundTransparency = 1, TextColor3 = white,
+		Font = Enum.Font.SourceSansBold, TextSize = 15, TextWrapped = true,
+	})
+	local dismissOffer = new("TextButton", offer, {
+		Size = UDim2.fromOffset(39, 44), Position = UDim2.new(1, -39, 0, 0),
+		Text = "×", TextColor3 = white, TextSize = 23, BackgroundTransparency = 1,
+	})
+	local offerSeen = false
+	offerOpen.Activated:Connect(function()
+		offer.Visible = false
+		player:SetAttribute("MoonOpenPasses", os.clock())
+	end)
+	dismissOffer.Activated:Connect(function() offer.Visible = false end)
+	local function showOffer(full)
+		local price = player:GetAttribute("MoonPassInfinitePrice")
+		local infinite = player:GetAttribute("MoonInfiniteCanister")
+		if not full or not price or infinite then
+			offer.Visible = false
+		elseif Passes.offer(offerSeen, full, infinite, price) then
+			offerSeen, offer.Visible = true, true
+			offerOpen.Text = T("Never fill again · %d R$", price)
+		end
+	end
 	local sector = panel(viewport, 0, 0, 103, 55, navy, 9)
 	sector.AnchorPoint = Vector2.new(1, 0)
 	outline(sector)
@@ -143,6 +171,7 @@ function View.create(playerGui, touch, player)
 	drone.TextWrapped = true
 	drone.TextStrokeTransparency = 0.3
 	local cargoFull = false
+	player:GetAttributeChangedSignal("MoonPassInfinitePrice"):Connect(function() showOffer(cargoFull) end)
 	local function updateDrone()
 		drone.Visible = player:GetAttribute("DroneDeployed") == true
 		drone.Text = if cargoFull then T("CARGO FULL • SELL AT DEPOT")
@@ -260,6 +289,7 @@ function View.create(playerGui, touch, player)
 		compassScale.Scale = bannerScale
 		objective.Position = UDim2.new(0.5, 0, 0, 12 + 31 * bannerScale)
 		hudScale.Scale = factor
+		offer.Size = pos(math.clamp(size.X / factor - 164, 115, 185), 44)
 		card.Position = if touch then pos(10, MobileActionLayout.statsTop(size.X)) else UDim2.new(0, 10, 1, -154)
 		sector.Position = UDim2.new(1, -10, 0, if size.X < 555 then 105 else 8)
 		restingScale = math.clamp(size.X / 335, 0.9, 1)
@@ -403,6 +433,7 @@ function View.create(playerGui, touch, player)
 			cargoHeading.Text = if dust >= capacity then T("CARGO FULL") else T("DUST CARGO")
 			cargoHeading.TextColor3 = if dust >= capacity then View.amber else muted
 			cargoFull = dust >= capacity
+			showOffer(cargoFull)
 			updateDrone()
 			local cargoRatio = math.clamp(dust / capacity, 0, 1)
 			animate(tankFill, { Size = UDim2.new(1, -4, 0, math.round(cargoRatio * 44)) })

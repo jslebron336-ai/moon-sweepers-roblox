@@ -6,6 +6,8 @@ local DepotSale = require("../src/server/DepotSale")
 local SweepPattern = require("../src/shared/SweepPattern")
 local CosmeticsConfig = require("../src/shared/CosmeticsConfig")
 local CosmeticsReceipts = require("../src/server/CosmeticsReceipts")
+local Passes = require("../src/shared/Passes")
+local MoonPassReceipts = require("../src/server/MoonPassReceipts")
 local DroneConfig = require("../src/shared/DroneConfig")
 local FriendCache = require("../src/server/FriendCache")
 local RegolithTrail = require("../src/shared/RegolithTrail")
@@ -1296,4 +1298,42 @@ do
 	invalid.moon = { "x" .. moon[1], moon[2], moon[3] }
 	assert(not decode(invalid), "Invalid data must not overwrite a previously saved moon")
 	print("Moon Sweepers persistent moon snapshots and bounded field queries: all assertions passed")
+end
+
+do
+	assert(Passes.groupId == 0 and #Passes.order == 8)
+	local prices = { infinite = 99, moon = 29, autoSell = 249, cash = 249, headStart = 199, vehicles = 149, legs = 149, everything = 649 }
+	for _, item in Passes.order do
+		assert(item.price == prices[item.key] and item.id > 0)
+		assert(Passes.owns({ everything = true }, item.key) == (not item.product))
+		if item.key ~= "everything" and not item.product then
+			assert(string.find(Passes.byKey.everything.description, item.name, 1, true))
+		end
+	end
+	assert(not Passes.owns({ everything = true }, "robotDock"))
+	assert(Passes.owns({ autoSell = true }, "infinite") and not Passes.owns({ infinite = true }, "autoSell"))
+	assert(Passes.owns({ headStart = true }, "headStart") and not Passes.owns({}, "headStart"))
+	assert(Rules.collect(1000, math.huge, 42) == 42)
+	assert(Passes.multiplier("cash") == 2 and Passes.multiplier("vehicles") == 1.3 and Passes.multiplier("legs") == 1.5)
+	assert(Passes.offer(false, true, false, 99))
+	assert(not Passes.offer(true, true, false, 99) and not Passes.offer(false, false, false, 99))
+	assert(not Passes.offer(false, true, true, 99) and not Passes.offer(false, true, false, nil))
+
+	local first, fresh, otherSlot = MoonPassReceipts.target(1, 0), MoonPassReceipts.target(1, 1), MoonPassReceipts.target(2, 0)
+	assert(not MoonPassReceipts.grant(nil, "purchase1"))
+	local record = assert(MoonPassReceipts.intent(nil, first, "token1"))
+	assert(not MoonPassReceipts.intent(record, fresh, "token2"))
+	assert(not MoonPassReceipts.cancel(record, "wrong"))
+	assert(MoonPassReceipts.grant(record, "purchase1") == record)
+	assert(record.grants[first] and record.receipts.purchase1 and not record.pending)
+	assert(not record.grants[fresh] and not record.grants[otherSlot])
+	assert(not MoonPassReceipts.intent(record, first, "already-owned"))
+	assert(MoonPassReceipts.intent(record, fresh, "token2") == record)
+	assert(MoonPassReceipts.grant(record, "purchase1") == record and record.pending.token == "token2")
+	assert(MoonPassReceipts.cancel(record, "token2") == record and not record.pending)
+	assert(MoonPassReceipts.intent(record, otherSlot, "token3") == record)
+	assert(MoonPassReceipts.grant(record, "purchase2") == record and record.grants[otherSlot] and not record.grants[fresh])
+	local profile = SaveData.encode(12, 1, 1, "pass-reset", nil, nil, nil, nil, nil, nil, nil, nil, 1)
+	assert(assert(SaveData.decode(profile, #Rules.Tools, #Rules.Packs, Rules.validSavedBuilds)).moonEpoch == 1)
+	print("Moon Sweepers convenience catalog, offers and per-moon receipts: all assertions passed")
 end

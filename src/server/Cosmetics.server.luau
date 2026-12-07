@@ -7,6 +7,8 @@ local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local Config = require(shared.CosmeticsConfig)
 local CosmeticsReceipts = require(script.Parent.CosmeticsReceipts)
 local CosmeticsStore = require(script.Parent.CosmeticsStore)
+local PassService = require(script.Parent.PassService)
+local Passes = require(shared.Passes)
 
 local preview = RunService:IsStudio() and game.PlaceId == 0
 local hasPass = Config.configured(Config.GoldSuitPassId)
@@ -157,9 +159,14 @@ end)
 
 MarketplaceService.ProcessReceipt = function(receipt)
 	local player = Players:GetPlayerByUserId(receipt.PlayerId)
-	if not store or not player then
+	if not player then
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
+	if receipt.ProductId == Passes.byKey.moon.id then
+		return if PassService.process(receipt, player) then Enum.ProductPurchaseDecision.PurchaseGranted
+			else Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	if not store then return Enum.ProductPurchaseDecision.NotProcessedYet end
 	local granted, expiresAt = CosmeticsReceipts.process(receipt, Config.StardustProductId, os.time(), duration, store.update)
 	if not granted then
 		return Enum.ProductPurchaseDecision.NotProcessedYet
