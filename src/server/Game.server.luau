@@ -9,6 +9,7 @@ local CameraConfig = require(shared.CameraConfig)
 local SweepPattern = require(shared.SweepPattern)
 local Onboarding = require(shared.Onboarding)
 local Guidance = require(shared.ProgressionGuidance)
+local Settings = require(shared.MissionSettings)
 local OutpostLayout = require(shared.OutpostLayout)
 local MapData = require(shared.MoonMapData)
 local Meta = require(shared.LunarMeta)
@@ -64,6 +65,7 @@ shared:SetAttribute("MoonFactoryEnabled", factoryEnabled)
 local missions = MissionCalendar.start(shared)
 local zones, depot, toolShop, packShop, rebirthStation, spawn, droneShop, metaStation =
 	World.build(Rules.TileSize, Rules.Zones, Rules.RebirthBonus, metaEnabled, fleetEnabled, factoryEnabled)
+local safeGround = CFrame.new(0, Rules.PlayableGroundY + 4, OutpostLayout.entryZ + 12)
 shared:SetAttribute("GuideSweep", zones[1].tiles[math.ceil(Rules.Zones[1].columns / 2)].position + Vector3.new(0, 0.8, 0))
 shared:SetAttribute("GuideSell", Vector3.new(0, depot.Parent.Position.Y, OutpostLayout.depotApproachZ))
 shared:SetAttribute("GuideUpgrade", toolShop.Parent.Position)
@@ -410,6 +412,8 @@ local function addPlayer(player)
 	player:SetAttribute("MoonSlot", slot)
 	player:SetAttribute("MoonCameraPreference", state.cameraMode or CameraConfig.DefaultMode)
 	player:SetAttribute("MoonGuideMode", state.guidance.guide or "Auto")
+	player:SetAttribute("MoonMusicVolume", state.guidance.music)
+	player:SetAttribute("MoonSFXVolume", state.guidance.sfx)
 	player:SetAttribute("MoonArchiveIntroSeen", state.guidance.archiveSeen)
 	player:SetAttribute("MoonRebirthIntroSeen", state.guidance.rebirthSeen)
 	buildService.attach(state)
@@ -865,6 +869,23 @@ guidanceAction.OnServerEvent:Connect(function(player, action, value)
 	if action == "Guide" and Guidance.validMode(value) then
 		state.guidance.guide = if value == "Auto" then nil else value
 		player:SetAttribute("MoonGuideMode", value)
+	elseif action == "Music" and Settings.validVolume(value) then
+		state.guidance.music = value
+		player:SetAttribute("MoonMusicVolume", value)
+	elseif action == "SFX" and Settings.validVolume(value) then
+		state.guidance.sfx = value
+		player:SetAttribute("MoonSFXVolume", value)
+	elseif action == "SafeGround" then
+		local now = workspace:GetServerTimeNow()
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if Settings.cooldownRemaining(state.safeGroundAt, now) > 0 or not root or not humanoid
+			or humanoid.Health <= 0 or humanoid.SeatPart or player:GetAttribute("MoonFleetVehicle") then return end
+		state.safeGroundAt = now + Settings.safeGroundCooldown
+		player:SetAttribute("MoonSafeGroundAt", state.safeGroundAt)
+		moveThroughAirlock(player, root, safeGround)
+		player:SetAttribute("MoonReturnAirlock", nil)
 	elseif action == "Archive" and state.archiveIntroOpened then
 		state.guidance.archiveSeen = true
 		state.archiveIntroOpened = nil

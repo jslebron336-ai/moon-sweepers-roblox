@@ -9,10 +9,15 @@ MobileActionLayout.droneBottom = 148
 MobileActionLayout.cargoPillWidth = 206
 MobileActionLayout.cargoPillHeight = 27
 MobileActionLayout.cargoPillOffset = 48
+MobileActionLayout.narrowHudTop = 133
+MobileActionLayout.hotbarHeight = 58
+MobileActionLayout.hotbarBottom = 8
+MobileActionLayout.shortHotbarScale = 0.5
+MobileActionLayout.factoryLineHeight = 10
 
 function MobileActionLayout.launcher(width: number)
 	local narrow = width < 690
-	return if narrow then 3 else 4, if narrow then 36 else 44, if width < 520 then 105 else 8
+	return if narrow then 3 else 4, if narrow then 36 else 44, if width < 520 then MobileActionLayout.narrowHudTop else 8
 end
 
 function MobileActionLayout.mapPosition(width: number): (number, number)
@@ -69,6 +74,59 @@ function MobileActionLayout.hammerRow(width: number): (number, number)
 	local right = width - MobileActionLayout.dockRightInset - MobileActionLayout.dockWidth - 12
 	local rowWidth = math.clamp(right - 8, 0, MobileActionLayout.hammerWidth)
 	return math.min(width / 2, right - rowWidth / 2), rowWidth
+end
+
+function MobileActionLayout.shortLandscape(width: number, height: number): boolean
+	return width > height and height <= 360
+end
+
+function MobileActionLayout.buildBottom(width: number, height: number): number
+	return if MobileActionLayout.shortLandscape(width, height)
+		then math.ceil(MobileActionLayout.hotbarBottom + MobileActionLayout.hotbarHeight * MobileActionLayout.shortHotbarScale) + 4
+		else MobileActionLayout.hammerBottom
+end
+
+function MobileActionLayout.landscape(width: number, height: number, jumpLeft: number?, action: boolean, full: boolean)
+	local dock = { x = 10, y = 8, width = 112 }
+	local map = { x = width - 44, y = 8, width = 34 }
+	local left, right = dock.x + dock.width + 8, width - 82
+	local laneWidth = math.max(1, right - left)
+	local center = left + laneWidth / 2
+	local pairedActionWidth = math.min(184, (laneWidth - 6) * 0.47)
+	local trayReserve = math.max(42 * pairedActionWidth / 184, MobileActionLayout.cargoPillHeight)
+	local toastHeight, factoryHeight = 22, 3 * MobileActionLayout.factoryLineHeight
+	local bottom = MobileActionLayout.buildBottom(width, height)
+	local upperLimit = height - bottom - MobileActionLayout.hammerHeight - 2
+	local headerScale = math.min(1, laneWidth / 328, math.max(0.32, (upperLimit - 19 - trayReserve - factoryHeight) / 85))
+	local objectiveY = 5 + 51 * headerScale + 5
+	local trayY = objectiveY + 34 * headerScale + 6
+	local actionWidth = if action and full then pairedActionWidth
+		else math.min(laneWidth, math.max(pairedActionWidth, 184 * MobileActionLayout.cargoPillHeight / 42))
+	local cargoWidth = math.min(MobileActionLayout.cargoPillWidth, if action and full then laneWidth - 6 - actionWidth else laneWidth)
+	local trayWidth = actionWidth + cargoWidth + 6
+	local actionX = if full then center - (trayWidth - actionWidth) / 2 else center
+	local cargoX = if action then center + (trayWidth - cargoWidth) / 2 else center
+	local actionHeight = 42 * actionWidth / 184
+	local trayHeight = math.max(if action then actionHeight else 0, if full then MobileActionLayout.cargoPillHeight else 0)
+	local feedbackY = trayY + trayReserve + 3
+	local feedbackWidth = math.min(356, laneWidth)
+	local factoryWidth = math.floor((feedbackWidth - 6) * 0.53)
+	local feedbackLeft = center - feedbackWidth / 2
+	local toast = { x = feedbackLeft + factoryWidth + 6, y = feedbackY, width = feedbackWidth - factoryWidth - 6, height = toastHeight }
+	local factory = { x = feedbackLeft, y = feedbackY, width = factoryWidth, height = factoryHeight }
+	local rightEdge, _, sweepSize, _, autoSize = MobileActionLayout.fit(width, height, jumpLeft)
+	local controlHeight = math.max(0, height - bottom - feedbackY - toast.height - 4)
+	sweepSize, autoSize = math.min(sweepSize, controlHeight), math.min(autoSize, controlHeight)
+	return {
+		dock = dock, map = map, toast = toast, factory = factory,
+		statsY = 139, statsScale = math.min(0.68, (height - 139 - 4) / 148),
+		center = center, headerScale = headerScale, objectiveY = objectiveY,
+		sectorScale = 0.65, sectorY = 48,
+		actionX = actionX, actionWidth = actionWidth, cargoX = cargoX, cargoWidth = cargoWidth,
+		trayBottom = trayY + trayHeight,
+		rightEdge = rightEdge, autoRight = rightEdge - sweepSize - 32, bottom = bottom,
+		sweepSize = sweepSize, autoSize = autoSize,
+	}
 end
 
 function MobileActionLayout.promptStack(width: number, height: number, clearance: number, action: boolean, full: boolean,

@@ -4,6 +4,7 @@ local SoundService = game:GetService("SoundService")
 local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
 local DroneDeployNotice = require(script.Parent.DroneDeployNotice)
+local Audio = require(script.Parent.MissionAudio)
 
 local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
@@ -160,6 +161,7 @@ note.TextXAlignment = Enum.TextXAlignment.Center
 
 local chime = make("Sound", SoundService, {
 	Name = "Drone deployment chime", SoundId = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.45,
+	SoundGroup = Audio.SFX,
 })
 local pending = false
 local requestId = 0

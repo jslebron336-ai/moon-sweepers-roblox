@@ -1,8 +1,9 @@
 --!strict
 local Guidance = {}
+local Settings = if script then require(script.Parent.MissionSettings) else require("./MissionSettings")
 Guidance.ZoneDuration = 60
 
-export type Preferences = { guide: string?, archiveSeen: boolean, rebirthSeen: boolean }
+export type Preferences = { guide: string?, archiveSeen: boolean, rebirthSeen: boolean, music: number, sfx: number }
 
 function Guidance.validMode(mode: unknown): boolean
 	return mode == "Auto" or mode == "On" or mode == "Off"
@@ -14,11 +15,14 @@ function Guidance.preferences(raw: any): Preferences
 		guide = if Guidance.validMode(raw.guide) and raw.guide ~= "Auto" then raw.guide else nil,
 		archiveSeen = raw.archiveSeen == true,
 		rebirthSeen = raw.rebirthSeen == true,
+		music = Settings.volume(raw.music),
+		sfx = Settings.volume(raw.sfx),
 	}
 end
 
 function Guidance.same(a: Preferences, b: Preferences): boolean
 	return a.guide == b.guide and a.archiveSeen == b.archiveSeen and a.rebirthSeen == b.rebirthSeen
+		and a.music == b.music and a.sfx == b.sfx
 end
 
 function Guidance.showLine(mode: string?, toolLevel: number, zoneGuide: boolean): boolean
