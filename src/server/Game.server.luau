@@ -129,8 +129,8 @@ local function applyWalkSpeed(state)
 	local humanoid = state.humanoid
 	if humanoid then
 		local bonus = state.baseSpeed * (Meta.factor(effect(state, "speed") + runBonus(state, "speed")) - 1)
-		humanoid.WalkSpeed += bonus - state.metaSpeed
-		state.metaSpeed = bonus
+		humanoid.WalkSpeed += bonus - state.walkSpeedBonus
+		state.walkSpeedBonus = bonus
 	end
 end
 
@@ -454,12 +454,10 @@ local function addPlayer(player)
 	updateOnboarding()
 	local function onCharacter(character)
 		player:SetAttribute("MoonReturnAirlock", nil)
-		if state.meta then
-			local humanoid = character:WaitForChild("Humanoid")
-			if player.Character ~= character or state.closing then return end
-			state.humanoid, state.baseSpeed, state.metaSpeed = humanoid, humanoid.WalkSpeed, 0
-			applyWalkSpeed(state)
-		end
+		local humanoid = character:WaitForChild("Humanoid")
+		if player.Character ~= character or state.closing then return end
+		state.humanoid, state.baseSpeed, state.walkSpeedBonus = humanoid, humanoid.WalkSpeed, 0
+		applyWalkSpeed(state)
 		giveSweeper(player, state, character)
 		BuildService.giveHammer(state, character)
 		if state.funnel then
