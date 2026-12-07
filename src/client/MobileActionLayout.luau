@@ -11,11 +11,17 @@ MobileActionLayout.cargoPillHeight = 27
 MobileActionLayout.cargoPillOffset = 48
 MobileActionLayout.narrowHudTop = 133
 
-function MobileActionLayout.bannerScale(width: number, stackTop: number?, objective: boolean): number
+function MobileActionLayout.bannerScale(width: number, stackTop: number?, objective: boolean): (number, number, number)
 	local scale = math.clamp((width - 20) / 328, 0.55, 1)
-	if not stackTop then return scale end
-	local offset, height = if objective then 12 else 5, if objective then 51 + 62 else 51
-	return math.min(scale, math.max(0, (stackTop - offset - 5) / height))
+	local objectiveHeight = 62
+	local offset = if objective then 12 else 5
+	if stackTop then
+		local available = stackTop - offset - 5
+		if objective and available < (51 + objectiveHeight) * 0.58 then objectiveHeight = 30 end
+		local height = 51 + (if objective then objectiveHeight else 0)
+		scale = math.clamp(available / height, math.min(scale, 0.58), scale)
+	end
+	return scale, objectiveHeight, offset + (51 + (if objective then objectiveHeight else 0)) * scale + 5
 end
 
 function MobileActionLayout.launcher(width: number)

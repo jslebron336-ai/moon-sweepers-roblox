@@ -651,7 +651,8 @@ do
 		if width == 568 then
 			local promptTop = height - stackClearance - 42
 			local headerScale = MobileActionLayout.bannerScale(width, promptTop, true)
-			assert(12 + (51 + 62) * headerScale + 5 <= promptTop + 0.001,
+			local _, _, headerBottom = MobileActionLayout.bannerScale(width, promptTop, true)
+			assert(headerBottom <= promptTop + 0.001,
 				"Short landscape keeps the objective above the station prompt")
 			assert(headerScale < MobileActionLayout.bannerScale(width, nil, true))
 		end
@@ -664,6 +665,14 @@ do
 		assert(hammerWidth / 3 - 4 >= 44 and MobileActionLayout.hammerBottom >= 76)
 		assert(MobileActionLayout.promptClearance(width, 206, bottom, 0, 0, 0, 0, true)
 			>= MobileActionLayout.hammerBottom + MobileActionLayout.hammerHeight + 8)
+	end
+	do
+		local right, bottom, sweepSize, autoRight, autoSize = MobileActionLayout.fit(500, 237, 500 - 163)
+		local clearance = MobileActionLayout.promptClearance(500, 206, bottom, right, sweepSize, autoRight, autoSize)
+		local stackTop = 237 - clearance - MobileActionLayout.cargoPillOffset - MobileActionLayout.cargoPillHeight
+		local scale, objectiveHeight, headerBottom = MobileActionLayout.bannerScale(500, stackTop, true)
+		assert(stackTop == 17 and scale >= 0.58 and objectiveHeight == 30 and headerBottom > stackTop,
+			"Full cargo and a station at 500×237 keep a compact header and require reflow")
 	end
 	assert(MobileActionLayout.promptClearance(830, 184, 76, 610, 88, 490, 63) == 147)
 	assert(MobileActionLayout.promptClearance(830, 184, 76, 610, 88, 490, 0) == 75)
@@ -759,6 +768,9 @@ do
 	assert(Onboarding.waypointStep(nil, false) == nil)
 	assert(Onboarding.waypointStep("Sweep", false, "Backpack", true) == "Return")
 	assert(Onboarding.waypointStep("Sweep", false, "Backpack", false) == "Backpack")
+	assert(Onboarding.waypointStep("Sweep", false, "Backpack", false, true) == "Sweep")
+	assert(Onboarding.waypointStep("Archive", false, "Backpack", true, true) == "Return")
+	assert(Onboarding.waypointStep("Rebirth", false, nil, true, true) == "Return")
 	assert(Onboarding.waypointStep("Sweep", false, nil, false) == "Sweep")
 	assert(Onboarding.waypointStep("Sweep", true, "Backpack", true) == "Return")
 	assert(Onboarding.waypointStep("Sweep", true, "Backpack", false) == "Sell")

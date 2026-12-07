@@ -183,7 +183,7 @@ function View.create(playerGui, touch, player)
 	objective.Visible = false
 	outline(objective, View.ice)
 	local objectiveScale = new("UIScale", objective, { Scale = 1 })
-	icon(objective, 10, 9, "➜", View.ice)
+	local objectiveIcon = icon(objective, 10, 9, "➜", View.ice).Parent
 	local stepLabel = text(objective, 10, 36, 25, 17, "", 12, View.ice, Enum.Font.GothamBold)
 	stepLabel.TextXAlignment = Enum.TextXAlignment.Center
 	local objectiveTitle = text(objective, 45, 4, 213, 36, "", 17, white, Enum.Font.SourceSansBold)
@@ -302,7 +302,8 @@ function View.create(playerGui, touch, player)
 		if compact and action.Visible and fullPill.Visible and stackX == size.X / 2 then
 			local stackedTop = actionBottom - fullOffset - MobileActionLayout.cargoPillHeight
 			local sideWidth = size.X - 10 - (stackX + fullWidth / 2 + 8)
-			if sideWidth >= 130 and MobileActionLayout.bannerScale(size.X, stackedTop, objective.Visible) < 0.65 then
+			local stackedScale, _, stackedHeader = MobileActionLayout.bannerScale(size.X, stackedTop, objective.Visible)
+			if sideWidth >= 96 and (stackedScale < 0.65 or stackedHeader > stackedTop) then
 				actionWidth = math.min(actionWidth, sideWidth)
 				actionX = size.X - 10 - math.min(184 * restingScale, actionWidth) / 2
 				fullOffset = 0
@@ -313,7 +314,17 @@ function View.create(playerGui, touch, player)
 			if action.Visible then actionBottom - 42 * restingScale else math.huge,
 			if fullPill.Visible then actionBottom - fullOffset - MobileActionLayout.cargoPillHeight else math.huge
 		) else nil
-		local bannerScale = MobileActionLayout.bannerScale(size.X, stackTop, objective.Visible)
+		local bannerScale, objectiveHeight, headerBottom = MobileActionLayout.bannerScale(size.X, stackTop, objective.Visible)
+		if stackTop and stackTop < headerBottom then clearance -= headerBottom - stackTop end
+		local condensed = objectiveHeight < 62
+		objective.Size = pos(328, objectiveHeight)
+		objectiveIcon.Visible, stepLabel.Visible = not condensed, not condensed
+		objectiveCargo.Visible, objectiveDistance.Visible = not condensed, not condensed
+		objectiveTitle.Position, objectiveTitle.Size = if condensed then pos(10, 0) else pos(45, 4),
+			if condensed then pos(248, 30) else pos(213, 36)
+		objectiveTitle.TextSize = if condensed then 15 else 17
+		skip.Position, skip.Size = if condensed then pos(266, 2) else pos(266, 11),
+			if condensed then pos(53, 26) else pos(53, 40)
 		objectiveScale.Scale = bannerScale
 		compassScale.Scale = bannerScale
 		objective.Position = UDim2.new(0.5, 0, 0, 12 + 51 * bannerScale)
@@ -321,7 +332,7 @@ function View.create(playerGui, touch, player)
 		action.Position = UDim2.new(0, actionX, 1, -clearance)
 		fullPill.Position = UDim2.new(0, stackX, 1, -clearance - fullOffset)
 		fullPill.Size = pos(fullWidth, MobileActionLayout.cargoPillHeight)
-		toast.Position = UDim2.new(0.5, 0, 1, -clearance - (if fullPill.Visible and action.Visible then 81 else 41))
+		toast.Position = UDim2.new(0.5, 0, 1, -clearance - (if fullPill.Visible and action.Visible and fullOffset > 0 then 81 else 41))
 		toastScale = math.min(1, (size.X - 18) / 304)
 		toastMotion.Scale = math.max(0.3, toastScale)
 	end

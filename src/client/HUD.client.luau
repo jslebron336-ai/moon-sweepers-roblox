@@ -146,18 +146,15 @@ local function updateObjective()
 	local full = dust.Value >= capacity
 	local number, instruction = Onboarding.objective(step, equipped ~= nil, full)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	local _, objectiveTarget = Navigation.target(player, if number then step else nil)
+	local unlocked = Navigation.unlockedZone(player)
+	local _, objectiveTarget = Navigation.waypoint(player, if number then step else nil, false, "Objective")
 	local distance = if root and objectiveTarget then T("%d m", Navigation.distance(root.Position, objectiveTarget)) else ""
 	local title = if step == "Tile" then T(instruction, Rules.EarlyLoop.tileBonus, player:GetAttribute("MoonTilePercent") or 0)
 		elseif instruction then T(instruction) else nil
 	local subtext = T("Cargo %d/%d", dust.Value, capacity)
-	local unlocked = Navigation.unlockedZone(player)
 	if unlocked then
 		local zone = Rules.Zones[unlocked]
 		number, title, subtext = 8, T("New zone: %s", T(zone.name)), T(if zone.gateX < 0 then "West airlock" else "East airlock")
-		local _, zoneTarget = Navigation.waypoint(player, step, false)
-		objectiveTarget = zoneTarget
-		distance = if objectiveTarget and root then T("%d m", Navigation.distance(root.Position, objectiveTarget)) else ""
 	elseif number and step ~= "Archive" and step ~= "Rebirth" and (player:GetAttribute("MoonShards") or 0) > 0
 		and player:GetAttribute("MoonArchiveIntroSeen") == false then
 		subtext = T("Spend Shards at 07 Archive")
@@ -184,7 +181,7 @@ local function updateObjective()
 			end
 		end
 		if full and depot then
-			local _, routeTarget = Navigation.waypoint(player, "Sell", true, true)
+			local _, routeTarget = Navigation.waypoint(player, "Sell", true, "Depot")
 			returnTurn = turnTo(routeTarget or depot)
 		end
 		local directions = { "N", "E", "S", "W" }

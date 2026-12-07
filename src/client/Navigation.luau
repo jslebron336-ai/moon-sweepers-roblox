@@ -80,10 +80,10 @@ function Navigation.fleetBay(from)
 	return nearest
 end
 
-function Navigation.waypoint(player, step, full, depotOnly)
+function Navigation.waypoint(player, step, full, mode)
 	local shopTarget = player:GetAttribute("MoonUpgradeWaypoint")
 	local returnAirlock = player:GetAttribute("MoonReturnAirlock")
-	local unlocked = not depotOnly and Navigation.unlockedZone(player)
+	local unlocked = mode ~= "Depot" and Navigation.unlockedZone(player)
 	if unlocked then
 		local zone = zones:FindFirstChild(tostring(unlocked))
 		if returnAirlock then return "Return", returnAirlock, true end
@@ -97,8 +97,7 @@ function Navigation.waypoint(player, step, full, depotOnly)
 			return if unlocked == 2 then "Glacier" else "Ember", gate, true
 		end
 	end
-	if returnAirlock and (step == "Archive" or step == "Rebirth") then return "Return", returnAirlock end
-	local waypoint = Onboarding.waypointStep(step, full, shopTarget, returnAirlock ~= nil)
+	local waypoint = Onboarding.waypointStep(step, full, shopTarget, returnAirlock ~= nil, mode ~= nil)
 	if waypoint == "Return" then
 		return waypoint, returnAirlock
 	end
