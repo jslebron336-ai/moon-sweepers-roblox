@@ -1,6 +1,7 @@
 local CollectionService = game:GetService("CollectionService")
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
@@ -28,6 +29,24 @@ while shared:GetAttribute("MoonFactoryEnabled") == nil do shared:GetAttributeCha
 local touch = UserInputService.TouchEnabled
 local factory = if shared:GetAttribute("MoonFactoryEnabled") then require(script.Parent.FactoryView).mount(player, shared, T, touch, mouse) else nil
 local grid = false
+if factory then
+	ProximityPromptService.PromptTriggered:Connect(function(prompt, who)
+		if who ~= player or not prompt:GetAttribute("MoonFactoryTerminal") then return end
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local backpack = player:FindFirstChildOfClass("Backpack")
+		if not hammer and humanoid and backpack then
+			for _, tool in backpack:GetChildren() do
+				if tool:IsA("Tool") and tool:GetAttribute("MoonBuildHammer") then
+					humanoid:EquipTool(tool)
+					break
+				end
+			end
+		end
+		grid = true
+		factory.enable(grid)
+	end)
+end
 ghost.Name = "Machine preview"
 ghost.Material = Enum.Material.ForceField
 ghost.Anchored = true

@@ -3,6 +3,8 @@ local shared = game:GetService("ReplicatedStorage"):WaitForChild("MoonSweepers")
 local Strings = require(shared.Strings)
 local Rules = require(shared.Rules)
 local StationLayout = require(shared.StationLayout)
+local Layout = require(shared.OutpostLayout)
+local Art = require(shared.MenuArtIds)
 local translations = shared:WaitForChild("MoonTranslations")
 local Z = Strings.forLocale("zh-cn")
 local Landscape = require(script.Parent.Landscape)
@@ -38,10 +40,10 @@ local function part(parent, name, size, position, color, material)
 	return p
 end
 
-local function signLabel(surface, text, color, y, height, font, chinese)
+local function signLabel(surface, text, color, y, height, font, chinese, inset)
 	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(0.92, height)
-	label.Position = UDim2.fromScale(0.04, y)
+	label.Size = UDim2.fromScale(0.92 - (inset or 0), height)
+	label.Position = UDim2.fromScale(0.04 + (inset or 0), y)
 	label.BackgroundTransparency = 1
 	label.Font = font
 	label.TextScaled = true
@@ -52,6 +54,16 @@ local function signLabel(surface, text, color, y, height, font, chinese)
 	label:SetAttribute("MoonChineseText", chinese or Z(text))
 	CollectionService:AddTag(label, "MoonLocalized")
 	label.Parent = surface
+end
+
+local function signIcon(surface, id)
+	local icon = Instance.new("ImageLabel")
+	icon.BackgroundTransparency = 1
+	icon.Position = UDim2.fromScale(0.02, 0.05)
+	icon.Size = UDim2.fromScale(0.15, 0.9)
+	icon.ScaleType = Enum.ScaleType.Fit
+	icon.Image = string.format("rbxassetid://%.0f", id)
+	icon.Parent = surface
 end
 
 local function signPanel(surface, x, y, width, height, color)
@@ -152,9 +164,11 @@ local function station(parent, x, z, direction, title, action, accent, glyph, ke
 	local subtitle = options and options.subtitle
 	local header = panel("Facade display", 12.7, 1.46, 0.12, 0, 7.72, halfDepth + 0.56, black)
 	local facade = display(header, 840, 108)
-	signLabel(facade, title, accent, 0.07, subtitle and 0.52 or 0.86, Enum.Font.SourceSansBold)
+	local icon = options and options.icon
+	if icon then signIcon(facade, icon) end
+	signLabel(facade, title, accent, 0.07, subtitle and 0.52 or 0.86, Enum.Font.SourceSansBold, nil, icon and 0.15)
 	if subtitle then
-		signLabel(facade, subtitle, paintedMetal, 0.62, 0.3, Enum.Font.SourceSansSemibold, options.chineseSubtitle)
+		signLabel(facade, subtitle, paintedMetal, 0.62, 0.3, Enum.Font.SourceSansSemibold, options.chineseSubtitle, icon and 0.15)
 	end
 
 	local terminalZ = StationLayout.terminalZ
@@ -190,6 +204,9 @@ end
 function World.nearTerminal(prompt, position, radius)
 	local terminal = prompt.Parent
 	local offset = terminal.CFrame:PointToObjectSpace(position)
+	if prompt:GetAttribute("MoonHallDepot") then
+		return position.Z < Layout.entryZ and offset.Magnitude <= radius
+	end
 	return StationLayout.inReach(offset.X, offset.Y, offset.Z, radius)
 end
 
@@ -229,7 +246,7 @@ local function buildZone(moon, definition, tileSize)
 	local accent = Color3.fromRGB(table.unpack(definition.accent))
 	local centerX, firstRowZ = definition.centerX, definition.firstRowZ
 	local halfWidth = starter and 104 or definition.columns * tileSize / 2 + 8
-	local minZ = starter and -54 or firstRowZ - 20
+	local minZ = starter and Layout.minZ or firstRowZ - 20
 	local maxZ = starter and 112 or firstRowZ + (definition.rows - 1) * tileSize + 8
 	local zone = {
 		definition = definition,
@@ -243,16 +260,17 @@ local function buildZone(moon, definition, tileSize)
 	Landscape.ground(field, zone, tileSize)
 	if not starter then
 		local entryDetails = string.format("TOOL LV %d  /  %d CR PER UNIT", definition.requiredTool, definition.dustValue)
-		zone.entry = station(moon, definition.gateX, -6.5, -1, definition.name:upper(),
+		zone.entry = station(moon, definition.gateX, Layout.roomZ, 1, definition.name:upper(),
 			string.format("Enter (Tool Lv %d)", definition.requiredTool), accent, "↗", Enum.KeyCode.E, {
 				chineseAction = Z("Enter (Tool Lv %d)", definition.requiredTool),
 				subtitle = entryDetails,
 				chineseSubtitle = Z("TOOL LV %d  /  %d CR PER UNIT", definition.requiredTool, definition.dustValue),
+				icon = Art.zones[if definition.gateX < 0 then 2 else 3],
 			})
 		zone.exit = station(field, centerX, firstRowZ - 17, 1, "OUTPOST 07", "Return to depot", accent, "↵",
 			Enum.KeyCode.E, { subtitle = "RETURN AIRLOCK  /  DEPOT & UPGRADES" })
 		zone.arrival = landing(centerX, firstRowZ - 6, 1)
-		zone.returnPoint = landing(definition.gateX, -17.5, -1)
+		zone.returnPoint = landing(definition.gateX, Layout.roomZ + 11, 1)
 		local signX, signZ = centerX + 17, firstRowZ - 5
 		for _, offset in { -7, 7 } do
 			part(field, "Dust sign post", Vector3.new(0.24, 4, 0.24),
@@ -301,7 +319,7 @@ local function buildZone(moon, definition, tileSize)
 	return zone
 end
 
-function World.build(tileSize, zoneDefinitions, rebirthBonus, metaEnabled)
+function World.build(tileSize, zoneDefinitions, rebirthBonus, metaEnabled, fleetEnabled, factoryEnabled)
 	LunarSky.configureLighting()
 	Landscape.light()
 
@@ -310,23 +328,58 @@ function World.build(tileSize, zoneDefinitions, rebirthBonus, metaEnabled)
 	moon.Parent = workspace
 	LunarSky.buildBackdrop(moon)
 
-	part(moon, "Outpost deck", Vector3.new(90, 0.4, 31), Vector3.new(0, 0.1, -19), metal, Enum.Material.DiamondPlate)
-	for x = -36, 36, 18 do
-		for _, side in { -1, 1 } do
-			local inset = part(moon, "Deck inset", Vector3.new(2.8, 0.045, 0.19),
-				Vector3.new(x, 0.32, -19 + side * 14.7), paintedMetal, Enum.Material.Metal)
-			inset.CanCollide = false
+	local y = Rules.PlayableGroundY + 0.22
+	local function hall(name, x, height, z, width, tall, depth, color, material, solid)
+		local p = part(moon, name, Vector3.new(width, tall, depth), Vector3.new(x, y + height, z), color, material or Enum.Material.Metal)
+		p.CanCollide = solid ~= false
+		p.CanQuery = p.CanCollide
+		if p.CanCollide and height > 1 then p:AddTag("MoonCameraObstruction") end
+		return p
+	end
+	local navy = Color3.fromRGB(34, 43, 58)
+	hall("Continuous pressure deck", 0, -0.15, -25, 153, 0.3, 50, dark, Enum.Material.DiamondPlate)
+	hall("Main hall roof", 0, 11, -17.8, 153, 0.55, 28, paintedMetal)
+	hall("Wing roof", 0, 9, -39, 153, 0.5, 16, paintedMetal)
+	if factoryEnabled then
+		for _, side in { -1, 1 } do hall("Rear pressure wall", side * 41.5, 4.5, Layout.rearZ, 70, 9, 0.55, paintedMetal) end
+		hall("Factory exit header", 0, 7.8, Layout.rearZ, 13, 2.4, 0.55, safetyOrange)
+		hall("Factory access lighting", 0, 6.55, Layout.rearZ, 11, 0.12, 0.28, ice, Enum.Material.Neon, false)
+		sign(moon, "Factory Yard", amber, Vector3.new(0, y + 7.75, Layout.rearZ + 0.35), Vector3.new(12, 1.4, 0.12))
+	else
+		hall("Rear pressure wall", 0, 4.5, Layout.rearZ, 153, 9, 0.55, paintedMetal)
+	end
+	for _, side in { -1, 1 } do
+		hall("Front facade", side * 41.5, 5.5, Layout.entryZ, 70, 11, 0.65, paintedMetal)
+		hall("Front kick plate", side * 41.5, 0.65, Layout.entryZ + 0.36, 70, 1.3, 0.25, navy, nil, false)
+		hall("Facade safety stripe", side * 41.5, 8.9, Layout.entryZ + 0.36, 70, 0.35, 0.18, safetyOrange, nil, false)
+		hall("Side exit header", side * 76.4, 9, -17.8, 0.5, 4, 28, paintedMetal)
+		hall("Wing end wall", side * 76.4, 4.5, -39, 0.5, 9, 16, paintedMetal)
+		hall("Entry column", side * 6.6, 4.3, Layout.entryZ, 0.55, 8.6, 1.15, safetyOrange)
+		hall("Entry light", side * 6.26, 4.3, Layout.entryZ + 0.62, 0.12, 8.4, 0.1, ice, Enum.Material.Neon, false)
+		hall("Route to depot", side * 2.9, 0.025, -7.9, 0.13, 0.04, 8, amber, Enum.Material.Neon, false)
+		hall("Ceiling duct", 0, 10.15, -17.8 + side * 6, 146, 0.55, 1.2, metal, nil, false)
+		for x = 13, 72, 10 do
+			hall("Observation slit", side * x, 5.2, Layout.entryZ + 0.39, 1.5, 4.8, 0.14, ice:Lerp(navy, 0.55), Enum.Material.Glass, false)
+			hall("Hall light", side * x, 10, -17.8, 4, 0.13, 0.6, ice, Enum.Material.Neon, false)
+		end
+		for _, x in { 24, 48 } do
+			hall("Solar bank", side * x, 11.6, -19, 15, 0.45, 5.7, Color3.fromRGB(63, 111, 175), Enum.Material.Glass, false)
 		end
 	end
-	local stripe = part(moon, "Runway stripe", Vector3.new(86, 0.06, 0.22), Vector3.new(0, 0.33, -4),
-		ice:Lerp(metal, 0.65), Enum.Material.Metal)
-	stripe.CanCollide = false
-	sign(moon, "LUNAR OUTPOST  /  07", ice, Vector3.new(0, 9, -32), Vector3.new(27, 3.1, 0.35))
+	for _, x in { -58, -12, 12, 58 } do
+		local light = Instance.new("PointLight")
+		light.Color, light.Range, light.Brightness = ice:Lerp(paintedMetal, 0.75), 22, 1.4
+		light.Parent = hall("Overhead luminaire", x, 10.4, -23, 5.3, 0.15, 0.32, paintedMetal, Enum.Material.Neon, false)
+	end
+	hall("Entry lintel", 0, 9.9, Layout.entryZ, 13.2, 2.2, 1.15, safetyOrange)
+	sign(moon, "LUNAR OUTPOST  /  07", ice, Vector3.new(0, y + 9.9, Layout.entryZ + 0.64), Vector3.new(12, 1.55, 0.12))
+	hall("Antenna mast", 0, 13.2, -20, 0.38, 4.2, 0.38, metal)
+	hall("Antenna beacon", 0, 15.5, -20, 0.7, 0.45, 0.7, ice, Enum.Material.Neon, false)
 
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "Arrival"
 	spawn.Size = Vector3.new(6, 0.2, 6)
-	spawn.CFrame = CFrame.lookAt(Vector3.new(0, 0.4, -9), Vector3.new(0, 0.4, 12))
+	spawn.CFrame = CFrame.lookAt(Vector3.new(0, y + 0.12, Layout.spawnZ), Vector3.new(0, y + 0.12, 12))
 	spawn.Anchored = true
 	spawn.Neutral = true
 	spawn.Duration = 0
@@ -334,21 +387,48 @@ function World.build(tileSize, zoneDefinitions, rebirthBonus, metaEnabled)
 	spawn.Color = paintedMetal:Lerp(ice, 0.16)
 	spawn.Parent = moon
 
-	local sell = station(moon, -34, -22, 1, "01  DEPOT", "Sell lunar dust", ice, "↓", Enum.KeyCode.E)
-	local tool = station(moon, -17, -22, 1, "02  TOOLS", "Upgrade sweeper", amber, "⚒", Enum.KeyCode.T)
-	local pack = station(moon, 0, -22, 1, "03  BACKPACK", "Upgrade backpack", lilac, "▣", Enum.KeyCode.E)
-	local rebirth = station(moon, 17, -22, 1, "04  REBIRTH", "Reset credits, gear & cargo", lime, "+", Enum.KeyCode.E, {
+	local core = hall("Cargo receiver", 0, 1.35, Layout.depotZ, 5.5, 2.7, 3.8, metal)
+	for _, side in { -1, 1 } do
+		hall("Deposit perimeter", side * 4, 0.04, Layout.depotZ, 0.16, 0.08, 6.2, amber, Enum.Material.Neon, false)
+		hall("Deposit perimeter", 0, 0.04, Layout.depotZ + side * 3.1, 8.15, 0.08, 0.16, amber, Enum.Material.Neon, false)
+	end
+	local beam = hall("Deposit beacon", 0, 5.9, Layout.depotZ, 0.85, 8.4, 0.85, amber, Enum.Material.Neon, false)
+	beam.Transparency = 0.45
+	local lamp = Instance.new("PointLight")
+	lamp.Color, lamp.Range, lamp.Brightness, lamp.Parent = amber, 17, 2, core
+	sign(moon, "01  DEPOT", amber, Vector3.new(0, y + 4.1, Layout.depotZ + 1.95), Vector3.new(8.6, 1.55, 0.12))
+	local sell = Instance.new("ProximityPrompt")
+	localizePrompt(sell, "Sell lunar dust", "01  DEPOT")
+	sell.MaxActivationDistance = StationLayout.activationDistance
+	sell.HoldDuration = 0.3
+	sell.GamepadKeyCode = Enum.KeyCode.ButtonX
+	sell.RequiresLineOfSight = false
+	sell:SetAttribute("MoonHallDepot", true)
+	sell.Parent = core
+	local sx, rz = Layout.roomSpacing, Layout.roomZ
+	local tool = station(moon, -sx, rz, 1, "02  TOOLS", "Upgrade sweeper", amber, "⚒", Enum.KeyCode.T, { icon = Art.tools[3] })
+	local pack = station(moon, sx, rz, 1, "03  BACKPACK", "Upgrade backpack", lilac, "▣", Enum.KeyCode.E, { icon = Art.storage[3] })
+	local rebirth = station(moon, 2 * sx, rz, 1, "04  REBIRTH", "Reset credits, gear & cargo", lime, "+", Enum.KeyCode.E, {
 		subtitle = string.format("MAX TOOL REQUIRED  /  +%d%% BASE SALES", rebirthBonus * 100),
 		chineseSubtitle = Z("MAX TOOL REQUIRED  /  +%d%% BASE SALES", rebirthBonus * 100),
 		holdDuration = 1.5,
+		icon = Art.intros.Rebirth,
 	})
-	local drone = station(moon, 34, -22, 1, "05  DRONES", "Open drone bay", Color3.fromRGB(130, 227, 255), "✦", Enum.KeyCode.G)
+	local drone = station(moon, -2 * sx, -12, -1, "05  DRONES", "Open drone bay", ice, "✦", Enum.KeyCode.G, { icon = Art.upgrades[7] })
 	drone.GamepadKeyCode = Enum.KeyCode.ButtonL1
-	local outfits = station(moon, 51, -22, 1, "06  OUTFITS", "Open outfit shop", Color3.fromRGB(255, 165, 208), "◇", Enum.KeyCode.E)
+	local outfits = station(moon, 3 * sx, rz, 1, "06  OUTFITS", "Open outfit shop", Color3.fromRGB(255, 165, 208), "◇", Enum.KeyCode.E, { icon = Art.shop[1] })
 	outfits:SetAttribute("MoonOutfitTerminal", true)
 	local metaStation
 	if metaEnabled then
-		metaStation = station(moon, -51, -22, 1, "07  LUNAR ARCHIVE", "Open Lunar Archive", lime, "◇", Enum.KeyCode.E)
+		metaStation = station(moon, -2 * sx, rz, 1, "07  LUNAR ARCHIVE", "Open Lunar Archive", lime, "◇", Enum.KeyCode.E, { icon = Art.intros.Archive })
+	end
+	if fleetEnabled then
+		local fleet = station(moon, 2 * sx, -12, -1, "Fleet", "Open Fleet", ice, "↗", Enum.KeyCode.E, { icon = Art.fleet[1] })
+		fleet:SetAttribute("MoonFleetTerminal", true)
+	end
+	if factoryEnabled then
+		local factory = station(moon, -sx, -12, -1, "Factory Control", "Open factory builder", amber, "▣", Enum.KeyCode.E, { icon = Art.factory.Press })
+		factory:SetAttribute("MoonFactoryTerminal", true)
 	end
 	for id, prompt in { depot = sell, tools = tool, storage = pack, drone = drone } do
 		prompt.Style = Enum.ProximityPromptStyle.Custom

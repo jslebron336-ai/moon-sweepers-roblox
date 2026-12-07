@@ -28,6 +28,18 @@ local FleetFunding = require("../src/server/FleetFunding")
 local FactoryControls = require("../src/client/FactoryControls")
 local Guidance = require("../src/shared/ProgressionGuidance")
 local MenuArt = require("../src/shared/MenuArtIds")
+local Outpost = require("../src/shared/OutpostLayout")
+
+do
+	assert(Outpost.roomZ < Outpost.depotZ and Outpost.depotZ < Outpost.spawnZ and Outpost.spawnZ < Outpost.entryZ)
+	assert(Outpost.entryZ - Outpost.depotZ <= Rules.DepotAutoSellRadius)
+	assert(Outpost.roomSpacing > 2 * StationLayout.halfWidth)
+	assert(Rules.Zones[2].gateX == -4 * Outpost.roomSpacing and Rules.Zones[3].gateX == 4 * Outpost.roomSpacing)
+	assert(Outpost.fleetZ >= Outpost.entryZ and Outpost.fleetX < Rules.Zones[1].columns * Rules.TileSize / 2)
+	assert(Outpost.factoryZ + Factory.Balance.cell / 2 < Outpost.rearZ)
+	assert(Outpost.factoryZ - (Factory.Balance.rows + 0.5) * Factory.Balance.cell > Outpost.minZ)
+	print("Moon Sweepers connected outpost layout: all assertions passed")
+end
 
 do
 	assert(#MenuArt.tools == #Rules.Tools and #MenuArt.storage == #Rules.Packs and #MenuArt.zones == #Rules.Zones)

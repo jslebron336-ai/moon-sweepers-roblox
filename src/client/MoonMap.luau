@@ -1,4 +1,5 @@
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local UserInputService = game:GetService("UserInputService")
 local Dock = require(script.Parent.ActionDock)
 local Style = require(script.Parent.ButtonStyle)
@@ -169,8 +170,12 @@ function Map.mount(player, playerGui, shared, rules, T)
 		end
 		plot("depot", tabs[selected].progress:GetAttribute("MapDepot"), "+", depot, 2)
 		local unlocked = Navigation.unlockedZone(player)
-		if selected == 1 and unlocked and not fleetSelected then
-			plot("newGate", tabs[unlocked].progress:GetAttribute("EntryGate"), "↗", automation, 6)
+		if selected == 1 and not fleetSelected then
+			for index = 2, #rules.Zones do
+				plot(tabs[index].progress, tabs[index].progress:GetAttribute("EntryGate"), "↗", if unlocked == index then automation else cyan, 6)
+			end
+			local yard = workspace:FindFirstChild("Lunar Factory")
+			if yard then plot("factory", yard:GetAttribute("GridOrigin"), "■", automation, 3) end
 		end
 		if fleetSelected then
 			local unload = fleet:FindFirstChild("Fleet unloading pad")
@@ -326,6 +331,12 @@ function Map.mount(player, playerGui, shared, rules, T)
 			for index in tabs do updateCells(index) end
 		end
 	end
+	ProximityPromptService.PromptTriggered:Connect(function(prompt, who)
+		if who == player and fleet and prompt:GetAttribute("MoonFleetTerminal") then
+			open(true)
+			selectZone(1, true)
+		end
+	end)
 	Dock.add(playerGui, 0, "map", T("Map"), cyan, "M").Activated:Connect(function() open(not screen.Enabled) end)
 	close.Activated:Connect(function() open(false) end)
 	UserInputService.InputBegan:Connect(function(input, processed)

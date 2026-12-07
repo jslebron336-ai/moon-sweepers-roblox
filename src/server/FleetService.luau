@@ -65,7 +65,7 @@ local function prompt(parent, name, action, T, hold, range)
 	return item
 end
 
-function Service.start(shared, Fleet, T, zone, depot, rules, getPilot, sweep, sell, spent, countFriends)
+function Service.start(shared, Fleet, T, zone, rules, getPilot, sweep, sell, spent, countFriends)
 	local config = Fleet.Balance
 	local folder = Instance.new("Folder")
 	folder.Name = "Lunar Fleet"
@@ -74,8 +74,8 @@ function Service.start(shared, Fleet, T, zone, depot, rules, getPilot, sweep, se
 	input.Name = "FleetDrive"
 	input.Parent = shared
 	local drivers = {}
-	local depotPosition = depot.Position
-	local unloadPosition = vec(depotPosition.X + 2, rules.PlayableGroundY + 0.07, depotPosition.Z + 20)
+	local layout = require(shared.OutpostLayout)
+	local unloadPosition = vec(layout.fleetX, rules.PlayableGroundY + 0.07, layout.fleetZ)
 	local unloadPad = block(folder, "Fleet unloading pad", vec(11, 0.12, 8), CFrame.new(unloadPosition), cyan, Enum.Material.DiamondPlate)
 	local unloadPrompt = prompt(unloadPad, "Fleet Depot", "Unload hopper", T, 0, config.unloadRadius)
 	local function near(root, position, radius)
@@ -222,7 +222,7 @@ function Service.start(shared, Fleet, T, zone, depot, rules, getPilot, sweep, se
 			local step = bay.throttle * bay.spec.speed * dt * (if bay.throttle < 0 then config.reverseFactor else 1)
 			local position = frame.Position + frame.LookVector * step
 			position = vec(math.clamp(position.X, zone.definition.centerX - halfField, zone.definition.centerX + halfField), frame.Y,
-				math.clamp(position.Z, unloadPosition.Z - 4, zone.maxZ - 4))
+				math.clamp(position.Z, unloadPosition.Z, zone.maxZ - 4))
 			local distance = (frame.Position - position).Magnitude
 			frame += position - frame.Position
 			bay.frame = frame

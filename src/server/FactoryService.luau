@@ -58,7 +58,7 @@ local function chassis(model, build, spec, at, cell)
 	return strip
 end
 
-function FactoryService.start(shared, Factory, rules, depot, getPilot, T, sell, purchased)
+function FactoryService.start(shared, Factory, rules, getPilot, T, sell, purchased)
 	local B = Factory.Balance
 	local yard = Instance.new("Folder")
 	yard.Name = "Lunar Factory"
@@ -69,7 +69,8 @@ function FactoryService.start(shared, Factory, rules, depot, getPilot, T, sell, 
 	local feedback = Instance.new("RemoteEvent")
 	feedback.Name, feedback.Parent = "FactoryFeedback", shared
 
-	local origin = vec(depot.Position.X, rules.PlayableGroundY + 0.35, depot.Position.Z + B.portOffsetZ)
+	local layout = require(shared.OutpostLayout)
+	local origin = vec(layout.factoryX, rules.PlayableGroundY + 0.35, layout.factoryZ)
 	yard:SetAttribute("GridOrigin", origin)
 	local deck = part(yard, "Fabrication yard", vec(B.columns * B.cell, 0.5, B.rows * B.cell),
 		frame(origin + vec(0, -0.32, -(B.rows + 1) * B.cell / 2)), dark, Enum.Material.DiamondPlate)

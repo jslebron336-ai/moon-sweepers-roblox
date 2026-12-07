@@ -58,7 +58,7 @@ local factoryEnabled = FeatureFlags.enabled(workspace:GetAttribute("MoonFactoryE
 shared:SetAttribute("MoonFactoryEnabled", factoryEnabled)
 local missions = MissionCalendar.start(shared)
 local zones, depot, toolShop, packShop, rebirthStation, spawn, droneShop, metaStation =
-	World.build(Rules.TileSize, Rules.Zones, Rules.RebirthBonus, metaEnabled)
+	World.build(Rules.TileSize, Rules.Zones, Rules.RebirthBonus, metaEnabled, fleetEnabled, factoryEnabled)
 shared:SetAttribute("GuideSweep", zones[1].tiles[math.ceil(Rules.Zones[1].columns / 2)].position + Vector3.new(0, 0.8, 0))
 shared:SetAttribute("GuideSell", depot.Parent.Position)
 shared:SetAttribute("GuideUpgrade", toolShop.Parent.Position)
@@ -777,7 +777,7 @@ end, function(state, zone, stored, kind)
 end)
 
 if factoryEnabled then
-	factoryService = require(script.Parent.FactoryService).start(shared, Factory, Rules, depot.Parent, getPilot,
+	factoryService = require(script.Parent.FactoryService).start(shared, Factory, Rules, getPilot,
 		require(shared.Strings).forLocale("zh-cn"), function(state, value)
 			state.credits.Value += value
 			analytics.economy(state, "Source", value, gameplay, "FactoryExport")
@@ -988,7 +988,7 @@ end
 
 if fleetEnabled then
 	cancelFleetFunding = require(script.Parent.FleetService).start(shared, Fleet, require(shared.Strings).forLocale("zh-cn"), zones[1],
-		depot.Parent, Rules, getPilot, function(state, frame, spec, space)
+		Rules, getPilot, function(state, frame, spec, space)
 			local zone = zones[1]
 			if zone.cleaned == #zone.tiles then return 0 end
 			local amount, completed = 0, 0
