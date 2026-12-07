@@ -6,6 +6,8 @@ local DepotSale = require("../src/server/DepotSale")
 local SweepPattern = require("../src/shared/SweepPattern")
 local CosmeticsConfig = require("../src/shared/CosmeticsConfig")
 local CosmeticsReceipts = require("../src/server/CosmeticsReceipts")
+local Passes = require("../src/shared/Passes")
+local MoonPassReceipts = require("../src/server/MoonPassReceipts")
 local DroneConfig = require("../src/shared/DroneConfig")
 local FriendCache = require("../src/server/FriendCache")
 local RegolithTrail = require("../src/shared/RegolithTrail")
@@ -1223,6 +1225,22 @@ assert(Rules.salePayout(Rules.sale(50, Rules.Zones[1].dustValue), 0, 1, 10) == 1
 assert(Rules.salePayout(5, 1, 2, 20) == 10, "Round the friend and rebirth payout before applying the daily bonus")
 print("Moon Sweepers first delivery and co-op bonus: all assertions passed")
 
+do
+	local function sweptPayout(rebirths, friends, daily, payout)
+		local carry = {}
+		local total = 0
+		for _, cargo in { 4, 6, 8 } do
+			total += Rules.salePayout(cargo, rebirths, friends, daily, payout, carry)
+		end
+		return total
+	end
+	assert(sweptPayout(0, 0, 10, 0) == 19, "Small auto-sales retain the daily bonus")
+	assert(sweptPayout(0, 1, 0, 0) == 19, "Small auto-sales retain the friend bonus")
+	assert(sweptPayout(1, 2, 10, 5) == Rules.salePayout(18, 1, 2, 10, 5),
+		"Auto-sales match a single shipment when all bonuses are unchanged")
+	print("Moon Sweepers automatic shipment bonus carry: all assertions passed")
+end
+
 local day = MissionLedger.day(172799)
 assert(day == 1 and MissionLedger.day(172800) == 2, "UTC midnight starts a new reward day")
 assert(not MissionLedger.snapshot(nil, day).claimed)
@@ -1365,4 +1383,78 @@ do
 	invalid.moon = { "x" .. moon[1], moon[2], moon[3] }
 	assert(not decode(invalid), "Invalid data must not overwrite a previously saved moon")
 	print("Moon Sweepers persistent moon snapshots and bounded field queries: all assertions passed")
+end
+
+do
+	assert(Passes.groupId == 0 and #Passes.order == 8)
+	local prices = { infinite = 99, moon = 29, autoSell = 249, cash = 249, headStart = 199, vehicles = 149, legs = 149, everything = 649 }
+	for _, item in Passes.order do
+		assert(item.price == prices[item.key] and item.id > 0)
+		assert(Passes.owns({ everything = true }, item.key) == (not item.product))
+		if item.key ~= "everything" and not item.product then
+			assert(string.find(Passes.byKey.everything.description, item.name, 1, true))
+		end
+	end
+	assert(not Passes.owns({ everything = true }, "robotDock"))
+	assert(Passes.owns({ autoSell = true }, "infinite") and not Passes.owns({ infinite = true }, "autoSell"))
+	assert(Passes.owns({ headStart = true }, "headStart") and not Passes.owns({}, "headStart"))
+	assert(Rules.collect(1000, math.huge, 42) == 42)
+	assert(Passes.multiplier("cash") == 2 and Passes.multiplier("vehicles") == 1.3 and Passes.multiplier("legs") == 1.5)
+	assert(Passes.offer(false, true, false, 99))
+	assert(not Passes.offer(true, true, false, 99) and not Passes.offer(false, false, false, 99))
+	assert(not Passes.offer(false, true, true, 99) and not Passes.offer(false, true, false, nil))
+
+	local first, fresh, otherSlot = MoonPassReceipts.target(1, 0), MoonPassReceipts.target(1, 1), MoonPassReceipts.target(2, 0)
+	local record = assert(MoonPassReceipts.intent(nil, first, "token1", 0))
+	assert(not MoonPassReceipts.intent(record, fresh, "token2", 1))
+	assert(not MoonPassReceipts.cancel(record, "wrong"))
+	assert(MoonPassReceipts.grant(record, "purchase1", 2) == record)
+	assert(record.grants[first] and record.receipts.purchase1 and not record.pending)
+	assert(not record.grants[fresh] and not record.grants[otherSlot])
+	assert(not MoonPassReceipts.intent(record, first, "already-owned", 3))
+	assert(MoonPassReceipts.intent(record, fresh, "token2", 3) == record)
+	assert(MoonPassReceipts.grant(record, "purchase1", 4) == record and record.pending.token == "token2")
+	assert(MoonPassReceipts.cancel(record, "token2") == record and not record.pending)
+	assert(MoonPassReceipts.intent(record, otherSlot, "token3", 5) == record)
+	assert(MoonPassReceipts.grant(record, "purchase2", 6) == record and record.grants[otherSlot] and not record.grants[fresh])
+	local profile = SaveData.encode(12, 1, 1, "pass-reset", nil, nil, nil, nil, nil, nil, nil, nil, 1)
+	assert(assert(SaveData.decode(profile, #Rules.Tools, #Rules.Packs, Rules.validSavedBuilds)).moonEpoch == 1)
+	print("Moon Sweepers convenience catalog, offers and per-moon receipts: all assertions passed")
+end
+
+do
+	local R = MoonPassReceipts
+	local first, fresh, otherSlot = R.target(1, 0), R.target(1, 1), R.target(2, 0)
+	local record = assert(R.intent(nil, first, "old", 100))
+	assert(record.pending.expiresAt == 700)
+	assert(R.active(record, 699).target == first and not R.intent(record, fresh, "new", 699))
+	assert(not R.active(record, 700))
+	assert(R.intent(record, fresh, "new", 700) == record)
+	assert(not R.cancel(record, "old") and record.pending.target == fresh)
+	assert(R.grant(record, "arrived-first", 701) == record)
+	assert(record.credits == 1 and not record.grants[first] and not record.grants[fresh])
+	assert(record.pending.ambiguous and record.pending.token == "new")
+	local revision = record.revision
+	assert(R.grant(record, "arrived-first", 702) == record and record.revision == revision and record.credits == 1)
+	assert(not R.applyCredit(record, nil) and record.credits == 1)
+	assert(R.applyCredit(record, fresh) == record and record.grants[fresh] and record.credits == 0)
+	assert(R.grant(record, "arrived-second", 703) == record and record.credits == 1 and not record.pending)
+	assert(not R.applyCredit(record, fresh) and record.credits == 1)
+	assert(not R.intent(record, otherSlot, "buy-before-credit", 704))
+	assert(R.applyCredit(record, otherSlot) == record and record.grants[otherSlot] and record.credits == 0)
+	assert(not R.applyCredit(record, first))
+	assert(R.grant(record, "arrived-second", 705) == record and record.credits == 0)
+	assert(R.intent(record, first, "clear-again", 706) == record)
+	assert(R.grant(record, "clear-receipt", 707) == record and record.grants[first] and record.credits == 0)
+
+	local expired = assert(R.intent(nil, first, "never-finished", 0))
+	assert(not R.active(expired, 600))
+	assert(R.grant(expired, "late-after-reset", 800) == expired and not expired.grants[first])
+	assert(R.applyCredit(expired, fresh) == expired and expired.grants[fresh])
+	local legacy = { grants = {}, receipts = {}, pending = { target = first, token = "legacy" } }
+	assert(not R.active(legacy, 0))
+	assert(R.grant(legacy, "legacy-receipt", 0) == legacy and legacy.credits == 1)
+	local unmatched = R.grant(nil, "no-intent", 0)
+	assert(unmatched.credits == 1 and unmatched.receipts["no-intent"])
+	print("Moon Sweepers moon purchase expiry and exactly-once automatic credits: all assertions passed")
 end

@@ -34,6 +34,7 @@ local toolLevel = inventory:WaitForChild("ToolLevel")
 local packLevel = inventory:WaitForChild("PackLevel")
 
 local function packCapacity()
+	if player:GetAttribute("MoonInfiniteCanister") then return math.huge end
 	return Meta.capacity(Rules.Packs[packLevel.Value].capacity, player:GetAttribute("MoonMetaEffect_capacity"))
 end
 
@@ -145,13 +146,14 @@ local function updateObjective()
 	local capacity = packCapacity()
 	local full = dust.Value >= capacity
 	local number, instruction = Onboarding.objective(step, equipped ~= nil, full)
+	if step == "Sell" and capacity == math.huge then instruction = "Walk to 01 Depot to sell" end
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local unlocked = Navigation.unlockedZone(player)
 	local _, objectiveTarget = Navigation.waypoint(player, if number then step else nil, false, "Objective")
 	local distance = if root and objectiveTarget then T("%d m", Navigation.distance(root.Position, objectiveTarget)) else ""
 	local title = if step == "Tile" then T(instruction, Rules.EarlyLoop.tileBonus, player:GetAttribute("MoonTilePercent") or 0)
 		elseif instruction then T(instruction) else nil
-	local subtext = T("Cargo %d/%d", dust.Value, capacity)
+	local subtext = if capacity == math.huge then T("Cargo %d/∞", dust.Value) else T("Cargo %d/%d", dust.Value, capacity)
 	if unlocked then
 		local zone = Rules.Zones[unlocked]
 		number, title, subtext = 8, T("New zone: %s", T(zone.name)), T(if zone.gateX < 0 then "West airlock" else "East airlock")
@@ -392,6 +394,7 @@ for _, value in { dust, credits, packLevel, toolLevel, cleanedTiles, totalTiles 
 end
 player:GetAttributeChangedSignal("MoonZoneIndex"):Connect(render)
 player:GetAttributeChangedSignal("MoonMetaEffect_capacity"):Connect(render)
+player:GetAttributeChangedSignal("MoonInfiniteCanister"):Connect(render)
 player:GetAttributeChangedSignal("MoonFleetVehicle"):Connect(updateMobile)
 player:GetAttributeChangedSignal("MoonOnboarding"):Connect(render)
 player:GetAttributeChangedSignal("MoonFreePackUpgrade"):Connect(action)
@@ -410,8 +413,8 @@ sweep.OnClientEvent:Connect(function(position, level)
 	fx.sweep(position, if (activeTool or vacuumActive) and level == toolLevel.Value then level else nil)
 end)
 notify.OnClientEvent:Connect(function(message, kind, amount, position, friendBonus, dailyBonus, shards)
-	if kind == "sale" then
-		fx.sale(position)
+	if kind == "sale" or kind == "autoSale" then
+		if kind == "sale" then fx.sale(position) end
 		local bonuses = {}
 		if friendBonus > 0 then
 			table.insert(bonuses, T("Friend bonus   +%d%%", friendBonus))
@@ -419,7 +422,8 @@ notify.OnClientEvent:Connect(function(message, kind, amount, position, friendBon
 		if dailyBonus and dailyBonus > 0 then
 			table.insert(bonuses, T("Daily bonus   +%d%%", dailyBonus))
 		end
-		local detail = if #bonuses > 0 then table.concat(bonuses, "  /  ") else T("Lunar dust transferred to depot.")
+		local detail = if #bonuses > 0 then table.concat(bonuses, "  /  ")
+			else T(if kind == "autoSale" then "Sold while sweeping." else "Lunar dust transferred to depot.")
 		hud.toast(T("Shipment sent   +%d CR", amount), detail, View.ice, "¤")
 	elseif kind == "upgrade" then
 		fx.sound("upgrade")
@@ -430,6 +434,8 @@ notify.OnClientEvent:Connect(function(message, kind, amount, position, friendBon
 		hud.toast(T("Zone complete"), message, View.amber, "★")
 	elseif kind == "moon" then
 		hud.toast(message, T("Open the map to start fresh."), View.amber, "★")
+	elseif kind == "moonCredit" then
+		hud.toast(T("This Moon Only"), message, View.ice, "∞")
 	elseif kind == "zoneUnlocked" then
 		fx.sound("upgrade")
 		hud.toast(T("NEW ZONE UNLOCKED"), message, View.amber, "↗")
