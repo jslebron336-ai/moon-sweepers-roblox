@@ -62,23 +62,23 @@ local close = control("TextButton", 329, 8, 44, 44, "×", 24, tile)
 close.Modal = true
 local current = control("TextLabel", 16, 41, 300, 22, "", 17)
 current.TextXAlignment, current.TextColor3 = Enum.TextXAlignment.Left, ice
-control("TextLabel", 16, 111, 356, 23, T("Moon 1 keeps your original save."), 16)
+control("TextLabel", 16, 111, 356, 23, T("Private sessions save the host's cleaned tiles."), 16)
 local room = control("TextLabel", 16, 137, 356, 25, "", 17)
 room.TextColor3 = ice
 local input = control("TextBox", 16, 166, 207, 44, "", 20, tile)
 input.PlaceholderText = T("Party code")
 input.ClearTextOnFocus = false
 local join = control("TextButton", 230, 166, 142, 44, T("JOIN PARTY"), 17, tile)
-local create = control("TextButton", 16, 217, 356, 46, T("CREATE PRIVATE PARTY"), 19, ice)
+local create = control("TextButton", 16, 217, 356, 46, T("START PRIVATE MOON"), 19, ice)
 create.TextColor3 = navy
-local public = control("TextButton", 16, 271, 146, 45, T("PUBLIC MOON 1"), 16, tile)
+local public = control("TextButton", 16, 271, 146, 45, T("Public practice"), 16, tile)
 local status = control("TextLabel", 16, 271, 356, 45, "", 16)
 status.TextColor3 = ice
 
 local function refresh()
 	local active = player:GetAttribute("MoonSlot") or 1
 	local code = player:GetAttribute("MoonPartyCode")
-	current.Text = T("Playing Moon %d", active)
+	current.Text = if code then T("Playing Moon %d", active) else T("Public practice")
 	room.Text = if code then T("Party code: %s · Share it with friends", code) else T("Create a private party for 1–4 friends.")
 	public.Visible = code ~= nil
 	status.Position = UDim2.fromOffset(if code then 168 else 16, 271)

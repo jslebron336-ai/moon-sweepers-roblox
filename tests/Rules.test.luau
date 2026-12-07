@@ -8,7 +8,7 @@ local CosmeticsConfig = require("../src/shared/CosmeticsConfig")
 local CosmeticsReceipts = require("../src/server/CosmeticsReceipts")
 local DroneConfig = require("../src/shared/DroneConfig")
 local FriendCache = require("../src/server/FriendCache")
-local RegolithTrail = require("../src/server/RegolithTrail")
+local RegolithTrail = require("../src/shared/RegolithTrail")
 local Strings = require("../src/shared/Strings")
 local Onboarding = require("../src/shared/Onboarding")
 local MoonSlots = require("../src/shared/MoonSlots")
@@ -915,7 +915,7 @@ do
 end
 
 local defaults = assert(decode(nil), "A missing save should start a new profile")
-assert(defaults.version == 5 and defaults.credits == 0 and defaults.toolLevel == 1 and defaults.packLevel == 1)
+assert(defaults.version == 6 and defaults.credits == 0 and defaults.toolLevel == 1 and defaults.packLevel == 1)
 assert(defaults.rebirths == 0)
 
 do
@@ -987,7 +987,7 @@ assert(legacy.credits == 50 and legacy.toolLevel == 3 and legacy.packLevel == 3)
 local oldSchema = SaveData.encode(50, 3, 3, "v3", nil, nil, "ThirdPerson", true, 511)
 oldSchema.version, oldSchema.factorySalvage = 3, nil
 local migrated = assert(decode(oldSchema))
-assert(migrated.version == 5 and migrated.onboardingSkipped and migrated.onboardingMilestones == 511 and migrated.cameraMode == "ThirdPerson")
+assert(migrated.version == 6 and migrated.onboardingSkipped and migrated.onboardingMilestones == 511 and migrated.cameraMode == "ThirdPerson")
 local advanced = SaveData.encode(50, 3, 3, "v4", nil, nil, "ThirdPerson", true, 2047)
 assert(assert(decode(advanced)).onboardingMilestones == 2047 and advanced.version > oldSchema.version)
 assert(not SaveData.acceptsWrite(decode(advanced), migrated, oldSchema), "A stale v3 revision may not overwrite the migrated record")
@@ -1232,6 +1232,7 @@ do
 	assert(MoonSlots.roomCode(" ab23cdef ") == "AB23CDEF" and MoonSlots.roomCode("BAD!") == nil)
 	local initial = { host = 42, serverId = "private-id", accessCode = "test-access-code", members = {} }
 	local room = assert(MoonSlots.admit(initial, 42, 2, "host-ticket", false))
+	assert(not MoonSlots.admit(room, 42, 1, "host-moved", false), "A room keeps its original host slot")
 	assert(next(initial.members) == nil, "An admission does not mutate the prior record")
 	assert(not MoonSlots.admit(room, 47, 2, "ticket", false), "Non-friends cannot join")
 	for friend = 43, 45 do
@@ -1246,4 +1247,53 @@ do
 	assert(not MoonSlots.arrivalSlot(rejoin, 43, "private-id", "friend-43"))
 	assert(MoonSlots.arrivalSlot(rejoin, 43, "private-id", "new-ticket") == 1)
 	print("Moon Sweepers moon slots and private party admissions: all assertions passed")
+end
+
+do
+	local Moon = require("../src/shared/PersistentMoon")
+	local Grid = require("../src/shared/TileGrid")
+	local totals, count = {}, 0
+	for i, zone in Rules.Zones do
+		totals[i] = zone.columns * zone.rows
+		count += totals[i]
+		local ids = table.create(totals[i])
+		local expected = {}
+		local originX, originZ = zone.centerX + 1, zone.firstRowZ + 8
+		for id = 1, totals[i] do
+			ids[id] = id
+			local x, z = MoonMapData.cellPosition(zone, Rules.TileSize, id)
+			if math.abs(x - originX) <= 36 and math.abs(z - originZ) <= 36 then
+				table.insert(expected, id)
+			end
+		end
+		local index = 0
+		for id in Grid.nearby(ids, zone, Rules.TileSize, originX, originZ, 36) do
+			index += 1
+			assert(id == expected[index], "Bounded sweep visits the same candidate order as a full scan")
+		end
+		assert(index == #expected and index <= 100)
+		assert(Grid.nearby(ids, zone, Rules.TileSize, zone.centerX, zone.firstRowZ - 100, 10)() == nil)
+	end
+	assert(count == 4080)
+	assert(Moon.percent(4079, count) == 99 and Moon.percent(4080, count) == 100)
+	assert(Moon.encode({ {remaining = 0}, {remaining = 1}, {remaining = 4} }) == "100", "Only finished tiles persist")
+	local moon = { "1" .. string.rep("0", totals[1] - 1), string.rep("0", totals[2]), string.rep("1", totals[3]) }
+	local build = { kind = "Sweeper", zone = 1, column = 7, row = 2, rotation = 0 }
+	local profile = SaveData.encode(1050, 5, 3, "moon-slot-2", 1, { build }, nil, nil, nil, nil, nil, moon)
+	local function decode(raw)
+		return SaveData.decode(raw, #Rules.Tools, #Rules.Packs, Rules.validSavedBuilds, CameraConfig.validMode, totals)
+	end
+	moon[1] = string.rep("0", totals[1])
+	local restored = assert(decode(profile))
+	assert(restored.credits == 1050 and restored.moon and string.sub(restored.moon[1], 1, 1) == "1")
+	assert(not Moon.same(moon, restored.moon) and Moon.same(restored.moon, profile.moon))
+	assert(SaveData.sameBuilds(restored.builds, { build }))
+	local legacy = table.clone(profile)
+	legacy.version, legacy.moon = 5, nil
+	local migrated = assert(decode(legacy))
+	assert(migrated.credits == 1050 and migrated.toolLevel == 5 and migrated.moon == nil)
+	local invalid = table.clone(profile)
+	invalid.moon = { "x" .. moon[1], moon[2], moon[3] }
+	assert(not decode(invalid), "Invalid data must not overwrite a previously saved moon")
+	print("Moon Sweepers persistent moon snapshots and bounded field queries: all assertions passed")
 end

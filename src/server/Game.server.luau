@@ -21,6 +21,8 @@ local MissionCalendar = require(script.Parent.MissionCalendar)
 local DepotSale = require(script.Parent.DepotSale)
 local BuildService = require(script.Parent.BuildService)
 local MoonParty = require(script.Parent.MoonParty)
+local Moon = require(shared.PersistentMoon)
+local Grid = require(shared.TileGrid)
 local MoonAnalytics = require(script.Parent.MoonAnalytics)
 local LunarMetaStore = require(script.Parent.LunarMetaStore)
 local FeatureFlags = require(script.Parent.FeatureFlags)
@@ -49,6 +51,7 @@ local cameraPreference = create("RemoteEvent", "CameraPreference", shared)
 local guidanceAction = create("RemoteEvent", "GuidanceAction", shared)
 local skipOnboarding = create("RemoteEvent", "SkipOnboarding", shared)
 local upgradeShop = create("RemoteEvent", "UpgradeShop", shared)
+local freshMoon = create("RemoteEvent", "FreshMoon", shared)
 local metaEnabled = FeatureFlags.enabled(workspace:GetAttribute("MoonMetaEnabled"))
 local metaStore = if metaEnabled then LunarMetaStore.open(Meta) else nil
 local metaAction = if metaEnabled then create("RemoteEvent", "LunarMetaAction", shared) else nil
@@ -90,6 +93,10 @@ end
 create("IntValue", "TotalTiles", shared, totalTiles)
 local players = {}
 local loading = {}
+local moonOwner
+local applyMoon
+shared:SetAttribute("PersistentMoon", MoonParty.reserved)
+shared:SetAttribute("MoonReady", not MoonParty.reserved)
 local serverClosing = false
 local buildService
 local factoryService
@@ -317,13 +324,23 @@ local function addPlayer(player)
 
 	player.RespawnLocation = spawn
 	loading[player] = true
-	local slot = MoonParty.arrive(player)
+	local slot, hostId = MoonParty.arrive(player)
 	if not slot then
 		loading[player] = nil
 		player:Kick(playerLocale(player)("This party is unavailable. Rejoin from the game page."))
 		return
 	end
+	if hostId == player.UserId and moonOwner and players[moonOwner.player] then
+		loading[player] = nil
+		player:Kick(playerLocale(player)("Your moon is still saving. Please rejoin."))
+		return
+	end
 	local session = ProgressStore.load(player.UserId, slot)
+	if hostId == player.UserId and not session then
+		loading[player] = nil
+		player:Kick(playerLocale(player)("Your moon could not load. Please rejoin."))
+		return
+	end
 	local meta = metaStore and metaStore.load(player)
 	if meta and not meta.record then
 		warn("Moon Sweepers: Lunar Meta could not load; retaining tile awards for retry.")
@@ -362,6 +379,12 @@ local function addPlayer(player)
 		meta = meta,
 	}
 	players[player] = state
+	if hostId == player.UserId then
+		moonOwner = state
+		shared:SetAttribute("MoonHost", hostId)
+		applyMoon(profile.moon)
+		shared:SetAttribute("MoonReady", true)
+	end
 	if meta then syncMeta(state) end
 	if profile and (profile.revision == "" or bit32.btest(state.onboardingMilestones, MoonAnalytics.stepBit(1))) then
 		local observe = analytics.onboarding(player, state.onboardingMilestones)
@@ -445,8 +468,16 @@ end
 local function saveProgress(state)
 	state.saving = true
 	local function saveSnapshot()
+		local moon
+		if state == moonOwner then
+			moon = table.create(#zones)
+			for index, zone in zones do moon[index] = Moon.encode(zone.tiles) end
+		else
+			moon = state.session.saved.moon
+		end
 		return ProgressStore.save(state.session, FleetFunding.savedCredits(state), state.toolLevel.Value, state.packLevel.Value,
-			state.rebirths.Value, state.builds, state.cameraMode, state.onboardingSkipped == true, state.onboardingMilestones, state.factorySalvage, state.guidance)
+			state.rebirths.Value, state.builds, state.cameraMode, state.onboardingSkipped == true, state.onboardingMilestones,
+			state.factorySalvage, state.guidance, moon)
 	end
 	local result = saveSnapshot()
 	if result == "behind" then
@@ -454,6 +485,7 @@ local function saveProgress(state)
 	end
 	if result == "conflict" then
 		state.session = nil
+		if state == moonOwner then shared:SetAttribute("MoonReady", false) end
 	end
 	state.saving = false
 	return result
@@ -498,6 +530,7 @@ local function closePlayer(player)
 		return
 	end
 	state.closing = true
+	if state == moonOwner then shared:SetAttribute("MoonReady", false) end
 	if cancelFleetFunding then cancelFleetFunding(state) end
 	buildService.detach(state)
 	if factoryService then factoryService.detach(state) end
@@ -567,13 +600,6 @@ game:BindToClose(function()
 	end
 end)
 
-local function broadcast(template, zone)
-	for player in players do
-		local T = playerLocale(player)
-		notify:FireClient(player, T(template, T(zone.definition.name:upper())))
-	end
-end
-
 local function publishMap(zone)
 	if zone.mapPending then return end
 	zone.mapPending = true
@@ -583,24 +609,41 @@ local function publishMap(zone)
 	end)
 end
 
-local function restartField(zone)
-	for _, tile in zone.tiles do
-		tile.remaining = tile.original
-		World.paint(tile)
-	end
-	cleanedTiles.Value -= zone.cleaned
-	zone.cleaned = 0
-	zone.progress.Value = 0
-	if zone == zones[1] then
-		for player, state in players do
-			if player:GetAttribute("MoonOnboarding") == "Tile" and not state.guideTile then
-				retargetGuideTile(state, zone)
-			end
+applyMoon = function(snapshot)
+	local total = 0
+	for index, zone in zones do
+		local row = snapshot and snapshot[index]
+		local clean = 0
+		for i, tile in zone.tiles do
+			local complete = row and string.byte(row, i) == 49
+			tile.remaining = if complete then 0 else tile.original
+			if complete then clean += 1 end
 		end
+		zone.cleaned, zone.progress.Value = clean, clean
+		table.clear(zone.contributors)
+		total += clean
+		publishMap(zone)
 	end
-	publishMap(zone)
-	broadcast("%s  /  FRESH DUST DETECTED", zone)
+	cleanedTiles.Value = total
+	for player, state in players do
+		if player:GetAttribute("MoonOnboarding") == "Tile" then retargetGuideTile(state, zones[1]) end
+	end
 end
+
+local function canCleanMoon()
+	return not serverClosing and shared:GetAttribute("MoonReady")
+		and (not MoonParty.reserved or (moonOwner and not moonOwner.closing and not moonOwner.traveling))
+end
+
+freshMoon.OnServerEvent:Connect(function(player)
+	local state = players[player]
+	if not state or state.closing or state.traveling or not canCleanMoon() or cleanedTiles.Value ~= totalTiles
+		or (MoonParty.reserved and (state ~= moonOwner or state.saving)) then
+		return
+	end
+	applyMoon(nil)
+	if state == moonOwner then saveProgress(state) end
+end)
 
 local function notifyLocked(player, zone)
 	local definition = zone.definition
@@ -620,7 +663,6 @@ local function updateFieldProgress(zone, cleaned)
 		zone.progress.Value = zone.cleaned
 		cleanedTiles.Value += cleaned
 		if zone.cleaned == #zone.tiles then
-			broadcast("%s CLEAN  /  NEW DUST IN 12 SECONDS", zone)
 			local reward = Rules.zoneCompletionReward(zone.definition)
 			for player, state in players do
 				if not state.closing and not state.traveling and zone.contributors[player.UserId] then
@@ -632,14 +674,31 @@ local function updateFieldProgress(zone, cleaned)
 				end
 			end
 			table.clear(zone.contributors)
-			task.delay(12, restartField, zone)
+		end
+		if cleanedTiles.Value == totalTiles then
+			if moonOwner then
+				local state = moonOwner
+				local reward = Moon.completionReward
+				state.credits.Value += reward
+				analytics.economy(state, "Source", reward, gameplay, "MoonCompletion")
+				task.defer(function()
+					if not state.closing and not state.traveling and not state.saving and state.session then
+						saveProgress(state)
+					end
+				end)
+			end
+			for player in players do
+				local T = playerLocale(player)
+				local message = if moonOwner and moonOwner.player == player then T("Moon complete! +%d CR", Moon.completionReward)
+					else T("Moon complete!")
+				notify:FireClient(player, message, "moon")
+			end
 		end
 	end
 end
 
 local function clearTileDust(zone, tile, amount)
 	tile.remaining = Rules.finishTile(tile.remaining - amount, tile.original)
-	World.paint(tile)
 	for _, state in players do
 		if state.guideTile == tile then
 			if tile.remaining == 0 then
@@ -679,14 +738,14 @@ local function collectNearby(state, zone, flat, target, sweeper)
 	local startingDust = state.dust.Value
 	local dust = startingDust
 	local capacity = capacity(state)
-	if dust >= capacity or zone.cleaned == #zone.tiles then
+	if not canCleanMoon() or dust >= capacity or zone.cleaned == #zone.tiles then
 		return
 	end
 
 	local candidates = {}
 	local aim = target - flat
 	local facing = if aim.Magnitude > 0 then aim.Unit else Vector3.zAxis
-	for _, tile in zone.tiles do
+	for tile in Grid.nearby(zone.tiles, zone.definition, Rules.TileSize, flat.X, flat.Z, sweeper.reach) do
 		if tile.remaining > 0 then
 			local offset = tile.position - flat
 			local score = SweepPattern.score(sweeper.pattern, sweeper.reach, sweeper.spread,
@@ -740,12 +799,12 @@ local function getPilot(player)
 end
 
 buildService = BuildService.start(shared, Rules, zones, getPilot, function(state, zone, origin, space, reach)
-	if space <= 0 or zone.cleaned == #zone.tiles then
+	if not canCleanMoon() or space <= 0 or zone.cleaned == #zone.tiles then
 		return 0
 	end
 	local nearest, distance = nil, reach * Meta.factor(effect(state, "machine"))
 	local flat = Vector3.new(origin.X, 0.06, origin.Z)
-	for _, tile in zone.tiles do
+	for tile in Grid.nearby(zone.tiles, zone.definition, Rules.TileSize, flat.X, flat.Z, distance) do
 		if tile.remaining > 0 then
 			local gap = (tile.position - flat).Magnitude
 			if gap <= distance then
@@ -991,9 +1050,10 @@ if fleetEnabled then
 	cancelFleetFunding = require(script.Parent.FleetService).start(shared, Fleet, require(shared.Strings).forLocale("zh-cn"), zones[1],
 		Rules, getPilot, function(state, frame, spec, space)
 			local zone = zones[1]
-			if zone.cleaned == #zone.tiles then return 0 end
+			if not canCleanMoon() or zone.cleaned == #zone.tiles then return 0 end
 			local amount, completed = 0, 0
-			for _, tile in zone.tiles do
+			local radius = math.sqrt(spec.width ^ 2 + spec.depth ^ 2) / 2
+			for tile in Grid.nearby(zone.tiles, zone.definition, Rules.TileSize, frame.X, frame.Z, radius) do
 				if tile.remaining > 0 then
 					local offset = frame:PointToObjectSpace(tile.position)
 					if Fleet.containsTile(spec.width, spec.depth, offset.X, -offset.Z) then

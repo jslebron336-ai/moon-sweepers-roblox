@@ -15,7 +15,8 @@ local Onboarding = require(shared:WaitForChild("Onboarding"))
 local sweep = shared:WaitForChild("Sweep")
 local skipOnboarding = shared:WaitForChild("SkipOnboarding")
 local notify = shared:WaitForChild("Notify")
-local zoneProgress = shared:WaitForChild("ZoneProgress")
+local cleanedTiles = shared:WaitForChild("CleanedTiles")
+local totalTiles = shared:WaitForChild("TotalTiles")
 local stats = player:WaitForChild("leaderstats", 30)
 if not stats then
 	warn("Moon Sweepers: HUD could not find leaderstats.")
@@ -216,11 +217,7 @@ local function render()
 	local capacity = packCapacity()
 	local full = dust.Value >= capacity
 	player:SetAttribute("MoonCargoFull", full)
-	local index = player:GetAttribute("MoonZoneIndex") or 1
-	local zone = Rules.Zones[index]
-	local progress = zoneProgress:FindFirstChild(tostring(index))
-	hud.update(credits.Value, dust.Value, capacity, progress and progress.Value or 0,
-		progress and progress:GetAttribute("Total") or zone.columns * zone.rows,
+	hud.update(credits.Value, dust.Value, capacity, cleanedTiles.Value, totalTiles.Value,
 		T("%s  ·  PACK %02d", T(Rules.Tools[toolLevel.Value].name), packLevel.Value))
 	if full and not wasFull then
 		fx.sound("full")
@@ -380,17 +377,8 @@ UserInputService.WindowFocusReleased:Connect(function()
 	stop(activeTool)
 	updateMobile()
 end)
-for _, value in { dust, credits, packLevel, toolLevel } do
+for _, value in { dust, credits, packLevel, toolLevel, cleanedTiles, totalTiles } do
 	value.Changed:Connect(render)
-end
-local function watchProgress(value)
-	value.Changed:Connect(render)
-	value:GetAttributeChangedSignal("Total"):Connect(render)
-	render()
-end
-zoneProgress.ChildAdded:Connect(watchProgress)
-for _, value in zoneProgress:GetChildren() do
-	watchProgress(value)
 end
 player:GetAttributeChangedSignal("MoonZoneIndex"):Connect(render)
 player:GetAttributeChangedSignal("MoonMetaEffect_capacity"):Connect(render)
@@ -430,6 +418,8 @@ notify.OnClientEvent:Connect(function(message, kind, amount, position, friendBon
 		hud.tileBonus(amount, shards)
 	elseif kind == "zone" then
 		hud.toast(T("Zone complete"), message, View.amber, "★")
+	elseif kind == "moon" then
+		hud.toast(message, T("Open the map to start fresh."), View.amber, "★")
 	elseif kind == "zoneUnlocked" then
 		fx.sound("upgrade")
 		hud.toast(T("NEW ZONE UNLOCKED"), message, View.amber, "↗")

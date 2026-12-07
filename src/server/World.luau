@@ -9,7 +9,6 @@ local translations = shared:WaitForChild("MoonTranslations")
 local Z = Strings.forLocale("zh-cn")
 local Landscape = require(script.Parent.Landscape)
 local LunarSky = require(script.Parent.LunarSky)
-local RegolithTrail = require(script.Parent.RegolithTrail)
 
 local World = {}
 local rng = Random.new(40721)
@@ -25,9 +24,6 @@ local ice = Color3.fromRGB(92, 238, 227)
 local amber = Color3.fromRGB(255, 200, 102)
 local lilac = Color3.fromRGB(190, 162, 255)
 local lime = Color3.fromRGB(195, 249, 120)
-local dustColor = Color3.fromRGB(79, 72, 82)
-local trailColor = Color3.fromRGB(252, 249, 247)
-local pixelsPerStud = 6
 
 local function part(parent, name, size, position, color, material)
 	local p = Instance.new("Part")
@@ -232,29 +228,6 @@ local function landing(x, z, direction)
 	return CFrame.lookAt(position, position + Vector3.new(0, 0, direction))
 end
 
-local function dustSurface(parent, definition, tileSize)
-	local width = (definition.columns + 1) * tileSize
-	local depth = (definition.rows + 1) * tileSize
-	local centerZ = definition.firstRowZ + (definition.rows - 1) * tileSize / 2
-	local position = Vector3.new(definition.centerX, Rules.PlayableGroundY + 0.05, centerZ)
-	local surface = part(parent, "Regolith trail surface", Vector3.new(width, 0.02, depth), position, trailColor)
-	surface.Transparency = 1
-	surface.CastShadow = false
-	surface.CanCollide = false
-	surface.CanTouch = false
-	surface.CanQuery = false
-
-	local canvas = Instance.new("SurfaceGui")
-	canvas.Name = "Exposed regolith"
-	canvas.Face = Enum.NormalId.Top
-	canvas.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	canvas.PixelsPerStud = pixelsPerStud
-	canvas.LightInfluence = 1
-	canvas.MaxDistance = 220
-	canvas.Parent = surface
-	return canvas, position
-end
-
 local function buildZone(moon, definition, tileSize)
 	local field = Instance.new("Folder")
 	field.Name = definition.name
@@ -264,7 +237,7 @@ local function buildZone(moon, definition, tileSize)
 	local centerX, firstRowZ = definition.centerX, definition.firstRowZ
 	local halfWidth = starter and 104 or definition.columns * tileSize / 2 + 8
 	local minZ = starter and Layout.minZ or firstRowZ - 20
-	local maxZ = starter and 112 or firstRowZ + (definition.rows - 1) * tileSize + 8
+	local maxZ = firstRowZ + (definition.rows - 1) * tileSize + 8
 	local zone = {
 		definition = definition,
 		minX = centerX - halfWidth, maxX = centerX + halfWidth,
@@ -298,38 +271,13 @@ local function buildZone(moon, definition, tileSize)
 			nil, { title = Z("%s  /  %d CR PER UNIT", Z(definition.dustName:upper()), definition.dustValue) })
 	end
 
-	local canvas, origin = dustSurface(field, definition, tileSize)
 	for row = 0, definition.rows - 1 do
 		for column = 1, definition.columns do
 			local x = centerX + (column - (definition.columns + 1) / 2) * tileSize
 			local position = Vector3.new(x, 0.06, firstRowZ + row * tileSize)
-			local variation = rng:NextNumber(0, 0.1)
+			rng:NextNumber(0, 0.1)
 			local quantity = rng:NextInteger(2, 4)
-			local stamp = Instance.new("ImageLabel")
-			stamp.Name = "Brush mark"
-			stamp.AnchorPoint = Vector2.new(0.5, 0.5)
-			local u, v = RegolithTrail.topOffset(position.X - origin.X, position.Z - origin.Z, pixelsPerStud)
-			stamp.Position = UDim2.new(0.5, u, 0.5, v)
-			stamp.BackgroundTransparency = 1
-			stamp.Image = "rbxasset://textures/glow.png"
-			stamp.ImageColor3 = trailColor:Lerp(accent, 0.09)
-			stamp.ZIndex = 2
-			stamp.Visible = false
-			local dust = Instance.new("Frame")
-			dust.Name = "Surface dust"
-			dust.AnchorPoint = stamp.AnchorPoint
-			dust.Position = stamp.Position
-			dust.BorderSizePixel = 0
-			dust.ZIndex = 1
-			dust.Size = UDim2.fromOffset(tileSize * pixelsPerStud, tileSize * pixelsPerStud)
-			dust.BackgroundColor3 = dustColor:Lerp(accent, 0.2 + variation)
-			dust.BackgroundTransparency = RegolithTrail.dustTransparency(quantity, quantity)
-			dust.Parent = canvas
-			stamp.Parent = canvas
-			local tile = {
-				position = position, remaining = quantity, original = quantity,
-				tileSize = tileSize, variation = variation, stamp = stamp, dust = dust,
-			}
+			local tile = { position = position, remaining = quantity, original = quantity }
 			table.insert(zone.tiles, tile)
 		end
 	end
@@ -560,19 +508,6 @@ function World.findZone(zones, position)
 		end
 	end
 	return nil
-end
-
-function World.paint(tile)
-	local stamp = tile.stamp
-	tile.dust.BackgroundTransparency = RegolithTrail.dustTransparency(tile.remaining, tile.original)
-	if tile.remaining == tile.original then
-		stamp.Visible = false
-		return
-	end
-	local width, depth, transparency = RegolithTrail.style(tile.remaining, tile.original, tile.tileSize, tile.variation)
-	stamp.Size = UDim2.fromOffset(depth * pixelsPerStud, width * pixelsPerStud)
-	stamp.ImageTransparency = transparency
-	stamp.Visible = true
 end
 
 return World
