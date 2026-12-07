@@ -26,6 +26,7 @@ local Factory = require("../src/shared/Factory")
 local FeatureFlags = require("../src/server/FeatureFlags")
 local FleetFunding = require("../src/server/FleetFunding")
 local FactoryControls = require("../src/client/FactoryControls")
+local Guidance = require("../src/shared/ProgressionGuidance")
 
 do
 	assert(FeatureFlags.enabled(nil), "An unset flag must enable the feature in Studio and live")
@@ -803,8 +804,48 @@ do
 end
 
 local defaults = assert(decode(nil), "A missing save should start a new profile")
-assert(defaults.version == 4 and defaults.credits == 0 and defaults.toolLevel == 1 and defaults.packLevel == 1)
+assert(defaults.version == 5 and defaults.credits == 0 and defaults.toolLevel == 1 and defaults.packLevel == 1)
 assert(defaults.rebirths == 0)
+
+do
+	local v4 = SaveData.encode(0, 3, 1, "v4")
+	v4.version, v4.guidance = 4, nil
+	local previous = assert(decode(v4))
+	assert(Guidance.same(previous.guidance, Guidance.preferences(nil)))
+	local state = Guidance.preferences({ guide = "On", archiveSeen = true, rebirthSeen = true })
+	local saved = SaveData.encode(0, 3, 1, "guide", 0, {}, nil, false, 0, nil, state)
+	state.archiveSeen = false
+	local loaded = assert(decode(saved))
+	assert(loaded.guidance.guide == "On" and loaded.guidance.archiveSeen and loaded.guidance.rebirthSeen)
+	assert(not Guidance.same(loaded.guidance, previous.guidance))
+	local malformed = Guidance.preferences({ guide = "invalid", archiveSeen = 1, rebirthSeen = "true" })
+	assert(Guidance.same(malformed, previous.guidance))
+	assert(Guidance.preferences({ guide = "Off" }).guide == "Off")
+	assert(Guidance.preferences({ guide = "Auto" }).guide == nil)
+
+	assert(Guidance.showLine(nil, 2, false) and not Guidance.showLine("Auto", 3, false))
+	assert(Guidance.showLine("On", 7, false) and not Guidance.showLine("Off", 1, false))
+	assert(Guidance.showLine("Off", 3, true))
+	assert(Guidance.nextMode("Auto") == "On" and Guidance.nextMode("On") == "Off" and Guidance.nextMode("Off") == "Auto")
+	assert(Guidance.justUnlocked(2, 3, Rules.Zones[2].requiredTool))
+	assert(Guidance.justUnlocked(4, 5, Rules.Zones[3].requiredTool))
+	assert(not Guidance.justUnlocked(3, 4, Rules.Zones[2].requiredTool))
+	assert(Guidance.zoneActive(2, 100 + Guidance.ZoneDuration, 159.9) == 2)
+	assert(Guidance.zoneActive(2, 160, 160) == nil and Guidance.zoneActive(nil, nil, 120) == nil)
+	assert(Guidance.nextIntro(false, false, false, false) == nil)
+	assert(Guidance.nextIntro(true, false, true, false) == "Archive")
+	assert(Guidance.nextIntro(true, true, true, false) == "Rebirth")
+	assert(Guidance.nextIntro(true, true, true, true) == nil)
+	assert(Guidance.objective("Done", 3, #Rules.Tools, 1, false) == "Archive")
+	assert(Guidance.objective("Done", 3, #Rules.Tools, 1, true) == nil)
+	assert(Guidance.objective("Glacier", 7, #Rules.Tools, 1, false) == "Rebirth")
+	assert(Guidance.objective("Glacier", 3, #Rules.Tools, 1, false) == "Glacier")
+	assert(select(2, Onboarding.objective("Archive", false, false)) == "Spend Shards at 07 Archive")
+	assert(select(2, Onboarding.objective("Rebirth", false, false)) == "Rebirth available at 04")
+	local zh = Strings.forLocale("zh-cn")
+	assert(zh("NEW ZONE UNLOCKED") == "新区域已解锁" and zh("Guide line: %s", "开启") == "引导线：开启")
+	print("Moon Sweepers persisted guide, area unlocks and progression intros: all assertions passed")
+end
 
 local snapshot = SaveData.encode(credits, tool, pack, "first-write")
 local loaded = assert(decode(snapshot), "A valid progress record should load")
@@ -831,7 +872,7 @@ assert(legacy.credits == 50 and legacy.toolLevel == 3 and legacy.packLevel == 3)
 local oldSchema = SaveData.encode(50, 3, 3, "v3", nil, nil, "ThirdPerson", true, 511)
 oldSchema.version, oldSchema.factorySalvage = 3, nil
 local migrated = assert(decode(oldSchema))
-assert(migrated.version == 4 and migrated.onboardingSkipped and migrated.onboardingMilestones == 511 and migrated.cameraMode == "ThirdPerson")
+assert(migrated.version == 5 and migrated.onboardingSkipped and migrated.onboardingMilestones == 511 and migrated.cameraMode == "ThirdPerson")
 local advanced = SaveData.encode(50, 3, 3, "v4", nil, nil, "ThirdPerson", true, 2047)
 assert(assert(decode(advanced)).onboardingMilestones == 2047 and advanced.version > oldSchema.version)
 assert(not SaveData.acceptsWrite(decode(advanced), migrated, oldSchema), "A stale v3 revision may not overwrite the migrated record")

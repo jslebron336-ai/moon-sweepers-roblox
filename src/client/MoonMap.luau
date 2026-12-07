@@ -3,6 +3,7 @@ local UserInputService = game:GetService("UserInputService")
 local Dock = require(script.Parent.ActionDock)
 local Style = require(script.Parent.ButtonStyle)
 local FleetView = require(script.Parent.FleetView)
+local Navigation = require(script.Parent.Navigation)
 
 local Map = {}
 local make, rgb = Style.make, Color3.fromRGB
@@ -166,6 +167,10 @@ function Map.mount(player, playerGui, shared, rules, T)
 			end
 		end
 		plot("depot", tabs[selected].progress:GetAttribute("MapDepot"), "+", depot, 2)
+		local unlocked = Navigation.unlockedZone(player)
+		if selected == 1 and unlocked and not fleetSelected then
+			plot("newGate", tabs[unlocked].progress:GetAttribute("EntryGate"), "↗", automation, 6)
+		end
 		if fleetSelected then
 			local unload = fleet:FindFirstChild("Fleet unloading pad")
 			if unload then plot("unload", unload.Position, "↓", depot, 3) end
@@ -226,8 +231,6 @@ function Map.mount(player, playerGui, shared, rules, T)
 		for _, cell in cells do cell:Destroy() end
 		table.clear(cells)
 		local zone = rules.Zones[index]
-		gate.Text = if fleetSelected then T("Fleet") elseif index == (player:GetAttribute("MoonZoneIndex") or 1) then T("CURRENT ZONE")
-			else T("Requires tool level %d", zone.requiredTool)
 		local span = max - min
 		for i = 1, zone.columns * zone.rows do
 			local x, z = data.cellPosition(zone, rules.TileSize, i)
@@ -258,7 +261,10 @@ function Map.mount(player, playerGui, shared, rules, T)
 			make("UITextSizeConstraint", item, { MaxTextSize = item.TextSize })
 		end
 		local value = progress:WaitForChild(tostring(index))
-		tabs[index] = { button = button, count = count, progress = value }
+		local flash = make("UIStroke", button, {
+			Color = automation, Thickness = 3, Enabled = false, ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		})
+		tabs[index] = { button = button, count = count, progress = value, flash = flash }
 		value:GetAttributeChangedSignal("MapCells"):Connect(function()
 			if screen.Enabled then updateCells(index) end
 		end)
@@ -312,7 +318,7 @@ function Map.mount(player, playerGui, shared, rules, T)
 		screen.Enabled = enabled
 		dragStart = nil
 		if enabled then
-			selectZone(player:GetAttribute("MoonZoneIndex") or 1)
+			selectZone(Navigation.unlockedZone(player) or player:GetAttribute("MoonZoneIndex") or 1)
 			for index in tabs do updateCells(index) end
 		end
 	end
@@ -330,6 +336,15 @@ function Map.mount(player, playerGui, shared, rules, T)
 	task.spawn(function()
 		while screen.Parent do
 			if screen.Enabled then
+				local unlocked = Navigation.unlockedZone(player)
+				for index, tab in tabs do
+					tab.flash.Enabled = index == unlocked
+					if tab.flash.Enabled then tab.flash.Transparency = 0.25 + 0.25 * math.sin(os.clock() * 6) end
+				end
+				gate.Text = if fleetSelected then T("Fleet") elseif selected == unlocked then
+					T(if rules.Zones[selected].gateX < 0 then "West airlock" else "East airlock")
+					elseif selected == (player:GetAttribute("MoonZoneIndex") or 1) then T("CURRENT ZONE")
+					else T("Requires tool level %d", rules.Zones[selected].requiredTool)
 				updateMarkers()
 				if fleetSelected then updateFleet() end
 			end

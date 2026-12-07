@@ -46,6 +46,10 @@ function Onboarding.objective(step: unknown, equipped: boolean, full: boolean): 
 		return 7, "Deploy a drone at 05 Drones"
 	elseif step == "Glacier" then
 		return 8, "Get a Level 3 sweeper and enter Glacier Rift"
+	elseif step == "Archive" then
+		return 9, "Spend Shards at 07 Archive"
+	elseif step == "Rebirth" then
+		return 10, "Rebirth available at 04"
 	end
 	return nil, nil
 end

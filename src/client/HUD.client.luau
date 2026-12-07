@@ -142,7 +142,7 @@ local function action()
 end
 
 local function updateObjective()
-	local step = player:GetAttribute("MoonOnboarding")
+	local step = Navigation.objective(player, toolLevel.Value)
 	local capacity = packCapacity()
 	local full = dust.Value >= capacity
 	local number, instruction = Onboarding.objective(step, equipped ~= nil, full)
@@ -152,7 +152,17 @@ local function updateObjective()
 	local distance = if root and objectiveTarget then T("%d m", Navigation.distance(root.Position, objectiveTarget)) else ""
 	local title = if step == "Tile" then T(instruction, Rules.EarlyLoop.tileBonus, player:GetAttribute("MoonTilePercent") or 0)
 		elseif instruction then T(instruction) else nil
-	hud.showObjective(number, title, T("Cargo %d/%d", dust.Value, capacity), distance)
+	local subtext = T("Cargo %d/%d", dust.Value, capacity)
+	local unlocked = Navigation.unlockedZone(player)
+	if unlocked then
+		local zone = Rules.Zones[unlocked]
+		number, title, subtext = 8, T("New zone: %s", T(zone.name)), T(if zone.gateX < 0 then "West airlock" else "East airlock")
+		distance = if target and root then T("%d m", Navigation.distance(root.Position, target)) else ""
+	elseif number and step ~= "Archive" and step ~= "Rebirth" and (player:GetAttribute("MoonShards") or 0) > 0
+		and player:GetAttribute("MoonArchiveIntroSeen") == false then
+		subtext = T("Spend Shards at 07 Archive")
+	end
+	hud.showObjective(number, title, subtext, distance)
 
 	local depot = shared:GetAttribute("GuideSell")
 	hud.showFull(if dust.Value < capacity then nil elseif root and depot
@@ -413,6 +423,9 @@ notify.OnClientEvent:Connect(function(message, kind, amount, position, friendBon
 		hud.tileBonus(amount, shards)
 	elseif kind == "zone" then
 		hud.toast(T("Zone complete"), message, View.amber, "★")
+	elseif kind == "zoneUnlocked" then
+		fx.sound("upgrade")
+		hud.toast(T("NEW ZONE UNLOCKED"), message, View.amber, "↗")
 	else
 		hud.toast(T("Outpost relay"), message, View.ice, "•")
 	end

@@ -3,14 +3,27 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local Rules = require(shared:WaitForChild("Rules"))
 local Onboarding = require(shared:WaitForChild("Onboarding"))
+local Guidance = require(shared:WaitForChild("ProgressionGuidance"))
+local zones = shared:WaitForChild("ZoneProgress")
 local Navigation = {}
 
 Navigation.labels = {
 	Sweep = "Dust field", Sell = "Deposit", Upgrade = "Tools", Backpack = "Backpack",
 	Tile = "Dust field",
 	Build = "Build socket", Drone = "05 Drones", Glacier = "Glacier Rift", Return = "Return to depot",
+	Ember = "Ember Basin", Archive = "Lunar Archive", Rebirth = "Rebirth",
 }
-Navigation.icons = { Sweep = "✦", Sell = "↓", Upgrade = "↑", Backpack = "▣", Tile = "▣", Build = "+", Drone = "✦", Glacier = "↑", Return = "↑" }
+Navigation.icons = { Sweep = "✦", Sell = "↓", Upgrade = "↑", Backpack = "▣", Tile = "▣", Build = "+",
+	Drone = "✦", Glacier = "↑", Return = "↑", Ember = "↑", Archive = "◆", Rebirth = "↻" }
+
+function Navigation.unlockedZone(player)
+	return Guidance.zoneActive(player:GetAttribute("MoonUnlockedZone"), player:GetAttribute("MoonZoneGuideUntil"), workspace:GetServerTimeNow())
+end
+
+function Navigation.objective(player, level)
+	return Guidance.objective(player:GetAttribute("MoonOnboarding"), level, #Rules.Tools,
+		player:GetAttribute("MoonShards") or 0, player:GetAttribute("MoonArchiveIntroSeen") == true)
+end
 
 function Navigation.target(player, step)
 	if step == "Glacier" then
@@ -47,6 +60,13 @@ end
 function Navigation.waypoint(player, step, full)
 	local shopTarget = player:GetAttribute("MoonUpgradeWaypoint")
 	local returnAirlock = player:GetAttribute("MoonReturnAirlock")
+	local unlocked = Navigation.unlockedZone(player)
+	if unlocked then
+		local zone = zones:FindFirstChild(tostring(unlocked))
+		if returnAirlock then return "Return", returnAirlock, true end
+		if zone then return if unlocked == 2 then "Glacier" else "Ember", zone:GetAttribute("EntryGate"), true end
+	end
+	if returnAirlock and (step == "Archive" or step == "Rebirth") then return "Return", returnAirlock end
 	local waypoint = Onboarding.waypointStep(step, full, shopTarget, returnAirlock ~= nil)
 	if waypoint == "Return" then
 		return waypoint, returnAirlock

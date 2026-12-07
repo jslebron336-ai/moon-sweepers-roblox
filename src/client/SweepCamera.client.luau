@@ -141,9 +141,8 @@ end)
 task.spawn(require(script.Parent.MoonMap).mount, player, playerGui, shared, Rules, T)
 if toggle then
 	toggle.Activated:Connect(toggleCamera)
-else
-	task.spawn(require(script.Parent.DesktopShortcuts).mount, player, playerGui, T, toggleCamera)
 end
+task.spawn(require(script.Parent.DesktopShortcuts).mount, player, playerGui, T, toggleCamera)
 UserInputService.InputChanged:Connect(function(input, processed)
 	if not processed and input.UserInputType == Enum.UserInputType.MouseWheel and input.Position.Z < 0
 		and config.isFirstPerson(mode, isDriving()) then
