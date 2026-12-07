@@ -48,6 +48,11 @@ do
 	local toolsX, terminalZ = -Outpost.roomSpacing, Outpost.roomZ + StationLayout.terminalZ
 	for index = 2, 3 do
 		local gateX = Rules.Zones[index].gateX
+		local approachX, approachZ = Outpost.depotWaypoint(gateX, Outpost.roomZ + 11)
+		assert(math.sign(approachX) == math.sign(gateX) and math.abs(approachX) >= 16)
+		assert(approachZ == Outpost.depotApproachZ)
+		local sellX, sellZ = Outpost.depotWaypoint(approachX, approachZ)
+		assert(Outpost.atAutomaticDepot(sellX, sellZ), "The return route ends in autosell range")
 		local x, z = Outpost.airlockWaypoint(toolsX + 4, terminalZ, gateX, terminalZ)
 		assert(x == toolsX and z == terminalZ, "Align with the Tools door before exiting")
 		x, z = Outpost.airlockWaypoint(x, z, gateX, terminalZ)

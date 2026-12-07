@@ -87,6 +87,14 @@ function Navigation.waypoint(player, step, full)
 	if waypoint == "Return" then
 		return waypoint, returnAirlock
 	end
+	if waypoint == "Sell" then
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local depot = shared:GetAttribute("GuideSell")
+		if root and depot then
+			local x, z = OutpostLayout.depotWaypoint(root.Position.X, root.Position.Z)
+			return waypoint, Vector3.new(x, depot.Y, z)
+		end
+	end
 	return Navigation.target(player, waypoint)
 end
 
