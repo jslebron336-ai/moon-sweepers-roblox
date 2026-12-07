@@ -2,8 +2,9 @@
 local SaveData = {}
 local Factory = if script then require(game:GetService("ReplicatedStorage"):WaitForChild("MoonSweepers").Factory) else require("../shared/Factory")
 local Guidance = if script then require(game:GetService("ReplicatedStorage"):WaitForChild("MoonSweepers").ProgressionGuidance) else require("../shared/ProgressionGuidance")
+local Moon = if script then require(game:GetService("ReplicatedStorage"):WaitForChild("MoonSweepers").PersistentMoon) else require("../shared/PersistentMoon")
 
-local VERSION = 5
+local VERSION = 6
 local MAX_SAFE_INTEGER = 2 ^ 53 - 1
 type Cargo = { input: { [string]: number }, output: { [string]: number } }
 type Build = { kind: string, zone: number, column: number, row: number, rotation: number, cargo: Cargo? }
@@ -21,6 +22,7 @@ export type Profile = {
 	onboardingMilestones: number?,
 	factorySalvage: { [string]: Cargo },
 	guidance: Guidance.Preferences,
+	moon: Moon.Snapshot?,
 }
 
 function SaveData.copyBuild(build: Build): Build
@@ -28,7 +30,7 @@ function SaveData.copyBuild(build: Build): Build
 		cargo = if build.zone == 0 then Factory.copyCargo(build.kind, build.cargo, false) else nil }
 end
 
-function SaveData.encode(credits: number, toolLevel: number, packLevel: number, revision: string, rebirths: number?, builds: { Build }?, cameraMode: string?, onboardingSkipped: boolean?, onboardingMilestones: number?, factorySalvage: any?, guidance: any?): Profile
+function SaveData.encode(credits: number, toolLevel: number, packLevel: number, revision: string, rebirths: number?, builds: { Build }?, cameraMode: string?, onboardingSkipped: boolean?, onboardingMilestones: number?, factorySalvage: any?, guidance: any?, moon: Moon.Snapshot?): Profile
 	local placements = {}
 	if builds then
 		for _, build in builds do
@@ -48,6 +50,7 @@ function SaveData.encode(credits: number, toolLevel: number, packLevel: number, 
 		onboardingMilestones = onboardingMilestones or 0,
 		factorySalvage = Factory.copySalvage(factorySalvage),
 		guidance = Guidance.preferences(guidance),
+		moon = if moon then table.clone(moon) else nil,
 	}
 end
 
@@ -55,11 +58,12 @@ local function isIntegerInRange(value: unknown, min: number, max: number): boole
 	return type(value) == "number" and value >= min and value <= max and value % 1 == 0
 end
 
-function SaveData.decode(raw: any, maxToolLevel: number, maxPackLevel: number, validBuilds: (any) -> boolean, validCameraMode: ((unknown) -> boolean)?): Profile?
+function SaveData.decode(raw: any, maxToolLevel: number, maxPackLevel: number, validBuilds: (any) -> boolean, validCameraMode: ((unknown) -> boolean)?, moonTotals: { number }?): Profile?
 	if raw == nil then
 		return SaveData.encode(0, 1, 1, "")
 	end
-	if type(raw) ~= "table" or (raw.version ~= 1 and raw.version ~= 2 and raw.version ~= 3 and raw.version ~= 4 and raw.version ~= VERSION)
+	if type(raw) ~= "table" or (raw.version ~= 1 and raw.version ~= 2 and raw.version ~= 3 and raw.version ~= 4
+			and raw.version ~= 5 and raw.version ~= VERSION)
 		or not isIntegerInRange(raw.credits, 0, MAX_SAFE_INTEGER)
 		or not isIntegerInRange(raw.toolLevel, 1, MAX_SAFE_INTEGER)
 		or not isIntegerInRange(raw.packLevel, 1, MAX_SAFE_INTEGER)
@@ -77,10 +81,15 @@ function SaveData.decode(raw: any, maxToolLevel: number, maxPackLevel: number, v
 		end
 		builds = raw.builds
 	end
+	local moon = nil
+	if raw.version >= 6 and raw.moon ~= nil then
+		moon = if moonTotals then Moon.decode(raw.moon, moonTotals) else nil
+		if not moon then return nil end
+	end
 	return SaveData.encode(raw.credits, math.min(raw.toolLevel, maxToolLevel), math.min(raw.packLevel, maxPackLevel),
 		raw.revision, rebirths, builds, if validCameraMode and validCameraMode(raw.cameraMode) then raw.cameraMode else nil,
 		raw.onboardingSkipped == true, if isIntegerInRange(raw.onboardingMilestones, 0, 2047) then raw.onboardingMilestones else 0,
-		raw.factorySalvage, raw.guidance)
+		raw.factorySalvage, raw.guidance, moon)
 end
 
 function SaveData.sameSalvage(left: { [string]: Cargo }, right: { [string]: Cargo }): boolean

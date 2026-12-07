@@ -12,6 +12,7 @@ local ttl = 2 * 60 * 60
 local studio = RunService:IsStudio()
 local rooms = if studio then nil else MemoryStoreService:GetHashMap("MoonPartyRoomsV1")
 local reserved = game.PrivateServerId ~= "" and game.PrivateServerOwnerId == 0
+MoonParty.reserved = reserved
 
 function MoonParty.arrive(player)
 	if not reserved then
@@ -35,7 +36,7 @@ function MoonParty.arrive(player)
 	if slot then
 		player:SetAttribute("MoonPartyCode", code)
 	end
-	return slot
+	return slot, if slot then room.host else nil
 end
 
 function MoonParty.start(prepare)

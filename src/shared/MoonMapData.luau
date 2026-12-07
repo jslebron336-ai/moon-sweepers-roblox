@@ -1,7 +1,7 @@
 local Map = {}
 
-function Map.scale(width, height, spanX, spanZ, tileSize)
-	return math.max(3 / tileSize, math.min((width - 14) / spanX, (height - 14) / spanZ))
+function Map.scale(width, height, spanX, spanZ, tileSize, minimumPixels)
+	return math.max((minimumPixels or 3) / tileSize, math.min((width - 14) / spanX, (height - 14) / spanZ))
 end
 
 function Map.encode(tiles)

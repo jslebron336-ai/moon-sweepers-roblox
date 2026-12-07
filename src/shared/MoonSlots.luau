@@ -26,6 +26,9 @@ function MoonSlots.admit(room: Room, userId: number, slot: number, ticket: strin
 		return nil
 	end
 	local id = tostring(userId)
+	if userId == room.host and room.members[id] and room.members[id].slot ~= slot then
+		return nil
+	end
 	if not room.members[id] then
 		local count = 0
 		for _ in room.members do

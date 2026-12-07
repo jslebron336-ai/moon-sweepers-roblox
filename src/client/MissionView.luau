@@ -407,7 +407,7 @@ function View.create(playerGui, touch, player)
 			local cargoRatio = math.clamp(dust / capacity, 0, 1)
 			animate(tankFill, { Size = UDim2.new(1, -4, 0, math.round(cargoRatio * 44)) })
 			local ratio = math.clamp(cleaned / math.max(1, total), 0, 1)
-			zoneHeading.Text = T("CLEANED")
+			zoneHeading.Text = T("MOON CLEAN")
 			progress.Text = string.format("%d%%", math.floor(ratio * 100))
 			tool.Text = name
 		end,

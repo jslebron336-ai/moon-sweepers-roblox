@@ -50,17 +50,17 @@ Rules.Packs = {
 Rules.Zones = {
 	{
 		name = "Outpost Field", dustName = "Lunar dust", requiredTool = 1, dustValue = 2,
-		centerX = 0, firstRowZ = 6, columns = 19, rows = 12, gateX = 0,
+		centerX = 0, firstRowZ = 6, columns = 19, rows = 78, gateX = 0,
 		accent = { 173, 158, 143 }, material = "Sand",
 	},
 	{
 		name = "Glacier Rift", dustName = "Frost dust", requiredTool = 3, dustValue = 3,
-		centerX = -245, firstRowZ = 14, columns = 13, rows = 9, gateX = -68,
+		centerX = -245, firstRowZ = 14, columns = 13, rows = 96, gateX = -68,
 		accent = { 103, 203, 255 }, material = "Ice",
 	},
 	{
 		name = "Ember Basin", dustName = "Ember dust", requiredTool = 5, dustValue = 5,
-		centerX = 245, firstRowZ = 14, columns = 15, rows = 10, gateX = 68,
+		centerX = 245, firstRowZ = 14, columns = 15, rows = 90, gateX = 68,
 		accent = { 255, 139, 90 }, material = "Sandstone",
 	},
 }

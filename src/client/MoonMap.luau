@@ -26,6 +26,10 @@ end
 
 function Map.mount(player, playerGui, shared, rules, T)
 	local data = require(shared:WaitForChild("MoonMapData"))
+	local moon = require(shared:WaitForChild("PersistentMoon"))
+	local freshMoon = shared:WaitForChild("FreshMoon")
+	local cleaned = shared:WaitForChild("CleanedTiles")
+	local total = shared:WaitForChild("TotalTiles")
 	while shared:GetAttribute("MoonFleetEnabled") == nil do shared:GetAttributeChangedSignal("MoonFleetEnabled"):Wait() end
 	local fleet = if shared:GetAttribute("MoonFleetEnabled") then workspace:WaitForChild("Lunar Fleet") else nil
 	local vehicles = fleet and require(shared:WaitForChild("Fleet"))
@@ -91,7 +95,7 @@ function Map.mount(player, playerGui, shared, rules, T)
 		zoom = math.clamp(value, 1, 4)
 		if not min or not max or window.X <= 0 or window.Y <= 0 then return end
 		local span = max - min
-		local factor = data.scale(window.X, window.Y, span.X, span.Y, rules.TileSize) * zoom
+		local factor = data.scale(window.X, window.Y, span.X, span.Y, rules.TileSize, 1) * zoom
 		local w, h = span.X * factor, span.Y * factor
 		local width, height = math.max(window.X, w + 14), math.max(window.Y, h + 14)
 		field.Size = UDim2.fromOffset(w, h)
@@ -112,6 +116,20 @@ function Map.mount(player, playerGui, shared, rules, T)
 	end
 	zoomButton("−", -91, 1 / 1.5, "Zoom out")
 	zoomButton("+", -49, 1.5, "Zoom in")
+	local reset = label(card, "TextButton", T("Start fresh moon"), UDim2.new(0, 17, 0, 96),
+		UDim2.fromOffset(138, 36), 16, ink)
+	reset.BackgroundColor3, reset.BackgroundTransparency, reset.ZIndex = cyan, 0, 4
+	reset.Visible = false
+	round(reset, 7)
+	local confirmUntil = 0
+	reset.Activated:Connect(function()
+		if os.clock() < confirmUntil then
+			confirmUntil = 0
+			freshMoon:FireServer()
+		else
+			confirmUntil = os.clock() + 4
+		end
+	end)
 	local function fitHeight()
 		local compact = card.AbsoluteSize.Y < 240
 		local footer = if fleetSelected then math.floor(card.AbsoluteSize.Y * 0.38) + 100 elseif compact then 119 else 152
@@ -234,17 +252,22 @@ function Map.mount(player, playerGui, shared, rules, T)
 		local tab = tabs[index]
 		min, max = tab.progress:GetAttribute("MapMin"), tab.progress:GetAttribute("MapMax")
 		if not min or not max then return end
-		for _, cell in cells do cell:Destroy() end
-		table.clear(cells)
 		local zone = rules.Zones[index]
 		local span = max - min
 		for i = 1, zone.columns * zone.rows do
 			local x, z = data.cellPosition(zone, rules.TileSize, i)
 			local u, v = data.project(x, z, min.X, min.Y, max.X, max.Y)
-			cells[i] = make("Frame", field, {
-				Position = UDim2.fromScale(u, v), AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0,
-				Size = UDim2.new(rules.TileSize / span.X, -1, rules.TileSize / span.Y, -1),
-			})
+			local cell = cells[i]
+			if not cell then
+				cell = make("Frame", field, { AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0 })
+				cells[i] = cell
+			end
+			cell.Position = UDim2.fromScale(u, v)
+			cell.Size = UDim2.fromScale(rules.TileSize / span.X, rules.TileSize / span.Y)
+			cell.Visible = true
+		end
+		for i = zone.columns * zone.rows + 1, #cells do
+			cells[i].Visible = false
 		end
 		for id, row in tabs do
 			row.button.BackgroundColor3 = if not fleetSelected and id == index then rgb(45, 93, 111) else rgb(30, 47, 69)
@@ -325,6 +348,7 @@ function Map.mount(player, playerGui, shared, rules, T)
 	end
 	local function open(enabled)
 		screen.Enabled = enabled
+		confirmUntil = 0
 		dragStart = nil
 		if enabled then
 			selectZone(Navigation.unlockedZone(player) or player:GetAttribute("MoonZoneIndex") or 1)
@@ -356,9 +380,17 @@ function Map.mount(player, playerGui, shared, rules, T)
 					tab.flash.Enabled = index == unlocked
 					if tab.flash.Enabled then tab.flash.Transparency = 0.25 + 0.25 * math.sin(os.clock() * 6) end
 				end
-				gate.Text = if fleetSelected then T("Fleet") elseif selected == unlocked then
+				title.Text = T("Moon clean: %d%%", moon.percent(cleaned.Value, total.Value))
+				local persistent = shared:GetAttribute("PersistentMoon")
+				local ready = shared:GetAttribute("MoonReady")
+				reset.Visible = not fleetSelected and ready and cleaned.Value == total.Value
+					and (not persistent or shared:GetAttribute("MoonHost") == player.UserId)
+				reset.Text = T(if os.clock() < confirmUntil then "Reset dust only?" else "Start fresh moon")
+				gate.Text = if fleetSelected then T("Fleet") elseif not ready then T("Host moon unavailable")
+					elseif selected == unlocked then
 					T(if rules.Zones[selected].gateX < 0 then "West airlock" else "East airlock")
-					elseif selected == (player:GetAttribute("MoonZoneIndex") or 1) then T("CURRENT ZONE")
+					elseif selected == (player:GetAttribute("MoonZoneIndex") or 1) then
+						T(if persistent then "CURRENT ZONE" else "Public practice")
 					else T("Requires tool level %d", rules.Zones[selected].requiredTool)
 				updateMarkers()
 				if fleetSelected then updateFleet() end
