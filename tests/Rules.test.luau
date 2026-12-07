@@ -48,26 +48,6 @@ do
 	local toolsX, terminalZ = -Outpost.roomSpacing, Outpost.roomZ + StationLayout.terminalZ
 	for index = 2, 3 do
 		local gateX = Rules.Zones[index].gateX
-		local landingZ = Outpost.roomZ + 11
-		local laneX, laneZ = Outpost.depotWaypoint(gateX, landingZ)
-		assert(math.sign(laneX) == math.sign(gateX) and math.abs(laneX) == 5.5)
-		assert(laneZ < Outpost.depotZ - StationLayout.halfDepth - 1, "Cross behind the front wing doors")
-		local approachX, approachZ = Outpost.depotWaypoint(laneX, laneZ)
-		assert(approachX == laneX, "Keep the central bypass lane until clear of the receiver")
-		assert(approachZ == Outpost.depotApproachZ)
-		local sellX, sellZ = Outpost.depotWaypoint(approachX, approachZ)
-		assert(Outpost.atAutomaticDepot(sellX, sellZ), "The return route ends in autosell range")
-		for _, segment in { { gateX, landingZ, laneX, laneZ }, { laneX, laneZ, approachX, approachZ },
-			{ approachX, approachZ, sellX, sellZ } } do
-			for sample = 0, 100 do
-				local t = sample / 100
-				local sx, sz = segment[1] + (segment[3] - segment[1]) * t, segment[2] + (segment[4] - segment[2]) * t
-				assert(math.abs(sx + Outpost.roomSpacing) > StationLayout.halfWidth + 0.75
-					or math.abs(sz - Outpost.depotZ) > StationLayout.halfDepth + 0.75, "Depot route clears Factory Control")
-				assert(math.abs(math.abs(sx) - 8.75) > 2.2 or math.abs(sz + 27.7) > 1.35, "Depot route clears shelves")
-				assert(math.abs(math.abs(sx) - 11) > 4.25 or math.abs(sz + 21.8) > 1.675, "Depot route clears counters")
-			end
-		end
 		local x, z = Outpost.airlockWaypoint(toolsX + 4, terminalZ, gateX, terminalZ)
 		assert(x == toolsX and z == terminalZ, "Align with the Tools door before exiting")
 		x, z = Outpost.airlockWaypoint(x, z, gateX, terminalZ)
@@ -77,6 +57,51 @@ do
 		assert(x == gateX and z == aisleZ, "Stay in the aisle until aligned with the airlock")
 		x, z = Outpost.airlockWaypoint(x, z, gateX, terminalZ)
 		assert(x == gateX and z == terminalZ, "Then go through the airlock door")
+	end
+	local wings = {
+		{ "Glacier", -4, 1 }, { "Archive", -2, 1 }, { "Tools", -1, 1 }, { "Backpack", 1, 1 },
+		{ "Rebirth", 2, 1 }, { "Outfits", 3, 1 }, { "Ember", 4, 1 },
+		{ "Drones", -2, -1 }, { "Factory Control", -1, -1 }, { "Fleet", 2, -1 },
+	}
+	local function assertDepotRoute(name, x, z)
+		for _ = 1, 6 do
+			if Outpost.atAutomaticDepot(x, z) then return end
+			local nextX, nextZ = Outpost.depotWaypoint(x, z)
+			assert((x == nextX) ~= (z == nextZ), name .. ": each waypoint advances along one aisle axis")
+			for sample = 0, 100 do
+				local t = sample / 100
+				local sx, sz = x + (nextX - x) * t, z + (nextZ - z) * t
+				for _, wing in wings do
+					local direction = wing[3]
+					local ox = math.abs(sx - wing[2] * Outpost.roomSpacing)
+					local oz = (sz - (if direction == 1 then Outpost.roomZ else Outpost.depotZ)) * direction
+					assert(oz > StationLayout.halfDepth + 1 or oz < -StationLayout.halfDepth - 1
+						or ox > StationLayout.halfWidth + 1 or (ox < StationLayout.halfWidth - 0.5
+							and oz > -StationLayout.halfDepth + 0.5
+							and (oz < StationLayout.halfDepth - 0.5 or ox < 3.6)),
+						name .. ": depot route clears " .. wing[1] .. " walls")
+				end
+				assert(math.abs(math.abs(sx) - 8.75) > 2.2 or math.abs(sz + 27.7) > 1.35, name .. ": clears shelves")
+				assert(math.abs(math.abs(sx) - 11) > 4.25 or math.abs(sz + 21.8) > 1.675, name .. ": clears counters")
+				assert(sx * sx + (sz - (Outpost.depotZ - 5.2)) ^ 2 > 4.6 ^ 2, name .. ": clears glass core")
+				assert(math.abs(sx) > 3.5 or math.abs(sz - Outpost.depotZ) > 2.65, name .. ": clears receiver")
+			end
+			x, z = nextX, nextZ
+		end
+		assert(Outpost.atAutomaticDepot(x, z), name .. ": route ends in autosell range")
+	end
+	for _, wing in wings do
+		local doorX = wing[2] * Outpost.roomSpacing
+		local direction = wing[3]
+		local centerZ = if direction == 1 then Outpost.roomZ else Outpost.depotZ
+		local doorZ = centerZ + direction * StationLayout.halfDepth
+		assertDepotRoute(wing[1] .. " just outside", doorX, doorZ + direction * 0.5)
+		for _, offset in { -3, 0, 3 } do
+			assertDepotRoute(wing[1] .. " just inside", doorX + offset, doorZ - direction * 1.25)
+		end
+	end
+	for index = 2, 3 do
+		assertDepotRoute(Rules.Zones[index].name .. " airlock return", Rules.Zones[index].gateX, Outpost.roomZ + 11)
 	end
 	print("Moon Sweepers connected outpost layout: all assertions passed")
 end

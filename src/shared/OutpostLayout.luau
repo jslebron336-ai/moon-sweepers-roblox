@@ -20,14 +20,37 @@ function Layout.atAutomaticDepot(x: number, z: number): boolean
 end
 
 function Layout.depotWaypoint(x: number, z: number): (number, number)
-	if z < Layout.depotApproachZ - 0.5 and not Layout.atAutomaticDepot(x, z) then
-		local side = if x < 0 then -1 else 1
-		local laneX = side * 5.5
-		if math.abs(x) > 6 and z < -23 then return laneX, -25 end
-		if math.abs(x) < 4.75 and z < Layout.depotZ then return laneX, z end
-		return laneX, Layout.depotApproachZ
+	local laneX = if x < 0 then -5.5 else 5.5
+	local crossAisleZ = -25.5
+	local tolerance = 0.25
+	local distanceFromLane = math.abs(x - laneX)
+	if z >= Layout.entryZ then
+		if math.abs(x) > 4 then return 0, z end
+		return 0, Layout.depotApproachZ
 	end
-	return 0, Layout.depotApproachZ
+	if Layout.atAutomaticDepot(x, z) or (math.abs(x) < 7 and z >= Layout.depotApproachZ - tolerance) then
+		return 0, Layout.depotApproachZ
+	end
+
+	local roomSlot = math.round(x / Layout.roomSpacing)
+	local roomX = roomSlot * Layout.roomSpacing
+	local roomOffset = math.abs(x - roomX)
+	if roomOffset <= StationLayout.halfWidth then
+		local rearDoorZ = Layout.roomZ + StationLayout.halfDepth + 0.75
+		local frontDoorZ = Layout.depotZ - StationLayout.halfDepth - 0.75
+		local rearWing = roomSlot ~= 0 and roomSlot ~= -3 and math.abs(roomSlot) <= 4
+		local frontWing = roomSlot == -2 or roomSlot == -1 or roomSlot == 2
+		if (rearWing and z >= Layout.roomZ - StationLayout.halfDepth and z < rearDoorZ)
+			or (frontWing and z > frontDoorZ and z <= Layout.depotZ + StationLayout.halfDepth) then
+			if roomOffset > tolerance then return roomX, z end
+			return x, crossAisleZ
+		end
+	end
+
+	if distanceFromLane <= tolerance then return x, Layout.depotApproachZ end
+	if math.abs(x) <= 6.5 then return laneX, z end
+	if math.abs(z - crossAisleZ) > tolerance then return x, crossAisleZ end
+	return laneX, z
 end
 
 function Layout.airlockWaypoint(x: number, z: number, gateX: number, gateZ: number): (number, number)
