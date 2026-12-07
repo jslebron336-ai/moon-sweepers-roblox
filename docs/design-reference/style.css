@@ -1,0 +1,296 @@
+@font-face {
+  font-family: 'Noto Sans SC';
+  src: url('.build/NotoSansSC.ttf') format('truetype');
+  font-weight: 100 900;
+}
+@font-face {
+  font-family: 'Noto Sans SC';
+  src: url('../../.pdf-fonts/NotoSansSC.ttf') format('truetype');
+  font-weight: 100 900;
+}
+:root {
+  --ink: #17202c;
+  --muted: #5e6c7d;
+  --navy: #10233f;
+  --orange: #f28c28;
+  --amber: #ffc35c;
+  --cyan: #39c9dc;
+  --ice: #d9f5fb;
+  --lime: #9fd66b;
+  --paper: #ffffff;
+  --soft: #f3f6f9;
+  --line: #d8e0e8;
+}
+@page { size: A4; margin: 10mm 11mm 12mm; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  color: var(--ink);
+  font-family: 'Noto Sans SC', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', sans-serif;
+  font-size: 9.2pt;
+  line-height: 1.48;
+  background: var(--paper);
+}
+h1 {
+  margin: 0 0 4.5mm;
+  padding: 0 0 2.5mm;
+  color: var(--navy);
+  font-size: 19pt;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  border-bottom: 1.2mm solid var(--orange);
+}
+h2 {
+  margin: 4.5mm 0 2mm;
+  color: var(--navy);
+  font-size: 12.2pt;
+  line-height: 1.25;
+}
+h3 { margin: 3.5mm 0 1.5mm; font-size: 10.5pt; color: var(--navy); }
+p { margin: 1.4mm 0 2.2mm; }
+ul, ol { margin: 1.5mm 0 2.5mm 5mm; padding: 0; }
+li { margin: 0.8mm 0; }
+strong, b { color: #0f1c2e; }
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 2.2mm 0 3.5mm;
+  font-size: 7.7pt;
+  line-height: 1.35;
+  break-inside: avoid;
+}
+th {
+  background: var(--navy);
+  color: white;
+  text-align: left;
+  font-weight: 700;
+}
+th, td {
+  padding: 1.55mm 1.8mm;
+  border: 0.25mm solid var(--line);
+  vertical-align: top;
+}
+tr:nth-child(even) td { background: #f7f9fb; }
+code {
+  font-family: 'JetBrains Mono', 'DejaVu Sans Mono', monospace;
+  font-size: 0.9em;
+  background: #eef3f7;
+  padding: 0.1mm 0.7mm;
+  border-radius: 0.8mm;
+}
+pre {
+  white-space: pre-wrap;
+  background: #101927;
+  color: #e8f2ff;
+  padding: 3mm;
+  border-radius: 1.5mm;
+  font-size: 8pt;
+  line-height: 1.35;
+  break-inside: avoid;
+}
+pre code { background: transparent; color: inherit; padding: 0; }
+a { color: #126b8a; text-decoration: none; }
+img { max-width: 100%; }
+.cover {
+  height: 265mm;
+  padding: 19mm 15mm 12mm;
+  color: white;
+  background:
+    radial-gradient(circle at 78% 28%, rgba(57,201,220,.26), transparent 27%),
+    radial-gradient(circle at 12% 88%, rgba(242,140,40,.22), transparent 30%),
+    linear-gradient(142deg, #07121f 0%, #10233f 52%, #1d3859 100%);
+  border-radius: 3mm;
+  position: relative;
+  overflow: hidden;
+}
+.cover:before {
+  content: '';
+  position: absolute;
+  width: 120mm; height: 120mm;
+  border: 1mm solid rgba(255,255,255,.06);
+  border-radius: 50%;
+  right: -38mm; top: 45mm;
+}
+.cover-kicker {
+  color: var(--amber);
+  font-size: 8.5pt;
+  letter-spacing: .14em;
+  font-weight: 700;
+  margin-bottom: 17mm;
+}
+.cover h1 {
+  border: 0;
+  color: white;
+  font-size: 36pt;
+  line-height: 1.04;
+  margin: 0;
+  letter-spacing: -0.03em;
+}
+.cover h1 span { color: var(--amber); font-size: 24pt; }
+.cover-sub {
+  margin-top: 6mm;
+  color: #d9f5fb;
+  font-size: 15pt;
+  font-weight: 600;
+}
+.cover-icon {
+  width: 54mm;
+  height: 54mm;
+  object-fit: contain;
+  position: absolute;
+  right: 15mm;
+  top: 72mm;
+  filter: drop-shadow(0 6mm 8mm rgba(0,0,0,.38));
+}
+.cover-meta {
+  position: absolute;
+  left: 15mm;
+  bottom: 27mm;
+  width: 120mm;
+  padding: 4mm 5mm;
+  background: rgba(255,255,255,.08);
+  border-left: 1.2mm solid var(--orange);
+  font-size: 9.5pt;
+  line-height: 1.7;
+}
+.cover-note {
+  position: absolute;
+  left: 15mm;
+  right: 15mm;
+  bottom: 9mm;
+  color: #aab8c9;
+  font-size: 7.5pt;
+}
+.page-break { break-after: page; }
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2mm;
+  margin: 2mm 0 4mm;
+  padding: 2.5mm;
+  background: var(--soft);
+  border-radius: 1.5mm;
+  font-size: 7.8pt;
+}
+.legend span { white-space: nowrap; }
+.dot {
+  display: inline-block;
+  width: 2.2mm; height: 2.2mm;
+  border-radius: 50%;
+  margin-right: 1mm;
+  vertical-align: -0.25mm;
+}
+.dot.implemented, .tag.implemented { background: var(--lime); }
+.dot.partial, .tag.partial { background: var(--amber); }
+.dot.proposal, .tag.proposal { background: #8bb7ff; }
+.tag {
+  display: inline-block;
+  color: #10233f;
+  font-size: 7pt;
+  font-weight: 700;
+  line-height: 1;
+  padding: 0.9mm 1.3mm;
+  border-radius: 2mm;
+  white-space: nowrap;
+}
+.callout {
+  margin: 3mm 0;
+  padding: 2.7mm 3.2mm;
+  border-left: 1.4mm solid var(--cyan);
+  background: #edfaff;
+  border-radius: 0 1.5mm 1.5mm 0;
+  break-inside: avoid;
+}
+.callout.warning {
+  border-left-color: var(--orange);
+  background: #fff6e8;
+}
+.callout.final {
+  border-left-color: var(--lime);
+  background: #f3fbec;
+  font-size: 10.5pt;
+  padding: 4mm;
+}
+.loop {
+  display: flex;
+  align-items: stretch;
+  gap: 1.2mm;
+  margin: 3mm 0 4mm;
+}
+.loop div {
+  flex: 1;
+  min-height: 17mm;
+  padding: 2.5mm 1.4mm;
+  border-radius: 1.5mm;
+  color: white;
+  background: linear-gradient(160deg, #17375b, #0f2541);
+  text-align: center;
+  font-weight: 700;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  line-height: 1.3;
+}
+.loop div small { color: var(--cyan); font-weight: 500; }
+.loop b {
+  align-self: center;
+  color: var(--orange);
+  font-size: 14pt;
+}
+.image-grid {
+  display: grid;
+  gap: 3mm;
+  margin: 3mm 0;
+  break-inside: avoid;
+}
+.image-grid.two { grid-template-columns: 1fr 1fr; }
+.image-grid.three { grid-template-columns: 1fr 1fr 1fr; }
+.image-grid.four { grid-template-columns: repeat(4, 1fr); }
+.image-grid figure {
+  margin: 0;
+  padding: 1.5mm;
+  background: var(--soft);
+  border: 0.25mm solid var(--line);
+  border-radius: 1.5mm;
+  break-inside: avoid;
+}
+.image-grid img {
+  display: block;
+  width: 100%;
+  border-radius: 1mm;
+  object-fit: cover;
+}
+.image-grid.tall img { height: 55mm; }
+.image-grid.two:not(.tall) img { height: 50mm; }
+.image-grid.three img { height: 42mm; }
+.image-grid.icons img {
+  height: 31mm;
+  object-fit: contain;
+  background: radial-gradient(circle, #26374c, #0e1d2f);
+}
+figcaption {
+  color: var(--muted);
+  font-size: 7pt;
+  line-height: 1.3;
+  padding-top: 1.2mm;
+}
+.wireframe pre {
+  font-size: 7pt;
+  line-height: 1.18;
+}
+blockquote {
+  margin: 2mm 0;
+  padding: 2mm 3mm;
+  color: var(--muted);
+  border-left: 1mm solid var(--line);
+}
+img.atlas {
+  display: block;
+  max-width: 100%;
+  max-height: 238mm;
+  width: auto;
+  height: auto;
+  margin: 0 auto;
+  object-fit: contain;
+  border-radius: 1.5mm;
+}
