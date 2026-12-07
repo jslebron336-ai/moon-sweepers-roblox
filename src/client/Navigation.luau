@@ -65,10 +65,25 @@ function Navigation.distance(from, to)
 	return math.round(math.sqrt(dx * dx + dz * dz) * Rules.MetresPerStud)
 end
 
-function Navigation.waypoint(player, step, full)
+function Navigation.fleetBay(from)
+	local fleet = workspace:FindFirstChild("Lunar Fleet")
+	local nearest, distance
+	if fleet then
+		for _, bay in fleet:GetChildren() do
+			local position = bay:GetAttribute("BayPosition")
+			local gap = position and (position - from).Magnitude
+			if gap and (not distance or gap < distance) then
+				nearest, distance = position, gap
+			end
+		end
+	end
+	return nearest
+end
+
+function Navigation.waypoint(player, step, full, mode)
 	local shopTarget = player:GetAttribute("MoonUpgradeWaypoint")
 	local returnAirlock = player:GetAttribute("MoonReturnAirlock")
-	local unlocked = Navigation.unlockedZone(player)
+	local unlocked = mode ~= "Depot" and Navigation.unlockedZone(player)
 	if unlocked then
 		local zone = zones:FindFirstChild(tostring(unlocked))
 		if returnAirlock then return "Return", returnAirlock, true end
@@ -82,8 +97,7 @@ function Navigation.waypoint(player, step, full)
 			return if unlocked == 2 then "Glacier" else "Ember", gate, true
 		end
 	end
-	if returnAirlock and (step == "Archive" or step == "Rebirth") then return "Return", returnAirlock end
-	local waypoint = Onboarding.waypointStep(step, full, shopTarget, returnAirlock ~= nil)
+	local waypoint = Onboarding.waypointStep(step, full, shopTarget, returnAirlock ~= nil, mode ~= nil)
 	if waypoint == "Return" then
 		return waypoint, returnAirlock
 	end

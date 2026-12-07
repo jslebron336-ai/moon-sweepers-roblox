@@ -1,5 +1,6 @@
 local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
+local Layout = require(script.Parent.MobileActionLayout)
 local ToolPreview = require(script.Parent.ToolPreview)
 local Tools = require(script.Parent.HotbarTools)
 local MobileHotbar = {}
@@ -11,10 +12,19 @@ function MobileHotbar.mount(player, viewport, touch)
 	local container = Instance.new("Frame")
 	container.Name = "Tool Hotbar"
 	container.AnchorPoint = Vector2.new(0.5, 1)
-	container.Position = UDim2.new(0.5, 0, 1, -8)
-	container.Size = UDim2.fromOffset(136, 58)
+	container.Position = UDim2.new(0.5, 0, 1, -Layout.hotbarBottom)
+	container.Size = UDim2.fromOffset(136, Layout.hotbarHeight)
 	container.BackgroundTransparency = 1
 	container.Parent = viewport
+	if touch then
+		local scale = Instance.new("UIScale", container)
+		local function fit()
+			local size = viewport.AbsoluteSize
+			scale.Scale = if Layout.shortLandscape(size.X, size.Y) then Layout.shortHotbarScale else 1
+		end
+		viewport:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+		fit()
+	end
 
 	local buttons = {}
 	local function refresh()
@@ -44,7 +54,7 @@ function MobileHotbar.mount(player, viewport, touch)
 		local button = Instance.new("TextButton")
 		button.Name = attribute
 		button.Position = UDim2.fromOffset((index - 1) * 70, 0)
-		button.Size = UDim2.fromOffset(66, 58)
+		button.Size = UDim2.fromOffset(66, Layout.hotbarHeight)
 		button.BackgroundColor3 = Color3.fromRGB(20, 35, 53)
 		button.BorderSizePixel = 0
 		button.TextWrapped = true

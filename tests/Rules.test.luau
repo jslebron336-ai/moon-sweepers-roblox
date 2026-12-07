@@ -27,6 +27,8 @@ local FeatureFlags = require("../src/server/FeatureFlags")
 local FleetFunding = require("../src/server/FleetFunding")
 local FactoryControls = require("../src/client/FactoryControls")
 local Guidance = require("../src/shared/ProgressionGuidance")
+local MissionSettings = require("../src/shared/MissionSettings")
+local HudNavigation = require("../src/shared/HudNavigation")
 local MenuArt = require("../src/shared/MenuArtIds")
 local Outpost = require("../src/shared/OutpostLayout")
 
@@ -572,7 +574,7 @@ do
 		assert(Strings.forLocale("zh-cn")(zone.name) ~= zone.name)
 	end
 	local x, y = MobileActionLayout.mapPosition(375)
-	assert(x > 122 and x + 36 < 375 - 113 and y == 105)
+	assert(x > 122 and x + 36 < 375 - 113 and y == MobileActionLayout.narrowHudTop)
 	x, y = MobileActionLayout.mapPosition(540)
 	assert(x > (540 + 328) / 2 and y + 36 < 105)
 	print("Moon Sweepers map grid and crew filtering: all assertions passed")
@@ -656,6 +658,44 @@ do
 		assert(MobileActionLayout.promptClearance(width, 206, bottom, 0, 0, 0, 0, true)
 			>= MobileActionLayout.hammerBottom + MobileActionLayout.hammerHeight + 8)
 	end
+	for _, size in { { 568, 280 }, { 430, 220 }, { 500, 237 }, { 440, 220 } } do
+		local width, height = table.unpack(size)
+		local jumpLeft = width - 163
+		for _, hasStation in { true, false } do
+			for _, full in { true, false } do
+				local layout = MobileActionLayout.landscape(width, height, jumpLeft, hasStation, full)
+				local headerLeft, headerRight = layout.center - 164 * layout.headerScale, layout.center + 164 * layout.headerScale
+				local objectiveBottom = layout.objectiveY + 34 * layout.headerScale
+				local trayTop = layout.trayBottom
+				assert(layout.headerScale >= 0.65 and headerLeft >= layout.dock.x + layout.dock.width + 7.999)
+				assert(headerRight <= layout.map.x - 30 and 5 + 51 * layout.headerScale < layout.objectiveY)
+				if hasStation then
+					assert(layout.actionWidth >= 96 and layout.actionX - layout.actionWidth / 2 >= layout.dock.x + layout.dock.width + 7.999)
+					trayTop = math.min(trayTop, layout.trayBottom - 42 * layout.actionWidth / 184)
+				end
+				if full then
+					assert(layout.cargoWidth >= 110 and layout.cargoX + layout.cargoWidth / 2 <= layout.map.x - 30)
+					trayTop = math.min(trayTop, layout.trayBottom - MobileActionLayout.cargoPillHeight)
+				end
+				if hasStation and full then
+					assert(layout.actionX + layout.actionWidth / 2 + 5.999 <= layout.cargoX - layout.cargoWidth / 2)
+				end
+				assert(trayTop >= objectiveBottom + 5.999 and layout.trayBottom < height)
+				assert(layout.rightEdge <= jumpLeft - 12 and layout.autoRight - layout.autoSize >= 8)
+				assert(math.min(layout.sweepSize, layout.autoSize) >= 38)
+				assert(layout.trayBottom + 8 <= height - layout.bottom - math.max(layout.sweepSize, layout.autoSize, MobileActionLayout.hammerHeight))
+				assert(layout.bottom >= MobileActionLayout.hotbarBottom + MobileActionLayout.hotbarHeight * MobileActionLayout.shortHotbarScale + 4)
+				local factory, toast = layout.factory, layout.toast
+				assert(factory.y >= layout.trayBottom + 2.999 and factory.x + factory.width < toast.x)
+				assert(toast.y + toast.height + 3.999 <= height - layout.bottom - math.max(layout.autoSize, layout.sweepSize))
+				assert(factory.height >= 3 * MobileActionLayout.factoryLineHeight)
+				assert(factory.y + factory.height + 1.999 <= height - layout.bottom - MobileActionLayout.hammerHeight)
+				assert(toast.y + toast.height < height - MobileActionLayout.hotbarBottom
+					- MobileActionLayout.hotbarHeight * MobileActionLayout.shortHotbarScale)
+			end
+		end
+	end
+	assert(not MobileActionLayout.shortLandscape(430, 800))
 	assert(MobileActionLayout.promptClearance(830, 184, 76, 610, 88, 490, 63) == 147)
 	assert(MobileActionLayout.promptClearance(830, 184, 76, 610, 88, 490, 0) == 75)
 	assert(MobileActionLayout.promptClearance(1180, 184, 76, 1010, 92, 886, 66) == 75)
@@ -750,6 +790,9 @@ do
 	assert(Onboarding.waypointStep(nil, false) == nil)
 	assert(Onboarding.waypointStep("Sweep", false, "Backpack", true) == "Return")
 	assert(Onboarding.waypointStep("Sweep", false, "Backpack", false) == "Backpack")
+	assert(Onboarding.waypointStep("Sweep", false, "Backpack", false, true) == "Sweep")
+	assert(Onboarding.waypointStep("Archive", false, "Backpack", true, true) == "Return")
+	assert(Onboarding.waypointStep("Rebirth", false, nil, true, true) == "Return")
 	assert(Onboarding.waypointStep("Sweep", false, nil, false) == "Sweep")
 	assert(Onboarding.waypointStep("Sweep", true, "Backpack", true) == "Return")
 	assert(Onboarding.waypointStep("Sweep", true, "Backpack", false) == "Sell")
@@ -917,6 +960,32 @@ end
 local defaults = assert(decode(nil), "A missing save should start a new profile")
 assert(defaults.version == 6 and defaults.credits == 0 and defaults.toolLevel == 1 and defaults.packLevel == 1)
 assert(defaults.rebirths == 0)
+
+do
+	assert(HudNavigation.bearing(0, -1) == 0 and HudNavigation.bearing(1, 0) == 90)
+	assert(HudNavigation.turn(170, -170) == 20 and HudNavigation.turn(-170, 170) == -20)
+	assert(HudNavigation.turn(0, 180) == -180 and HudNavigation.turn(90, 90) == 0)
+	assert(Strings.forLocale("zh-cn")("Canister full · %d m", 24) == "储尘罐已满 · 24 米")
+	assert(12 + (51 + 62) + 5 <= MobileActionLayout.narrowHudTop)
+	print("Moon Sweepers compass, depot direction and portrait clearance: all assertions passed")
+
+	assert(defaults.guidance.music == 100 and defaults.guidance.sfx == 100)
+	local profile = SaveData.encode(0, 1, 1, "audio", nil, nil, nil, nil, nil, nil, { music = 0, sfx = 37 })
+	local prefs = assert(decode(profile)).guidance
+	assert(prefs.music == 0 and prefs.sfx == 37)
+	assert(not Guidance.same(prefs, Guidance.preferences({ music = 0, sfx = 38 })))
+	assert(not Guidance.same(prefs, Guidance.preferences({ music = 1, sfx = 37 })))
+	for _, invalid in { -1, 101, 0.5, "50", math.huge, 0 / 0 } do
+		assert(not MissionSettings.validVolume(invalid))
+		assert(MissionSettings.volume(invalid) == 100)
+	end
+	local expires = 10 + MissionSettings.safeGroundCooldown
+	assert(MissionSettings.stepVolume(50, -1) == 45 and MissionSettings.stepVolume(50, 1) == 55)
+	assert(MissionSettings.stepVolume(2, -1) == 0 and MissionSettings.stepVolume(98, 1) == 100)
+	assert(MissionSettings.cooldownRemaining(nil, 10) == 0 and MissionSettings.cooldownRemaining(expires, 10) == 60)
+	assert(MissionSettings.cooldownRemaining(expires, 69.9) == 1 and MissionSettings.cooldownRemaining(expires, 70) == 0)
+	print("Moon Sweepers volume save round trip and safe-ground cooldown: all assertions passed")
+end
 
 do
 	local v4 = SaveData.encode(0, 3, 1, "v4")

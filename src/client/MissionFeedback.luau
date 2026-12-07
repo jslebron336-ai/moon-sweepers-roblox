@@ -2,6 +2,7 @@ local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
+local Audio = require(script.Parent.MissionAudio)
 local TweenService = game:GetService("TweenService")
 local Rules = require(ReplicatedStorage:WaitForChild("MoonSweepers"):WaitForChild("Rules"))
 
@@ -58,6 +59,7 @@ local function makeSound(name, id, volume, speed)
 	local sound = Instance.new("Sound")
 	sound.Name = "Mission " .. name
 	sound.SoundId, sound.Volume, sound.PlaybackSpeed = id, volume, speed
+	sound.SoundGroup = Audio.SFX
 	sound.Parent = SoundService
 	return sound
 end
