@@ -10,23 +10,9 @@ MobileActionLayout.cargoPillWidth = 206
 MobileActionLayout.cargoPillHeight = 27
 MobileActionLayout.cargoPillOffset = 48
 MobileActionLayout.narrowHudTop = 133
-
-function MobileActionLayout.bannerScale(width: number, stackTop: number?, objective: boolean): (number, number, number, boolean)
-	local scale = math.clamp((width - 20) / 328, 0.55, 1)
-	local objectiveHeight = 62
-	local offset = if objective then 12 else 5
-	if stackTop then
-		local available = stackTop - offset - 5
-		if objective and available < (51 + objectiveHeight) * 0.58 then objectiveHeight = 30 end
-		local height = 51 + (if objective then objectiveHeight else 0)
-		if objective and available < height * 0.58 then
-			local sideScale = math.min(1, (width - 28) / 656, math.max(0.35, (stackTop - 10) / 51))
-			return sideScale, objectiveHeight, 10 + 51 * sideScale, true
-		end
-		scale = math.clamp(available / height, math.min(scale, 0.58), scale)
-	end
-	return scale, objectiveHeight, offset + (51 + (if objective then objectiveHeight else 0)) * scale + 5, false
-end
+MobileActionLayout.hotbarHeight = 58
+MobileActionLayout.hotbarBottom = 8
+MobileActionLayout.shortHotbarScale = 0.65
 
 function MobileActionLayout.launcher(width: number)
 	local narrow = width < 690
@@ -87,6 +73,47 @@ function MobileActionLayout.hammerRow(width: number): (number, number)
 	local right = width - MobileActionLayout.dockRightInset - MobileActionLayout.dockWidth - 12
 	local rowWidth = math.clamp(right - 8, 0, MobileActionLayout.hammerWidth)
 	return math.min(width / 2, right - rowWidth / 2), rowWidth
+end
+
+function MobileActionLayout.shortLandscape(width: number, height: number): boolean
+	return width > height and height <= 360
+end
+
+function MobileActionLayout.buildBottom(width: number, height: number): number
+	return if MobileActionLayout.shortLandscape(width, height)
+		then math.ceil(MobileActionLayout.hotbarBottom + MobileActionLayout.hotbarHeight * MobileActionLayout.shortHotbarScale) + 4
+		else MobileActionLayout.hammerBottom
+end
+
+function MobileActionLayout.landscape(width: number, height: number, jumpLeft: number?, action: boolean, full: boolean)
+	local dock = { x = 10, y = 8, width = 112 }
+	local map = { x = width - 44, y = 8, width = 34 }
+	local left, right = dock.x + dock.width + 8, width - 82
+	local laneWidth = math.max(1, right - left)
+	local center = left + laneWidth / 2
+	local headerScale = math.min(1, laneWidth / 328)
+	local objectiveY = 5 + 51 * headerScale + 5
+	local trayY = objectiveY + 34 * headerScale + 6
+	local actionWidth = if action and full then math.min(184, (laneWidth - 6) * 0.47) else math.min(184, laneWidth)
+	local cargoWidth = math.min(MobileActionLayout.cargoPillWidth, if action and full then laneWidth - 6 - actionWidth else laneWidth)
+	local trayWidth = actionWidth + cargoWidth + 6
+	local actionX = if full then center - (trayWidth - actionWidth) / 2 else center
+	local cargoX = if action then center + (trayWidth - cargoWidth) / 2 else center
+	local actionHeight = 42 * actionWidth / 184
+	local trayHeight = math.max(if action then actionHeight else 0, if full then MobileActionLayout.cargoPillHeight else 0)
+	local rightEdge, _, sweepSize, _, autoSize = MobileActionLayout.fit(width, height, jumpLeft)
+	local bottom = MobileActionLayout.buildBottom(width, height)
+	local controlHeight = math.max(0, height - bottom - trayY - trayHeight - 8)
+	sweepSize, autoSize = math.min(sweepSize, controlHeight), math.min(autoSize, controlHeight)
+	return {
+		dock = dock, map = map, statsY = 139, statsScale = math.min(0.68, (height - 139 - 4) / 148),
+		center = center, headerScale = headerScale, objectiveY = objectiveY,
+		sectorScale = 0.65, sectorY = 48,
+		actionX = actionX, actionWidth = actionWidth, cargoX = cargoX, cargoWidth = cargoWidth,
+		trayBottom = trayY + trayHeight,
+		rightEdge = rightEdge, autoRight = rightEdge - sweepSize - 32, bottom = bottom,
+		sweepSize = sweepSize, autoSize = autoSize,
+	}
 end
 
 function MobileActionLayout.promptStack(width: number, height: number, clearance: number, action: boolean, full: boolean,

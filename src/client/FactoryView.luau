@@ -47,8 +47,9 @@ function View.mount(player, shared, T, touch, mouse)
 	end
 	local function fit()
 		if touch then
-			local center, width = Layout.hammerRow(gui.AbsoluteSize.X)
-			card.Position, card.Size = UDim2.new(0, center, 1, -Layout.hammerBottom - Layout.hammerHeight - 7), UDim2.fromOffset(width, 80)
+			local size = gui.AbsoluteSize
+			local center, width = Layout.hammerRow(size.X)
+			card.Position, card.Size = UDim2.new(0, center, 1, -Layout.buildBottom(size.X, size.Y) - Layout.hammerHeight - 7), UDim2.fromOffset(width, 80)
 		else
 			card.Position, card.Size = UDim2.new(0.5, 0, 1, -82), UDim2.new(1, -32, 0, 80)
 		end

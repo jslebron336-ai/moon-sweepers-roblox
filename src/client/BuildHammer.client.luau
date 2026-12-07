@@ -187,8 +187,9 @@ if touch then
 	})
 	local row = make("Frame", touchGui, { AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1 })
 	local function fit()
-		local center, width = Layout.hammerRow(touchGui.AbsoluteSize.X)
-		row.Position = UDim2.new(0, center, 1, -Layout.hammerBottom)
+		local size = touchGui.AbsoluteSize
+		local center, width = Layout.hammerRow(size.X)
+		row.Position = UDim2.new(0, center, 1, -Layout.buildBottom(size.X, size.Y))
 		row.Size = UDim2.fromOffset(width, Layout.hammerHeight)
 	end
 	touchGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)

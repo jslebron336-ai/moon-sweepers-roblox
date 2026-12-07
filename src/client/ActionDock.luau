@@ -79,7 +79,20 @@ function Dock.add(playerGui, order, kind, title, tint, key)
 		Text = "", BorderSizePixel = 0, BackgroundColor3 = tint,
 	})
 	local function fit()
-		local _, size, top = MobileActionLayout.launcher(panel.AbsoluteSize.X)
+		local width, height = panel.AbsoluteSize.X, panel.AbsoluteSize.Y
+		if not desktop and MobileActionLayout.shortLandscape(width, height) then
+			local layout = MobileActionLayout.landscape(width, height, nil, false, false)
+			if isShop or kind == "map" then
+				local item = if isShop then layout.dock else layout.map
+				button.Size = UDim2.fromOffset(item.width, if isShop then 44 else 34)
+				button.Position = UDim2.fromOffset(item.x, item.y)
+			else
+				button.Size = UDim2.fromOffset(36, 36)
+				button.Position = UDim2.fromOffset(10 + (order - 1) % 3 * 41, 57 + math.floor((order - 1) / 3) * 41)
+			end
+			return
+		end
+		local _, size, top = MobileActionLayout.launcher(width)
 		if desktop then
 			button.Size = if labeled then UDim2.fromOffset(112, 44) else UDim2.fromOffset(44, 44)
 			button.Position = if isShop then UDim2.fromOffset(10, top)

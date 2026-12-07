@@ -648,14 +648,6 @@ do
 		local statsScale = MobileActionLayout.statsScale(width, height, 9, 316)
 		assert(math.round(9 + 316 * statsScale) <= dockLeft - 12)
 		local stackClearance = MobileActionLayout.promptClearance(width, 206, bottom, sweepRight, sweepSize, autoRight, autoSize)
-		if width == 568 then
-			local promptTop = height - stackClearance - 42
-			local headerScale = MobileActionLayout.bannerScale(width, promptTop, true)
-			local _, _, headerBottom = MobileActionLayout.bannerScale(width, promptTop, true)
-			assert(headerBottom <= promptTop + 0.001,
-				"Short landscape keeps the objective above the station prompt")
-			assert(headerScale < MobileActionLayout.bannerScale(width, nil, true))
-		end
 		for _, button in { { sweepRight, sweepSize }, { autoRight, autoSize } } do
 			assert(width / 2 + 103 <= button[1] - button[2] or width / 2 - 103 >= button[1]
 				or stackClearance >= bottom + button[2] + 8)
@@ -666,22 +658,37 @@ do
 		assert(MobileActionLayout.promptClearance(width, 206, bottom, 0, 0, 0, 0, true)
 			>= MobileActionLayout.hammerBottom + MobileActionLayout.hammerHeight + 8)
 	end
-	do
-		local right, bottom, sweepSize, autoRight, autoSize = MobileActionLayout.fit(500, 237, 500 - 163)
-		local clearance = MobileActionLayout.promptClearance(500, 206, bottom, right, sweepSize, autoRight, autoSize)
-		local stackTop = 237 - clearance - MobileActionLayout.cargoPillOffset - MobileActionLayout.cargoPillHeight
-		local scale, objectiveHeight, headerBottom = MobileActionLayout.bannerScale(500, stackTop, true)
-		assert(stackTop == 17 and scale > 0 and objectiveHeight == 30 and headerBottom > stackTop,
-			"Full cargo and a station at 500×237 keep a compact header and require reflow")
+	for _, size in { { 568, 280 }, { 430, 220 }, { 500, 237 }, { 440, 220 } } do
+		local width, height = table.unpack(size)
+		local jumpLeft = width - 163
+		for _, hasStation in { true, false } do
+			for _, full in { true, false } do
+				local layout = MobileActionLayout.landscape(width, height, jumpLeft, hasStation, full)
+				local headerLeft, headerRight = layout.center - 164 * layout.headerScale, layout.center + 164 * layout.headerScale
+				local objectiveBottom = layout.objectiveY + 34 * layout.headerScale
+				local trayTop = layout.trayBottom
+				assert(layout.headerScale >= 0.65 and headerLeft >= layout.dock.x + layout.dock.width + 7.999)
+				assert(headerRight <= layout.map.x - 30 and 5 + 51 * layout.headerScale < layout.objectiveY)
+				if hasStation then
+					assert(layout.actionWidth >= 96 and layout.actionX - layout.actionWidth / 2 >= layout.dock.x + layout.dock.width + 7.999)
+					trayTop = math.min(trayTop, layout.trayBottom - 42 * layout.actionWidth / 184)
+				end
+				if full then
+					assert(layout.cargoWidth >= 110 and layout.cargoX + layout.cargoWidth / 2 <= layout.map.x - 30)
+					trayTop = math.min(trayTop, layout.trayBottom - MobileActionLayout.cargoPillHeight)
+				end
+				if hasStation and full then
+					assert(layout.actionX + layout.actionWidth / 2 + 5.999 <= layout.cargoX - layout.cargoWidth / 2)
+				end
+				assert(trayTop >= objectiveBottom + 5.999 and layout.trayBottom < height)
+				assert(layout.rightEdge <= jumpLeft - 12 and layout.autoRight - layout.autoSize >= 8)
+				assert(math.min(layout.sweepSize, layout.autoSize) >= 38)
+				assert(layout.trayBottom + 8 <= height - layout.bottom - math.max(layout.sweepSize, layout.autoSize, MobileActionLayout.hammerHeight))
+				assert(layout.bottom >= MobileActionLayout.hotbarBottom + MobileActionLayout.hotbarHeight * MobileActionLayout.shortHotbarScale + 4)
+			end
+		end
 	end
-	do
-		local width, height = 440, 220
-		local clearance = MobileActionLayout.promptClearance(width, 206, 76, 0, 0, 0, 0, true)
-		local stationTop = height - clearance - 42
-		local scale, _, headerBottom, inline = MobileActionLayout.bannerScale(width, stationTop, true)
-		assert(inline and scale >= 0.6 and headerBottom <= stationTop + 0.001,
-			"Inline header keeps the station prompt above the hammer row on very short landscape")
-	end
+	assert(not MobileActionLayout.shortLandscape(430, 800))
 	assert(MobileActionLayout.promptClearance(830, 184, 76, 610, 88, 490, 63) == 147)
 	assert(MobileActionLayout.promptClearance(830, 184, 76, 610, 88, 490, 0) == 75)
 	assert(MobileActionLayout.promptClearance(1180, 184, 76, 1010, 92, 886, 66) == 75)
