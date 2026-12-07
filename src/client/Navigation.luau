@@ -4,8 +4,10 @@ local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local Rules = require(shared:WaitForChild("Rules"))
 local Onboarding = require(shared:WaitForChild("Onboarding"))
 local Guidance = require(shared:WaitForChild("ProgressionGuidance"))
+local OutpostLayout = require(shared:WaitForChild("OutpostLayout"))
 local zones = shared:WaitForChild("ZoneProgress")
 local Navigation = {}
+local dismissed = {}
 
 Navigation.labels = {
 	Sweep = "Dust field", Sell = "Deposit", Upgrade = "Tools", Backpack = "Backpack",
@@ -22,7 +24,13 @@ end
 
 function Navigation.objective(player, level)
 	return Guidance.objective(player:GetAttribute("MoonOnboarding"), level, #Rules.Tools,
-		player:GetAttribute("MoonShards") or 0, player:GetAttribute("MoonArchiveIntroSeen") == true)
+		player:GetAttribute("MoonShards") or 0, player:GetAttribute("MoonArchiveIntroSeen") == true, dismissed)
+end
+
+function Navigation.dismissObjective(step)
+	if step ~= "Archive" and step ~= "Rebirth" then return false end
+	dismissed[step] = true
+	return true
 end
 
 function Navigation.target(player, step)
@@ -64,7 +72,15 @@ function Navigation.waypoint(player, step, full)
 	if unlocked then
 		local zone = zones:FindFirstChild(tostring(unlocked))
 		if returnAirlock then return "Return", returnAirlock, true end
-		if zone then return if unlocked == 2 then "Glacier" else "Ember", zone:GetAttribute("EntryGate"), true end
+		local gate = zone and zone:GetAttribute("EntryGate")
+		if gate then
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			if root then
+				local x, z = OutpostLayout.airlockWaypoint(root.Position.X, root.Position.Z, gate.X, gate.Z)
+				gate = Vector3.new(x, gate.Y, z)
+			end
+			return if unlocked == 2 then "Glacier" else "Ember", gate, true
+		end
 	end
 	if returnAirlock and (step == "Archive" or step == "Rebirth") then return "Return", returnAirlock end
 	local waypoint = Onboarding.waypointStep(step, full, shopTarget, returnAirlock ~= nil)

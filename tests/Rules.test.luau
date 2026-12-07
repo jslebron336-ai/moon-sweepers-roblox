@@ -38,6 +38,26 @@ do
 	assert(Outpost.fleetZ >= Outpost.entryZ and Outpost.fleetX < Rules.Zones[1].columns * Rules.TileSize / 2)
 	assert(Outpost.factoryZ + Factory.Balance.cell / 2 < Outpost.rearZ)
 	assert(Outpost.factoryZ - (Factory.Balance.rows + 0.5) * Factory.Balance.cell > Outpost.minZ)
+	assert(Outpost.atAutomaticDepot(0, Outpost.spawnZ), "Walking straight in still sells")
+	for _, x in { -5.4, 5.4 } do
+		for z = Outpost.rearZ, Outpost.entryZ do
+			assert(not Outpost.atAutomaticDepot(x, z), "Both through lanes bypass autosell")
+		end
+	end
+	assert(not Outpost.atAutomaticDepot(0, Outpost.depotZ - 1), "Walking behind the receiver does not sell")
+	local toolsX, terminalZ = -Outpost.roomSpacing, Outpost.roomZ + StationLayout.terminalZ
+	for index = 2, 3 do
+		local gateX = Rules.Zones[index].gateX
+		local x, z = Outpost.airlockWaypoint(toolsX + 4, terminalZ, gateX, terminalZ)
+		assert(x == toolsX and z == terminalZ, "Align with the Tools door before exiting")
+		x, z = Outpost.airlockWaypoint(x, z, gateX, terminalZ)
+		assert(x == toolsX and z > Outpost.roomZ + StationLayout.halfDepth, "Exit into the aisle")
+		local aisleZ = z
+		x, z = Outpost.airlockWaypoint(x, z, gateX, terminalZ)
+		assert(x == gateX and z == aisleZ, "Stay in the aisle until aligned with the airlock")
+		x, z = Outpost.airlockWaypoint(x, z, gateX, terminalZ)
+		assert(x == gateX and z == terminalZ, "Then go through the airlock door")
+	end
 	print("Moon Sweepers connected outpost layout: all assertions passed")
 end
 
@@ -604,6 +624,17 @@ do
 		local dockBottom = dockTop + 49 + (4 / columns - 1) * (iconSize + 5) + iconSize
 		assert(MobileActionLayout.statsTop(width) >= dockBottom + 8)
 		assert(10 + columns * (iconSize + 5) < width / 2)
+		local mapX, mapY = MobileActionLayout.mapPosition(width)
+		local bounds = { { 10, dockTop, 112, 44 }, { mapX, mapY, iconSize, iconSize } }
+		for order = 1, 5 do
+			local x, y = MobileActionLayout.launcherPosition(width, order)
+			assert(y + iconSize + 8 <= MobileActionLayout.statsTop(width))
+			for _, rect in bounds do
+				assert(x + iconSize <= rect[1] or x >= rect[1] + rect[3]
+					or y + iconSize <= rect[2] or y >= rect[2] + rect[4], "Touch launchers must not overlap")
+			end
+			table.insert(bounds, { x, y, iconSize, iconSize })
+		end
 	end
 	print("Moon Sweepers mobile control spacing: all assertions passed")
 end
@@ -870,6 +901,10 @@ do
 	assert(Guidance.objective("Done", 3, #Rules.Tools, 1, true) == nil)
 	assert(Guidance.objective("Glacier", 7, #Rules.Tools, 1, false) == "Rebirth")
 	assert(Guidance.objective("Glacier", 3, #Rules.Tools, 1, false) == "Glacier")
+	assert(Guidance.objective("Done", 3, #Rules.Tools, 1, false, { Archive = true }) == nil)
+	assert(Guidance.objective("Done", 7, #Rules.Tools, 1, false, { Archive = true }) == "Rebirth")
+	assert(Guidance.objective("Done", 7, #Rules.Tools, 1, true, { Rebirth = true }) == nil)
+	assert(Guidance.objective("Glacier", 7, #Rules.Tools, 1, true, { Rebirth = true }) == "Glacier")
 	assert(select(2, Onboarding.objective("Archive", false, false)) == "Spend Shards at 07 Archive")
 	assert(select(2, Onboarding.objective("Rebirth", false, false)) == "Rebirth available at 04")
 	local zh = Strings.forLocale("zh-cn")

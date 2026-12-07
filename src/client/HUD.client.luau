@@ -39,9 +39,6 @@ local touch = UserInputService.TouchEnabled
 local playerGui = player:WaitForChild("PlayerGui")
 local hud = View.create(playerGui, touch, player)
 task.spawn(require(script.Parent.MobileHotbar).mount, player, hud.viewport, touch)
-hud.skip.Activated:Connect(function()
-	skipOnboarding:FireServer()
-end)
 local fx = Feedback.create()
 local equipped
 local activeTool
@@ -162,7 +159,7 @@ local function updateObjective()
 		and player:GetAttribute("MoonArchiveIntroSeen") == false then
 		subtext = T("Spend Shards at 07 Archive")
 	end
-	hud.showObjective(number, title, subtext, distance)
+	hud.showObjective(number, title, subtext, distance, not unlocked)
 
 	local depot = shared:GetAttribute("GuideSell")
 	hud.showFull(if dust.Value < capacity then nil elseif root and depot
@@ -186,6 +183,16 @@ local function updateObjective()
 		hud.showCompass(nil)
 	end
 end
+
+hud.skip.Activated:Connect(function()
+	if Navigation.unlockedZone(player) then return end
+	local step = Navigation.objective(player, toolLevel.Value)
+	if Navigation.dismissObjective(step) then
+		updateObjective()
+	elseif step then
+		skipOnboarding:FireServer()
+	end
+end)
 
 local function updateMobile()
 	local character = player.Character

@@ -223,6 +223,10 @@ function World.nearTerminal(prompt, position, radius)
 	return StationLayout.inReach(offset.X, offset.Y, offset.Z, radius)
 end
 
+function World.nearAutomaticDepot(prompt, position, radius)
+	return Layout.atAutomaticDepot(position.X, position.Z) and World.nearTerminal(prompt, position, radius)
+end
+
 local function landing(x, z, direction)
 	local position = Vector3.new(x, 3.5, z)
 	return CFrame.lookAt(position, position + Vector3.new(0, 0, direction))

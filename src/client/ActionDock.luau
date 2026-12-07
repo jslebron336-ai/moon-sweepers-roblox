@@ -79,7 +79,7 @@ function Dock.add(playerGui, order, kind, title, tint, key)
 		Text = "", BorderSizePixel = 0, BackgroundColor3 = tint,
 	})
 	local function fit()
-		local columns, size, top = MobileActionLayout.launcher(panel.AbsoluteSize.X)
+		local _, size, top = MobileActionLayout.launcher(panel.AbsoluteSize.X)
 		if desktop then
 			button.Size = if labeled then UDim2.fromOffset(112, 44) else UDim2.fromOffset(44, 44)
 			button.Position = if isShop then UDim2.fromOffset(10, top)
@@ -90,7 +90,7 @@ function Dock.add(playerGui, order, kind, title, tint, key)
 		button.Size = if isShop then UDim2.fromOffset(112, 44) else UDim2.fromOffset(size, size)
 		button.Position = if isShop then UDim2.fromOffset(10, top)
 			elseif kind == "map" then UDim2.fromOffset(MobileActionLayout.mapPosition(panel.AbsoluteSize.X))
-			else UDim2.fromOffset(10 + (order - 1) % columns * (size + 5), top + 49 + math.floor((order - 1) / columns) * (size + 5))
+			else UDim2.fromOffset(MobileActionLayout.launcherPosition(panel.AbsoluteSize.X, order))
 	end
 	panel:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 	fit()

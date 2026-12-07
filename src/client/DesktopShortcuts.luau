@@ -70,7 +70,7 @@ function Shortcuts.mount(player, playerGui, T, toggleCamera)
 	guide.Activated:Connect(function()
 		remote:FireServer("Guide", Guidance.nextMode(player:GetAttribute("MoonGuideMode")))
 	end)
-	Dock.add(playerGui, 0, "settings", T("Settings"), Color3.fromRGB(255, 202, 123), "K").Activated:Connect(function()
+	Dock.add(playerGui, 5, "settings", T("Settings"), Color3.fromRGB(255, 202, 123), "K").Activated:Connect(function()
 		screen.Enabled = not screen.Enabled
 	end)
 	UserInputService.InputBegan:Connect(function(input, processed)

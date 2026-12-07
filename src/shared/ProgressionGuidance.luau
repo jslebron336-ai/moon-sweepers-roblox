@@ -43,10 +43,11 @@ function Guidance.nextIntro(archiveOpened: boolean, archiveSeen: boolean, rebirt
 	return nil
 end
 
-function Guidance.objective(tutorial: string?, toolLevel: number, maxLevel: number, shards: number, archiveSeen: boolean): string?
-	if toolLevel == maxLevel then return "Rebirth" end
+function Guidance.objective(tutorial: string?, toolLevel: number, maxLevel: number, shards: number, archiveSeen: boolean,
+	dismissed: { [string]: boolean }?): string?
+	if toolLevel == maxLevel and not (dismissed and dismissed.Rebirth) then return "Rebirth" end
 	if tutorial and tutorial ~= "Done" then return tutorial end
-	return if shards > 0 and not archiveSeen then "Archive" else nil
+	return if shards > 0 and not archiveSeen and not (dismissed and dismissed.Archive) then "Archive" else nil
 end
 
 return Guidance

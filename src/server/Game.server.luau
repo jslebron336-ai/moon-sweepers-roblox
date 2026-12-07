@@ -1026,7 +1026,8 @@ local function trySell(player, state, radius, automatic)
 	return DepotSale.try(state, function()
 		local root, current = getPilot(player)
 		return current == state and root ~= nil and state.dust.Value > 0 and (not automatic or not state.autoSold)
-			and World.nearTerminal(depot, root.Position, radius)
+			and (if automatic then World.nearAutomaticDepot(depot, root.Position, radius)
+				else World.nearTerminal(depot, root.Position, radius))
 	end, function()
 		return FriendBonus.count(player)
 	end, function(friendCount)
@@ -1056,7 +1057,7 @@ task.spawn(function()
 				if player:GetAttribute("MoonZoneIndex") ~= index then
 					player:SetAttribute("MoonZoneIndex", index)
 				end
-				if not World.nearTerminal(depot, root.Position, Rules.DepotAutoSellRadius) then
+				if not World.nearAutomaticDepot(depot, root.Position, Rules.DepotAutoSellRadius) then
 					state.autoSold = false
 				elseif state.dust.Value > 0 and not state.checkingSale and not state.autoSold then
 					task.spawn(trySell, player, state, Rules.DepotAutoSellRadius, true)

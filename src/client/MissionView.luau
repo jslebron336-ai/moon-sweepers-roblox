@@ -361,13 +361,14 @@ function View.create(playerGui, touch, player)
 				fullCaption.Text = caption
 			end
 		end,
-		showObjective = function(step, title, cargo, distance)
+		showObjective = function(step, title, cargo, distance, canSkip)
 			local visible = step ~= nil
 			if objective.Visible ~= visible then
 				objective.Visible = visible
 				fit()
 			end
 			if visible then
+				skip.Visible = canSkip
 				stepLabel.Text = string.format("%02d", step)
 				objectiveTitle.Text, objectiveCargo.Text, objectiveDistance.Text = title, cargo, distance
 			end
