@@ -8,6 +8,7 @@ local UserInputService = game:GetService("UserInputService")
 local Layout = require(script.Parent.MobileActionLayout)
 local Style = require(script.Parent.ButtonStyle)
 local FactoryControls = require(script.Parent.FactoryControls)
+local Art = require(script.Parent.MenuArt)
 
 local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
@@ -35,6 +36,10 @@ ghost.CanTouch = false
 ghost.CanQuery = false
 ghost.CastShadow = false
 ghost.Transparency = 0.45
+local socketPreview = Style.make("BillboardGui", ghost, {
+	Size = UDim2.fromOffset(50, 50), StudsOffsetWorldSpace = Vector3.new(0, 2.6, 0), MaxDistance = Rules.BuildReach,
+})
+local socketIcon = Art.image(socketPreview, nil, UDim2.fromOffset(0, 0), UDim2.fromScale(1, 1))
 
 local function send(verb, pad, turns)
 	action:FireServer(verb, pad:GetAttribute("PadId"), Rules.BuildOrder[selection], turns)
@@ -112,6 +117,7 @@ local function refresh()
 		end
 	end
 	if nearest and not nearest:GetAttribute("OwnerUserId") then
+		socketIcon.Image = Art.content(Art.factory[kind])
 		ghost.Size = if kind == "Sweeper" then Vector3.new(4.6, 1.2, 3.2) else Vector3.new(3, 2, 3)
 		ghost.Color = if kind == "Sweeper" then Color3.fromRGB(247, 176, 82) else Color3.fromRGB(107, 230, 221)
 		ghost.CFrame = CFrame.new(nearest.Position + Vector3.new(0, ghost.Size.Y / 2, 0)) * CFrame.Angles(0, rotation * math.pi / 2, 0)

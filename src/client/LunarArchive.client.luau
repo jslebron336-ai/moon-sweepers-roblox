@@ -3,6 +3,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
 
 local Style = require(script.Parent.ButtonStyle)
+local Art = require(script.Parent.MenuArt)
 local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 while shared:GetAttribute("MoonMetaEnabled") == nil do
@@ -79,8 +80,10 @@ local function row(group, index, name, action, stat)
 		Size = UDim2.new(1, -8, 0, 64), LayoutOrder = index, BackgroundColor3 = rowColor,
 	})
 	round(box, 8)
-	local heading = text(box, "TextLabel", name, UDim2.fromOffset(10, 5), UDim2.new(0.64, -16, 0, 25), 20, paper)
-	local detail = text(box, "TextLabel", "", UDim2.fromOffset(10, 31), UDim2.new(0.64, -16, 0, 26), 15, muted)
+	local offset = if index == 0 then 10 else 50
+	if index ~= 0 then Art.image(box, Art[group][index], UDim2.fromOffset(5, 11), UDim2.fromOffset(40, 40)) end
+	local heading = text(box, "TextLabel", name, UDim2.fromOffset(offset, 5), UDim2.new(0.64, -offset - 6, 0, 25), 20, paper)
+	local detail = text(box, "TextLabel", "", UDim2.fromOffset(offset, 31), UDim2.new(0.64, -offset - 6, 0, 26), 15, muted)
 	heading.TextXAlignment, detail.TextXAlignment = Enum.TextXAlignment.Left, Enum.TextXAlignment.Left
 	local button = text(box, "TextButton", "", UDim2.new(0.64, 0, 0, 10), UDim2.new(0.36, -9, 0, 44), 16, Style.ink)
 	button.BackgroundTransparency = 0

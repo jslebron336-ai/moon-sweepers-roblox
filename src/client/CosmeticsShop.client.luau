@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
 local ActionDock = require(script.Parent.ActionDock)
+local Art = require(script.Parent.MenuArt)
 
 local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
@@ -94,8 +95,7 @@ local function item(y, icon, tint, name, detail)
 	local chip = panel(tile, 9, 15, 43, 50, tint)
 	chip.BackgroundTransparency = 0.77
 	round(chip, 8)
-	local mark = label(chip, 0, 0, 43, 50, icon, 19, tint, true)
-	mark.TextXAlignment = Enum.TextXAlignment.Center
+	Art.image(chip, icon, UDim2.fromOffset(0, 3), UDim2.fromOffset(43, 44))
 	local title = label(tile, 62, 9, 164, 29, name, 17, tint, true)
 	title.TextScaled = true
 	make("UITextSizeConstraint", title, { MaxTextSize = 17 })
@@ -103,8 +103,8 @@ local function item(y, icon, tint, name, detail)
 	description.TextWrapped = true
 	return button(tile, 238, 15, 99, 50, ""), description
 end
-local goldButton, goldDetail = item(78, "AU", gold, T("Lunar Gold Trim"), T("Permanent suit glow"))
-local dustButton, dustDetail = item(168, "SD", violet, T("Stardust Wake"), T("%d min • visual trail", Config.StardustMinutes))
+local goldButton, goldDetail = item(78, Art.shop[1], gold, T("Lunar Gold Trim"), T("Permanent suit glow"))
+local dustButton, dustDetail = item(168, Art.shop[2], violet, T("Stardust Wake"), T("%d min • visual trail", Config.StardustMinutes))
 local info = label(productList, 17, 255, 344, 28, "", 12, muted, false)
 
 local function showPrice(id, infoType, description, shortDetail)

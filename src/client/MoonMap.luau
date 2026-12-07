@@ -4,6 +4,7 @@ local Dock = require(script.Parent.ActionDock)
 local Style = require(script.Parent.ButtonStyle)
 local FleetView = require(script.Parent.FleetView)
 local Navigation = require(script.Parent.Navigation)
+local Art = require(script.Parent.MenuArt)
 
 local Map = {}
 local make, rgb = Style.make, Color3.fromRGB
@@ -254,8 +255,9 @@ function Map.mount(player, playerGui, shared, rules, T)
 		local button = label(card, "TextButton", "", UDim2.new((column - 1) / columns, 10, 0, 42), UDim2.new(1 / columns, -10, 0, 40), 16)
 		button.BackgroundTransparency = 0
 		round(button, 7)
-		local name = label(button, "TextLabel", T(zone.name), UDim2.fromOffset(3, 0), UDim2.new(1, -6, 0, 21), 16)
-		local count = label(button, "TextLabel", "", UDim2.fromOffset(3, 20), UDim2.new(1, -6, 0, 16), 13)
+		Art.image(button, Art.zones[index], UDim2.fromOffset(2, 6), UDim2.fromOffset(28, 28))
+		local name = label(button, "TextLabel", T(zone.name), UDim2.fromOffset(31, 0), UDim2.new(1, -33, 0, 21), 16)
+		local count = label(button, "TextLabel", "", UDim2.fromOffset(31, 20), UDim2.new(1, -33, 0, 16), 13)
 		for _, item in { name, count } do
 			item.TextScaled = true
 			make("UITextSizeConstraint", item, { MaxTextSize = item.TextSize })
@@ -286,10 +288,12 @@ function Map.mount(player, playerGui, shared, rules, T)
 				LayoutOrder = i, Size = UDim2.new(1, -7, 0, 66), BackgroundColor3 = rgb(30, 47, 69), BorderSizePixel = 0,
 			})
 			round(row, 6)
+			Art.image(row, Art.fleet[i], UDim2.fromOffset(4, 1), UDim2.fromOffset(44, 44))
 			local heading = FleetView.label(row, tostring(i) .. "   " .. T(spec.name), 17)
+			heading.Position, heading.Size = UDim2.fromOffset(48, 0), UDim2.new(1, -53, 0, 22)
 			heading.TextColor3 = if i == 1 then cyan else automation
 			local state = FleetView.label(row, "", 15)
-			state.Position = UDim2.fromOffset(0, 22)
+			state.Position, state.Size = UDim2.fromOffset(48, 22), UDim2.new(1, -53, 0, 20)
 			local detail = make("Frame", row, { Position = UDim2.fromOffset(9, 44), Size = UDim2.new(1, -18, 0, 9), BackgroundTransparency = 1 })
 			fleetRows[i] = { row = row, state = state, detail = detail }
 		end

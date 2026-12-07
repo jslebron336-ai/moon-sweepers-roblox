@@ -27,6 +27,24 @@ local FeatureFlags = require("../src/server/FeatureFlags")
 local FleetFunding = require("../src/server/FleetFunding")
 local FactoryControls = require("../src/client/FactoryControls")
 local Guidance = require("../src/shared/ProgressionGuidance")
+local MenuArt = require("../src/shared/MenuArtIds")
+
+do
+	assert(#MenuArt.tools == #Rules.Tools and #MenuArt.storage == #Rules.Packs and #MenuArt.zones == #Rules.Zones)
+	assert(#MenuArt.classes == #LunarMeta.Balance.classes and #MenuArt.upgrades == #LunarMeta.Balance.upgrades)
+	assert(#MenuArt.fleet == #Fleet.Balance.vehicles and #MenuArt.shop == 2)
+	assert(MenuArt.intros.Archive and MenuArt.intros.Rebirth)
+	for _, kind in Factory.Balance.order do assert(MenuArt.factory[kind], kind) end
+	for _, kind in Rules.BuildOrder do assert(MenuArt.factory[kind], kind) end
+	local seen = {}
+	for _, group in MenuArt do
+		for _, id in group do
+			assert(type(id) == "number" and id > 0 and id % 1 == 0 and not seen[id])
+			seen[id] = true
+		end
+	end
+	print("Moon Sweepers menu art coverage: all assertions passed")
+end
 
 do
 	assert(FeatureFlags.enabled(nil), "An unset flag must enable the feature in Studio and live")

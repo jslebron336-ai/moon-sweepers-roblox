@@ -1,6 +1,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local make = require(script.Parent.ButtonStyle).make
+local Art = require(script.Parent.MenuArt)
 
 local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
@@ -81,6 +82,12 @@ block(orbit, 25, 22, 22, 22, amber, 11)
 block(orbit, 28, 27, 6, 5, rgb(208, 143, 87), 3)
 local arrow = block(orbit, 49, 13, 14, 14, amber, 3)
 arrow.Rotation = 45
+local kind
+local illustration = Art.image(art, nil, UDim2.fromOffset(0, 0), UDim2.fromScale(1, 1))
+illustration:GetPropertyChangedSignal("IsLoaded"):Connect(function()
+	book.Visible = kind == "Archive" and not illustration.IsLoaded
+	orbit.Visible = kind == "Rebirth" and not illustration.IsLoaded
+end)
 local title = label(card, "TextLabel", 106, 22, 274, 54, 30, white, true)
 local headings, descriptions = {}, {}
 for i, heading in { "What you gain", "What changes", "When to use it" } do
@@ -93,7 +100,6 @@ local accept = label(card, "TextButton", 20, 344, 360, 42, 20, navy, true)
 accept.TextXAlignment, accept.BackgroundTransparency, accept.Modal = Enum.TextXAlignment.Center, 0, true
 round(accept, 8)
 
-local kind
 local function refresh()
 	kind = Guidance.nextIntro(player:GetAttribute("MoonArchiveIntroOpened") == true,
 		player:GetAttribute("MoonArchiveIntroSeen") ~= false,
@@ -103,7 +109,8 @@ local function refresh()
 	local info = content[kind]
 	outline.Color, accept.BackgroundColor3 = info.color, info.color
 	title.Text, accept.Text = T(info.title), T(info.button)
-	book.Visible, orbit.Visible = kind == "Archive", kind == "Rebirth"
+	illustration.Image = Art.content(Art.intros[kind])
+	book.Visible, orbit.Visible = kind == "Archive" and not illustration.IsLoaded, kind == "Rebirth" and not illustration.IsLoaded
 	for i, description in descriptions do
 		headings[i].TextColor3 = info.color
 		description.Text = T(info[i])
