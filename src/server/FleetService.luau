@@ -106,6 +106,7 @@ function Service.start(shared, Fleet, T, zone, rules, getPilot, sweep, sell, spe
 		item.Name = spec.id
 		item:SetAttribute("Funded", 0)
 		item:SetAttribute("Hopper", 0)
+		item:SetAttribute("BayPosition", home.Position)
 		item:SetAttribute("Position", home.Position)
 		item.Parent = folder
 		local contributors = Instance.new("Folder")

@@ -27,6 +27,8 @@ local FeatureFlags = require("../src/server/FeatureFlags")
 local FleetFunding = require("../src/server/FleetFunding")
 local FactoryControls = require("../src/client/FactoryControls")
 local Guidance = require("../src/shared/ProgressionGuidance")
+local MissionSettings = require("../src/shared/MissionSettings")
+local HudNavigation = require("../src/shared/HudNavigation")
 local MenuArt = require("../src/shared/MenuArtIds")
 local Outpost = require("../src/shared/OutpostLayout")
 
@@ -572,7 +574,7 @@ do
 		assert(Strings.forLocale("zh-cn")(zone.name) ~= zone.name)
 	end
 	local x, y = MobileActionLayout.mapPosition(375)
-	assert(x > 122 and x + 36 < 375 - 113 and y == 105)
+	assert(x > 122 and x + 36 < 375 - 113 and y == MobileActionLayout.narrowHudTop)
 	x, y = MobileActionLayout.mapPosition(540)
 	assert(x > (540 + 328) / 2 and y + 36 < 105)
 	print("Moon Sweepers map grid and crew filtering: all assertions passed")
@@ -917,6 +919,30 @@ end
 local defaults = assert(decode(nil), "A missing save should start a new profile")
 assert(defaults.version == 6 and defaults.credits == 0 and defaults.toolLevel == 1 and defaults.packLevel == 1)
 assert(defaults.rebirths == 0)
+
+do
+	assert(HudNavigation.bearing(0, -1) == 0 and HudNavigation.bearing(1, 0) == 90)
+	assert(HudNavigation.turn(170, -170) == 20 and HudNavigation.turn(-170, 170) == -20)
+	assert(HudNavigation.turn(0, 180) == -180 and HudNavigation.turn(90, 90) == 0)
+	assert(Strings.forLocale("zh-cn")("Canister full · %d m", 24) == "储尘罐已满 · 24 米")
+	assert(12 + (51 + 62) + 5 <= MobileActionLayout.narrowHudTop)
+	print("Moon Sweepers compass, depot direction and portrait clearance: all assertions passed")
+
+	assert(defaults.guidance.music == 100 and defaults.guidance.sfx == 100)
+	local profile = SaveData.encode(0, 1, 1, "audio", nil, nil, nil, nil, nil, nil, { music = 0, sfx = 37 })
+	local prefs = assert(decode(profile)).guidance
+	assert(prefs.music == 0 and prefs.sfx == 37)
+	assert(not Guidance.same(prefs, Guidance.preferences({ music = 0, sfx = 38 })))
+	assert(not Guidance.same(prefs, Guidance.preferences({ music = 1, sfx = 37 })))
+	for _, invalid in { -1, 101, 0.5, "50", math.huge, 0 / 0 } do
+		assert(not MissionSettings.validVolume(invalid))
+		assert(MissionSettings.volume(invalid) == 100)
+	end
+	local expires = 10 + MissionSettings.safeGroundCooldown
+	assert(MissionSettings.cooldownRemaining(nil, 10) == 0 and MissionSettings.cooldownRemaining(expires, 10) == 60)
+	assert(MissionSettings.cooldownRemaining(expires, 69.9) == 1 and MissionSettings.cooldownRemaining(expires, 70) == 0)
+	print("Moon Sweepers volume save round trip and safe-ground cooldown: all assertions passed")
+end
 
 do
 	local v4 = SaveData.encode(0, 3, 1, "v4")

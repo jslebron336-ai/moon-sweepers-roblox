@@ -9,10 +9,11 @@ MobileActionLayout.droneBottom = 148
 MobileActionLayout.cargoPillWidth = 206
 MobileActionLayout.cargoPillHeight = 27
 MobileActionLayout.cargoPillOffset = 48
+MobileActionLayout.narrowHudTop = 133
 
 function MobileActionLayout.launcher(width: number)
 	local narrow = width < 690
-	return if narrow then 3 else 4, if narrow then 36 else 44, if width < 520 then 105 else 8
+	return if narrow then 3 else 4, if narrow then 36 else 44, if width < 520 then MobileActionLayout.narrowHudTop else 8
 end
 
 function MobileActionLayout.mapPosition(width: number): (number, number)

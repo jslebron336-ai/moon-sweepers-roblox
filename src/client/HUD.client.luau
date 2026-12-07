@@ -10,6 +10,7 @@ local player = Players.LocalPlayer
 local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 local T = require(shared:WaitForChild("PlayerLocale"))(player)
 local Rules = require(shared:WaitForChild("Rules"))
+local Heading = require(shared:WaitForChild("HudNavigation"))
 local Meta = require(shared:WaitForChild("LunarMeta"))
 local Onboarding = require(shared:WaitForChild("Onboarding"))
 local sweep = shared:WaitForChild("Sweep")
@@ -145,7 +146,7 @@ local function updateObjective()
 	local full = dust.Value >= capacity
 	local number, instruction = Onboarding.objective(step, equipped ~= nil, full)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	local targetStep, target = Navigation.waypoint(player, step, full)
+	local _, target = Navigation.waypoint(player, step, false)
 	local _, objectiveTarget = Navigation.target(player, if number then step else nil)
 	local distance = if root and objectiveTarget then T("%d m", Navigation.distance(root.Position, objectiveTarget)) else ""
 	local title = if step == "Tile" then T(instruction, Rules.EarlyLoop.tileBonus, player:GetAttribute("MoonTilePercent") or 0)
@@ -163,26 +164,37 @@ local function updateObjective()
 	hud.showObjective(number, title, subtext, distance, not unlocked)
 
 	local depot = shared:GetAttribute("GuideSell")
-	hud.showFull(if dust.Value < capacity then nil elseif root and depot
-		then T("%s · %d m", T("Cargo full"), Navigation.distance(root.Position, depot)) else T("Cargo full"))
 	local camera = workspace.CurrentCamera
-	if root and camera and (target or not touch) then
+	local returnTurn
+	if root and camera then
+		local from = root.Position
 		local forward = camera.CFrame.LookVector
-		local bearing = math.atan2(forward.X, -forward.Z)
-		local turn, marker = 0, ""
-		if target then
-			local delta = target - root.Position
-			local targetBearing = math.atan2(delta.X, -delta.Z)
-			turn = math.deg((targetBearing - bearing + math.pi) % (2 * math.pi) - math.pi)
-			marker = Navigation.icons[targetStep] .. " " .. T("%d m", Navigation.distance(root.Position, target))
+		local bearing = Heading.bearing(forward.X, forward.Z)
+		local function turnTo(point)
+			local delta = point - from
+			return Heading.turn(bearing, Heading.bearing(delta.X, delta.Z))
+		end
+		local markers = {}
+		for index, waypoint in { { "Depot", depot }, { "Fleet bays", Navigation.fleetBay(from) },
+			{ "Upgrades", shared:GetAttribute("GuideUpgrade") }, { "Objective", target } } do
+			local name, point = table.unpack(waypoint)
+			if point then
+				markers[index] = { T(name), T("%d m", Navigation.distance(from, point)), turnTo(point) }
+			end
+		end
+		if full and depot then
+			local _, routeTarget = Navigation.waypoint(player, "Sell", true, true)
+			returnTurn = turnTo(routeTarget or depot)
 		end
 		local directions = { "N", "E", "S", "W" }
-		local heading = math.round(bearing / (math.pi / 2))
+		local heading = math.round(bearing / 90)
 		hud.showCompass({ T(directions[(heading - 1) % 4 + 1]), T(directions[heading % 4 + 1]),
-			T(directions[(heading + 1) % 4 + 1]) }, turn, marker)
+			T(directions[(heading + 1) % 4 + 1]) }, markers)
 	else
 		hud.showCompass(nil)
 	end
+	hud.showFull(if not full then nil elseif root and depot then
+		T("Canister full · %d m", Navigation.distance(root.Position, depot)) else T("Canister full"), returnTurn)
 end
 
 hud.skip.Activated:Connect(function()

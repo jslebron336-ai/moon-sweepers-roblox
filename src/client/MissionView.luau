@@ -17,6 +17,7 @@ local muted = Color3.fromRGB(177, 197, 221)
 local navy = Color3.fromRGB(13, 22, 39)
 local tile = Color3.fromRGB(27, 45, 66)
 local stroke = Color3.fromRGB(72, 111, 145)
+local red = Color3.fromRGB(255, 91, 102)
 
 local function new(class, parent, properties)
 	local item = Instance.new(class)
@@ -152,7 +153,7 @@ function View.create(playerGui, touch, player)
 	player:GetAttributeChangedSignal("DroneDeployed"):Connect(updateDrone)
 	player:GetAttributeChangedSignal("DroneWorking"):Connect(updateDrone)
 	updateDrone()
-	local compass = panel(viewport, 0, 0, 288, 31, navy, 7)
+	local compass = panel(viewport, 0, 0, 328, 51, navy, 7)
 	compass.AnchorPoint = Vector2.new(0.5, 0)
 	compass.Position = UDim2.new(0.5, 0, 0, 5)
 	compass.Visible = false
@@ -160,13 +161,21 @@ function View.create(playerGui, touch, player)
 	local compassScale = new("UIScale", compass, { Scale = 1 })
 	local ticks = {}
 	for i = 1, 3 do
-		ticks[i] = text(compass, 12 + (i - 1) * 120, 1, 24, 13, "", 10, muted, Enum.Font.SourceSansBold)
+		ticks[i] = text(compass, 26 + (i - 1) * 126, 1, 24, 15, "", 12,
+			if i == 2 then white else muted, Enum.Font.SourceSansBold)
 		ticks[i].TextXAlignment = Enum.TextXAlignment.Center
 	end
-	panel(compass, 15, 14, 258, 5, tile, 3)
-	local targetMark = text(compass, 0, 16, 57, 15, "", 12, View.ice, Enum.Font.SourceSansBold)
-	targetMark.AnchorPoint = Vector2.new(0.5, 0)
-	targetMark.TextXAlignment = Enum.TextXAlignment.Center
+	panel(compass, 8, 17, 312, 2, tile, 1)
+	local markers = {}
+	for i = 1, 4 do
+		local cell = panel(compass, 5 + (i - 1) * 80, 22, 78, 25, tile, 5)
+		local tint = if i == 4 then View.ice else white
+		local arrow = text(cell, 3, 5, 14, 14, "▲", 12, tint, Enum.Font.SourceSansBold)
+		arrow.TextXAlignment = Enum.TextXAlignment.Center
+		local name = text(cell, 19, 0, 57, 13, "", 11, tint, Enum.Font.SourceSansBold)
+		local distance = text(cell, 19, 12, 57, 12, "", 11, muted, Enum.Font.SourceSansBold)
+		markers[i] = { cell, arrow, name, distance }
+	end
 
 	local objective = panel(viewport, 0, 0, 328, 62, navy, 11)
 	objective.AnchorPoint = Vector2.new(0.5, 0)
@@ -192,9 +201,11 @@ function View.create(playerGui, touch, player)
 	local fullPill = panel(viewport, 0, 0, MobileActionLayout.cargoPillWidth, MobileActionLayout.cargoPillHeight, navy, 12)
 	fullPill.AnchorPoint = Vector2.new(0.5, 1)
 	fullPill.Visible = false
-	outline(fullPill, View.amber)
-	local fullCaption = text(fullPill, 6, 0, 194, 27, "", 14, View.amber, Enum.Font.SourceSansBold)
-	fullCaption.Size = UDim2.new(1, -12, 1, 0)
+	outline(fullPill, red)
+	local fullArrow = text(fullPill, 9, 4, 19, 19, "▲", 16, red, Enum.Font.SourceSansBold)
+	fullArrow.TextXAlignment = Enum.TextXAlignment.Center
+	local fullCaption = text(fullPill, 32, 0, 168, 27, "", 14, white, Enum.Font.SourceSansBold)
+	fullCaption.Size = UDim2.new(1, -42, 1, 0)
 	fullCaption.TextScaled = true
 	new("UITextSizeConstraint", fullCaption, { MaxTextSize = 14 })
 	fullCaption.TextXAlignment = Enum.TextXAlignment.Center
@@ -258,10 +269,10 @@ function View.create(playerGui, touch, player)
 		local bannerScale = math.clamp((size.X - 20) / 328, 0.55, 1)
 		objectiveScale.Scale = bannerScale
 		compassScale.Scale = bannerScale
-		objective.Position = UDim2.new(0.5, 0, 0, 12 + 31 * bannerScale)
+		objective.Position = UDim2.new(0.5, 0, 0, 12 + 51 * bannerScale)
 		hudScale.Scale = factor
 		card.Position = if touch then pos(10, MobileActionLayout.statsTop(size.X)) else UDim2.new(0, 10, 1, -154)
-		sector.Position = UDim2.new(1, -10, 0, if size.X < 555 then 105 else 8)
+		sector.Position = UDim2.new(1, -10, 0, if size.X < 570 then MobileActionLayout.narrowHudTop else 8)
 		restingScale = math.clamp(size.X / 335, 0.9, 1)
 		local clearance = if touch then 75 else 68
 		local stackX, maxWidth = size.X / 2, MobileActionLayout.cargoPillWidth
@@ -337,7 +348,7 @@ function View.create(playerGui, touch, player)
 			auto.BackgroundColor3 = if toggled then Color3.fromRGB(21, 94, 91) else Color3.fromRGB(56, 49, 89)
 			showSweepIcon(previewTool)
 		end,
-		showCompass = function(captions, angle, target)
+		showCompass = function(captions, waypoints)
 			local visible = captions ~= nil
 			if compass.Visible ~= visible then
 				compass.Visible = visible
@@ -347,11 +358,17 @@ function View.create(playerGui, touch, player)
 				for i, tick in ticks do
 					tick.Text = captions[i]
 				end
-				targetMark.Position = pos(144 + math.clamp(angle / 85, -1, 1) * 110, 16)
-				targetMark.Text = target
+				for i, marker in markers do
+					local waypoint = waypoints[i]
+					local cell, arrow, name, distance = table.unpack(marker)
+					cell.Visible = waypoint ~= nil
+					if waypoint then
+						name.Text, distance.Text, arrow.Rotation = table.unpack(waypoint)
+					end
+				end
 			end
 		end,
-		showFull = function(caption)
+		showFull = function(caption, angle)
 			local visible = caption ~= nil
 			if fullPill.Visible ~= visible then
 				fullPill.Visible = visible
@@ -359,6 +376,8 @@ function View.create(playerGui, touch, player)
 			end
 			if visible then
 				fullCaption.Text = caption
+				fullArrow.Visible = angle ~= nil
+				fullArrow.Rotation = angle or 0
 			end
 		end,
 		showObjective = function(step, title, cargo, distance, canSkip)
@@ -401,11 +420,12 @@ function View.create(playerGui, touch, player)
 			setCredits(credits)
 			setCargo(dust, capacity)
 			cargoHeading.Text = if dust >= capacity then T("CARGO FULL") else T("DUST CARGO")
-			cargoHeading.TextColor3 = if dust >= capacity then View.amber else muted
+			cargoHeading.TextColor3 = if dust >= capacity then red else muted
 			cargoFull = dust >= capacity
 			updateDrone()
 			local cargoRatio = math.clamp(dust / capacity, 0, 1)
-			animate(tankFill, { Size = UDim2.new(1, -4, 0, math.round(cargoRatio * 44)) })
+			animate(tankFill, { Size = UDim2.new(1, -4, 0, math.round(cargoRatio * 44)),
+				BackgroundColor3 = if cargoFull then red else View.amber })
 			local ratio = math.clamp(cleaned / math.max(1, total), 0, 1)
 			zoneHeading.Text = T("MOON CLEAN")
 			progress.Text = string.format("%d%%", math.floor(ratio * 100))

@@ -2,12 +2,14 @@ local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Dock = require(script.Parent.ActionDock)
 local make = require(script.Parent.ButtonStyle).make
+local Audio = require(script.Parent.MissionAudio)
 local Shortcuts = {}
 
 function Shortcuts.mount(player, playerGui, T, toggleCamera)
 	local shared = ReplicatedStorage:WaitForChild("MoonSweepers")
 	local remote = shared:WaitForChild("GuidanceAction")
 	local Guidance = require(shared:WaitForChild("ProgressionGuidance"))
+	local Settings = require(shared:WaitForChild("MissionSettings"))
 	local toolLevel = player:WaitForChild("MoonInventory"):WaitForChild("ToolLevel")
 	local cyan = Color3.fromRGB(112, 245, 223)
 	local white = Color3.fromRGB(239, 247, 255)
@@ -21,13 +23,13 @@ function Shortcuts.mount(player, playerGui, T, toggleCamera)
 	})
 	local panel = make("Frame", shade, {
 		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(440, 210), BackgroundColor3 = navy,
+		Size = UDim2.fromOffset(440, 388), BackgroundColor3 = navy,
 	})
 	make("UICorner", panel, { CornerRadius = UDim.new(0, 14) })
 	make("UIStroke", panel, { Color = cyan, Transparency = 0.3 })
 	local scale = make("UIScale", panel, {})
 	local function fit()
-		scale.Scale = math.clamp((shade.AbsoluteSize.X - 24) / 440, 0.5, 1)
+		scale.Scale = math.clamp(math.min((shade.AbsoluteSize.X - 24) / 440, (shade.AbsoluteSize.Y - 16) / 388), 0.35, 1)
 	end
 	shade:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 	fit()
@@ -54,6 +56,85 @@ function Shortcuts.mount(player, playerGui, T, toggleCamera)
 	make("UITextSizeConstraint", guide, { MaxTextSize = 22 })
 	local hint = label(panel, "TextLabel", T("Auto hides the line at tool level 3."), 30, 173, 380, 24)
 	make("UITextSizeConstraint", hint, { MaxTextSize = 17 })
+
+	local function slider(channel, y)
+		local attribute = "Moon" .. channel .. "Volume"
+		local value = label(panel, "TextLabel", "", 30, y, 380, 20)
+		value.TextXAlignment = Enum.TextXAlignment.Left
+		make("UITextSizeConstraint", value, { MaxTextSize = 18 })
+		local hit = label(panel, "TextButton", "", 30, y + 16, 380, 34)
+		local track = make("Frame", hit, {
+			Size = UDim2.new(1, -16, 0, 6), Position = UDim2.new(0, 8, 0.5, -3),
+			BackgroundColor3 = Color3.fromRGB(57, 77, 104), BorderSizePixel = 0,
+		})
+		local fill = make("Frame", track, { BackgroundColor3 = cyan, BorderSizePixel = 0 })
+		local thumb = make("Frame", track, {
+			AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(18, 18),
+			BackgroundColor3 = cyan, BorderSizePixel = 0,
+		})
+		make("UICorner", thumb, { CornerRadius = UDim.new(1, 0) })
+		local drag, current
+		local function draw(volume)
+			current = volume
+			fill.Size = UDim2.fromScale(volume / 100, 1)
+			thumb.Position = UDim2.fromScale(volume / 100, 0.5)
+			value.Text = T("%s · %d%%", T(channel), volume)
+		end
+		local function apply(input)
+			local ratio = (input.Position.X - track.AbsolutePosition.X) / math.max(1, track.AbsoluteSize.X)
+			draw(math.round(math.clamp(ratio, 0, 1) * 100))
+			Audio[channel].Volume = current / 100
+		end
+		hit.InputBegan:Connect(function(input)
+			if drag or player:GetAttribute(attribute) == nil then return end
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				drag = input
+				apply(input)
+			end
+		end)
+		UserInputService.InputChanged:Connect(function(input)
+			if drag and (input == drag or (drag.UserInputType == Enum.UserInputType.MouseButton1
+				and input.UserInputType == Enum.UserInputType.MouseMovement)) then apply(input) end
+		end)
+		UserInputService.InputEnded:Connect(function(input)
+			if input == drag then
+				drag = nil
+				remote:FireServer(channel, current)
+			end
+		end)
+		local function sync()
+			if not drag then draw(Settings.volume(player:GetAttribute(attribute))) end
+		end
+		player:GetAttributeChangedSignal(attribute):Connect(sync)
+		sync()
+	end
+	slider("Music", 203)
+	slider("SFX", 255)
+
+	local rescue = label(panel, "TextButton", "", 30, 314, 380, 48)
+	rescue.BackgroundColor3, rescue.BackgroundTransparency, rescue.TextColor3 = cyan, 0, navy
+	make("UICorner", rescue, { CornerRadius = UDim.new(0, 8) })
+	make("UITextSizeConstraint", rescue, { MaxTextSize = 20 })
+	local function refreshRescue()
+		local remaining = Settings.cooldownRemaining(player:GetAttribute("MoonSafeGroundAt"), workspace:GetServerTimeNow())
+		local driving = player:GetAttribute("MoonFleetVehicle") ~= nil
+		rescue.Interactable = not driving and remaining == 0
+		rescue.Text = if driving then T("Exit your vehicle first") elseif remaining > 0
+			then T("Safe ground available in %d s", remaining) else T("Stuck? Move to safe ground")
+		rescue.BackgroundColor3 = if rescue.Interactable then cyan else Color3.fromRGB(156, 173, 196)
+	end
+	rescue.Activated:Connect(function()
+		remote:FireServer("SafeGround")
+	end)
+	player:GetAttributeChangedSignal("MoonSafeGroundAt"):Connect(refreshRescue)
+	player:GetAttributeChangedSignal("MoonFleetVehicle"):Connect(refreshRescue)
+	screen:GetPropertyChangedSignal("Enabled"):Connect(refreshRescue)
+	task.spawn(function()
+		while screen.Parent do
+			if screen.Enabled then refreshRescue() end
+			task.wait(0.25)
+		end
+	end)
 	local function refresh()
 		camera.Visible = player:GetAttribute("MoonFleetVehicle") == nil
 		local cameraMode = T(if player.CameraMode == Enum.CameraMode.LockFirstPerson then "Third person" else "First person")
@@ -87,6 +168,7 @@ function Shortcuts.mount(player, playerGui, T, toggleCamera)
 	player:GetAttributeChangedSignal("MoonGuideMode"):Connect(refresh)
 	toolLevel.Changed:Connect(refresh)
 	refresh()
+	refreshRescue()
 end
 
 return Shortcuts
