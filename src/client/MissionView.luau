@@ -258,8 +258,11 @@ function View.create(playerGui, touch, player)
 	local toastLine = outline(toast)
 	local toastMotion = new("UIScale", toast, { Scale = 1 })
 	local toastGlyph = icon(toast, 10, 12, "✓", View.ice)
+	local toastBadge = toastGlyph.Parent
 	local toastTitle = text(toast, 46, 5, 249, 19, "", 13, white, Enum.Font.GothamBold)
 	local toastDetail = text(toast, 46, 25, 249, 17, "", 11, muted)
+	new("UITextSizeConstraint", toastTitle, { MaxTextSize = 13 })
+	new("UITextSizeConstraint", toastDetail, { MaxTextSize = 11 })
 	local toastScale = 1
 	local sequence = 0
 	local jump
@@ -269,6 +272,12 @@ function View.create(playerGui, touch, player)
 		local jumpLeft = if jump and jump:IsDescendantOf(playerGui) and jump.AbsoluteSize.X > 0
 			then jump.AbsolutePosition.X - viewport.AbsolutePosition.X else nil
 		local short = touch and MobileActionLayout.shortLandscape(size.X, size.Y)
+		toastBadge.Visible = not short
+		toastTitle.TextScaled, toastDetail.TextScaled = short, short
+		toastTitle.Position, toastDetail.Position = if short then pos(4, 1) else pos(46, 5),
+			if short then pos(4, 11) else pos(46, 25)
+		toastTitle.Size, toastDetail.Size = if short then UDim2.new(1, -8, 0, 10) else pos(249, 19),
+			if short then UDim2.new(1, -8, 0, 10) else pos(249, 17)
 		local bannerScale = math.clamp((size.X - 20) / 328, 0.55, 1)
 		objective.Size = pos(328, if short then 34 else 62)
 		objectiveIcon.Visible, stepLabel.Visible = not short, not short
@@ -290,8 +299,9 @@ function View.create(playerGui, touch, player)
 			actionScale.Scale, action.Position = restingScale, pos(layout.actionX, layout.trayBottom)
 			fullPill.Position, fullPill.Size = pos(layout.cargoX, layout.trayBottom),
 				pos(layout.cargoWidth, MobileActionLayout.cargoPillHeight)
-			toast.Position = pos(layout.center, size.Y - 6)
-			toastScale = math.min(0.8, 328 * layout.headerScale / 304)
+			local notice = layout.toast
+			toast.Position, toast.Size = pos(notice.x + notice.width / 2, notice.y + notice.height), pos(notice.width, notice.height)
+			toastScale = 1
 			toastMotion.Scale = toastScale
 			return
 		end
@@ -332,6 +342,7 @@ function View.create(playerGui, touch, player)
 		fullPill.Position = UDim2.new(0, stackX, 1, -clearance - fullOffset)
 		fullPill.Size = pos(math.min(MobileActionLayout.cargoPillWidth, maxWidth), MobileActionLayout.cargoPillHeight)
 		toast.Position = UDim2.new(0.5, 0, 1, -clearance - (if fullPill.Visible and action.Visible then 81 else 41))
+		toast.Size = pos(304, 50)
 		toastScale = math.min(1, (size.X - 18) / 304)
 		toastMotion.Scale = math.max(0.3, toastScale)
 	end

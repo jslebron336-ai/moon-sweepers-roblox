@@ -685,6 +685,12 @@ do
 				assert(math.min(layout.sweepSize, layout.autoSize) >= 38)
 				assert(layout.trayBottom + 8 <= height - layout.bottom - math.max(layout.sweepSize, layout.autoSize, MobileActionLayout.hammerHeight))
 				assert(layout.bottom >= MobileActionLayout.hotbarBottom + MobileActionLayout.hotbarHeight * MobileActionLayout.shortHotbarScale + 4)
+				local factory, toast = layout.factory, layout.toast
+				assert(factory.y >= layout.trayBottom + 3.999 and factory.x + factory.width < toast.x)
+				assert(toast.y + toast.height + 3.999 <= height - layout.bottom - math.max(layout.autoSize, layout.sweepSize))
+				assert(factory.y + factory.height + 2 <= height - layout.bottom - MobileActionLayout.hammerHeight)
+				assert(toast.y + toast.height < height - MobileActionLayout.hotbarBottom
+					- MobileActionLayout.hotbarHeight * MobileActionLayout.shortHotbarScale)
 			end
 		end
 	end

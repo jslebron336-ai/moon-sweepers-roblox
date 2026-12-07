@@ -12,7 +12,7 @@ MobileActionLayout.cargoPillOffset = 48
 MobileActionLayout.narrowHudTop = 133
 MobileActionLayout.hotbarHeight = 58
 MobileActionLayout.hotbarBottom = 8
-MobileActionLayout.shortHotbarScale = 0.65
+MobileActionLayout.shortHotbarScale = 0.5
 
 function MobileActionLayout.launcher(width: number)
 	local narrow = width < 690
@@ -91,22 +91,34 @@ function MobileActionLayout.landscape(width: number, height: number, jumpLeft: n
 	local left, right = dock.x + dock.width + 8, width - 82
 	local laneWidth = math.max(1, right - left)
 	local center = left + laneWidth / 2
-	local headerScale = math.min(1, laneWidth / 328)
+	local pairedActionWidth = math.min(184, (laneWidth - 6) * 0.47)
+	local trayReserve = math.max(42 * pairedActionWidth / 184, MobileActionLayout.cargoPillHeight)
+	local statusHeight = 22
+	local bottom = MobileActionLayout.buildBottom(width, height)
+	local upperLimit = height - bottom - MobileActionLayout.hammerHeight - 4
+	local headerScale = math.min(1, laneWidth / 328, math.max(0.32, (upperLimit - 20 - trayReserve - statusHeight) / 85))
 	local objectiveY = 5 + 51 * headerScale + 5
 	local trayY = objectiveY + 34 * headerScale + 6
-	local actionWidth = if action and full then math.min(184, (laneWidth - 6) * 0.47) else math.min(184, laneWidth)
+	local actionWidth = if action and full then pairedActionWidth
+		else math.min(laneWidth, math.max(pairedActionWidth, 184 * MobileActionLayout.cargoPillHeight / 42))
 	local cargoWidth = math.min(MobileActionLayout.cargoPillWidth, if action and full then laneWidth - 6 - actionWidth else laneWidth)
 	local trayWidth = actionWidth + cargoWidth + 6
 	local actionX = if full then center - (trayWidth - actionWidth) / 2 else center
 	local cargoX = if action then center + (trayWidth - cargoWidth) / 2 else center
 	local actionHeight = 42 * actionWidth / 184
 	local trayHeight = math.max(if action then actionHeight else 0, if full then MobileActionLayout.cargoPillHeight else 0)
+	local feedbackY = trayY + trayReserve + 4
+	local feedbackWidth = math.min(356, laneWidth)
+	local factoryWidth = math.floor((feedbackWidth - 6) * 0.53)
+	local feedbackLeft = center - feedbackWidth / 2
+	local toast = { x = feedbackLeft + factoryWidth + 6, y = feedbackY, width = feedbackWidth - factoryWidth - 6, height = statusHeight }
+	local factory = { x = feedbackLeft, y = feedbackY, width = factoryWidth, height = statusHeight }
 	local rightEdge, _, sweepSize, _, autoSize = MobileActionLayout.fit(width, height, jumpLeft)
-	local bottom = MobileActionLayout.buildBottom(width, height)
-	local controlHeight = math.max(0, height - bottom - trayY - trayHeight - 8)
+	local controlHeight = math.max(0, height - bottom - feedbackY - toast.height - 4)
 	sweepSize, autoSize = math.min(sweepSize, controlHeight), math.min(autoSize, controlHeight)
 	return {
-		dock = dock, map = map, statsY = 139, statsScale = math.min(0.68, (height - 139 - 4) / 148),
+		dock = dock, map = map, toast = toast, factory = factory,
+		statsY = 139, statsScale = math.min(0.68, (height - 139 - 4) / 148),
 		center = center, headerScale = headerScale, objectiveY = objectiveY,
 		sectorScale = 0.65, sectorY = 48,
 		actionX = actionX, actionWidth = actionWidth, cargoX = cargoX, cargoWidth = cargoWidth,

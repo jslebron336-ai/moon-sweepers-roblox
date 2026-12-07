@@ -41,15 +41,24 @@ function View.mount(player, shared, T, touch, mouse)
 	make("UIStroke", card, { Color = rgb(105, 247, 210), Transparency = 0.4 })
 	local title, detail, status = label(card, 3, 21, 17), label(card, 24, 30, 15), label(card, 55, 22, 14)
 	local icon = Art.image(card, nil, UDim2.fromOffset(4, 9), UDim2.fromOffset(55, 55))
-	for _, item in { title, detail, status } do
-		item.Position += UDim2.fromOffset(55, 0)
-		item.Size -= UDim2.fromOffset(55, 0)
-	end
 	local function fit()
+		local size = gui.AbsoluteSize
+		local short = touch and Layout.shortLandscape(size.X, size.Y)
+		icon.Visible, status.Visible = not short, not short
+		title.Position = UDim2.fromOffset(if short then 4 else 60, if short then 0 else 3)
+		title.Size = UDim2.new(1, if short then -8 else -65, 0, if short then 11 else 21)
+		detail.Position = UDim2.fromOffset(if short then 4 else 60, if short then 11 else 24)
+		detail.Size = UDim2.new(1, if short then -8 else -65, 0, if short then 11 else 30)
+		status.Position, status.Size = UDim2.fromOffset(60, 55), UDim2.new(1, -65, 0, 22)
+		if short then
+			local rect = Layout.landscape(size.X, size.Y, nil, false, false).factory
+			card.Position = UDim2.fromOffset(rect.x + rect.width / 2, rect.y + rect.height)
+			card.Size = UDim2.fromOffset(rect.width, rect.height)
+			return
+		end
 		if touch then
-			local size = gui.AbsoluteSize
 			local center, width = Layout.hammerRow(size.X)
-			card.Position, card.Size = UDim2.new(0, center, 1, -Layout.buildBottom(size.X, size.Y) - Layout.hammerHeight - 7), UDim2.fromOffset(width, 80)
+			card.Position, card.Size = UDim2.new(0, center, 1, -Layout.hammerBottom - Layout.hammerHeight - 7), UDim2.fromOffset(width, 80)
 		else
 			card.Position, card.Size = UDim2.new(0.5, 0, 1, -82), UDim2.new(1, -32, 0, 80)
 		end
