@@ -28,9 +28,10 @@ function Layout.depotWaypoint(x: number, z: number): (number, number)
 		if math.abs(x) > 4 then return 0, z end
 		return 0, Layout.depotApproachZ
 	end
-	if Layout.atAutomaticDepot(x, z) or (math.abs(x) < 7 and z >= Layout.depotApproachZ - tolerance) then
+	if Layout.atAutomaticDepot(x, z) then
 		return 0, Layout.depotApproachZ
 	end
+	if math.abs(x) < 7 and z >= Layout.depotApproachZ - tolerance then return 0, z end
 
 	local roomSlot = math.round(x / Layout.roomSpacing)
 	local roomX = roomSlot * Layout.roomSpacing
@@ -48,7 +49,12 @@ function Layout.depotWaypoint(x: number, z: number): (number, number)
 	end
 
 	if distanceFromLane <= tolerance then return x, Layout.depotApproachZ end
-	if math.abs(x) <= 6.5 then return laneX, z end
+	local lateralDistance = math.abs(x)
+	if lateralDistance <= 6.5
+		or (lateralDistance <= 11 and z <= -29)
+		or (lateralDistance <= 15.25 and z >= -20.1) then
+		return laneX, z
+	end
 	if math.abs(z - crossAisleZ) > tolerance then return x, crossAisleZ end
 	return laneX, z
 end

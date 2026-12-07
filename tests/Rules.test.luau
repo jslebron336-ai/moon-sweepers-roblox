@@ -103,6 +103,11 @@ do
 	for index = 2, 3 do
 		assertDepotRoute(Rules.Zones[index].name .. " airlock return", Rules.Zones[index].gateX, Outpost.roomZ + 11)
 	end
+	assertDepotRoute("Hall beside depot (east)", 11, -7)
+	assertDepotRoute("Hall beside depot (west)", -8.9, -7)
+	for _, side in { -1, 1 } do
+		assertDepotRoute("Hall between wings", side * 8.5, -38)
+	end
 	print("Moon Sweepers connected outpost layout: all assertions passed")
 end
 
