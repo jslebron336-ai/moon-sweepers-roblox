@@ -81,7 +81,9 @@ end
 
 local header = block(card, 7, 7, 446, 44, gold, 11)
 text("TextLabel", header, 11, 0, 360, 44, T("Upgrade Tree"), 27, Style.ink)
-local balance = text("TextLabel", card, 17, 55, 425, 23, "", 17, gold)
+local balance = text("TextLabel", card, 17, 55, 216, 23, "", 17, gold)
+local runNote = text("TextLabel", card, 233, 55, 210, 23, T("Upgrades reset on Rebirth"), 15, muted)
+runNote.TextXAlignment = Enum.TextXAlignment.Right
 local close = text("TextButton", header, 402, 0, 44, 44, "×", 29, Style.ink)
 close.TextXAlignment = Enum.TextXAlignment.Center
 close.Modal = true
@@ -94,7 +96,7 @@ local rows = {}
 local selected, selectedTier
 local routedSelection = false
 local graph = block(card, 11, 84, 438, 143, rgb(13, 23, 43), 11)
-local root = block(graph, 7, 55, 44, 44, gold, 22)
+local root = block(graph, 7, 92, 44, 44, gold, 22)
 block(root, 10, 11, 24, 17, Style.ink, 3)
 block(root, 13, 14, 18, 11, cyan, 2)
 block(root, 16, 29, 12, 4, Style.ink, 2)
@@ -130,9 +132,16 @@ local function price(row, tier)
 		row.id == "storage" and player:GetAttribute("MoonFreePackUpgrade") == true)
 end
 
+local function rowArt(row, tier)
+	return if row.art then Art.upgrades[row.art] else Art[row.id][tier]
+end
+
 local function render()
 	balance.Text = T("BALANCE   %d CR", credits.Value)
 	for _, row in rows do
+		row.lane.Visible = row == selected
+		row.tab.BackgroundColor3 = if row == selected then row.tint else rgb(31, 44, 68)
+		row.tabLabel.TextColor3 = if row == selected then Style.ink else pale
 		for tier, node in row.nodes do
 			local state = Tree.state(row.level.Value, tier)
 			local focus = selected == row and selectedTier == tier
@@ -147,8 +156,8 @@ local function render()
 	end
 	if not selected then return end
 	local tier, row = selectedTier, selected
-	selectedArt.Image = Art.content(Art[row.id][tier])
-	currentArt.Image = Art.content(Art[row.id][tier - 1])
+	selectedArt.Image = Art.content(rowArt(row, tier))
+	currentArt.Image = if row.art then "" else Art.content(rowArt(row, tier - 1))
 	local state, cost = Tree.state(row.level.Value, tier), price(row, tier)
 	heading.Text = if row.id == "tools" then T(row.tiers[tier - 1].name) .. "  →  " .. T(row.tiers[tier].name)
 		else T(row.name) .. "  ·  " .. T("Level %d → %d", tier - 1, tier)
@@ -164,33 +173,41 @@ local function render()
 	buy.BackgroundColor3 = if buy.Interactable then row.tint else rgb(95, 114, 141)
 end
 
-local function line(x1, y1, x2, y2, tint)
-	local link = block(graph, (x1 + x2) / 2, (y1 + y2) / 2, math.sqrt((x2 - x1)^2 + (y2 - y1)^2), 3, tint, 2)
-	link.AnchorPoint = Vector2.new(0.5, 0.5)
-	link.Rotation = math.deg(math.atan2(y2 - y1, x2 - x1))
-end
-
-for index, config in {
+local branches = {
 	{ id = "tools", target = "Upgrade", name = "02 Tools", level = "ToolLevel", tiers = Rules.Tools, tint = gold },
-	{ id = "storage", target = "Backpack", name = "03 Backpack", level = "PackLevel", tiers = Rules.Packs, tint = cyan },
-} do
-	local level = inventory:WaitForChild(config.level)
+	{ id = "storage", target = "Backpack", name = "Canister", level = "PackLevel", tiers = Rules.Packs, tint = cyan },
+}
+for _, branch in Tree.specialties do
+	table.insert(branches, { id = branch.id, target = "Upgrade", name = branch.name, tiers = branch.tiers, tint = cyan, art = branch.art })
+end
+for index, config in branches do
+	local attribute = "MoonRunUpgrade_" .. config.id
+	local level = if config.level then inventory:WaitForChild(config.level) else { Value = player:GetAttribute(attribute) or 1 }
 	local row = { id = config.id, target = config.target, name = config.name, tiers = config.tiers,
-		level = level, tint = config.tint, nodes = {}, near = false }
+		level = level, tint = config.tint, nodes = {}, near = false, art = config.art }
 	rows[config.id] = row
-	local y = 48 + (index - 1) * 66
+	local tab = text("TextButton", graph, 7 + ((index - 1) % 4) * 106, 6 + math.floor((index - 1) / 4) * 40,
+		102, 36, "", 16, pale)
+	tab.BackgroundTransparency = 0
+	make("UICorner", tab, { CornerRadius = UDim.new(0, 7) })
+	Art.image(tab, rowArt(row, 1), UDim2.fromOffset(4, 7), UDim2.fromOffset(22, 22))
+	local tabLabel = text("TextLabel", tab, 28, 0, 70, 36, T(row.name), 16, pale)
+	tabLabel.TextScaled = true
+	make("UITextSizeConstraint", tabLabel, { MaxTextSize = 16 })
+	row.tab, row.tabLabel = tab, tabLabel
+	local lane = make("Frame", graph, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false })
+	row.lane = lane
+	local y = 114
 	local wire = row.tint:Lerp(Style.ink, 0.44)
-	text("TextLabel", graph, 62, y - 46, 300, 24, T(row.name), 17, row.tint)
-	line(50, 77, 85, y, wire)
-	line(85, y, 401, y, wire)
+	block(lane, 50, y - 1, 37 + (#row.tiers - 2) * 62, 3, wire, 2)
 	for tier = 2, #row.tiers do
 		local x = 60 + (tier - 2) * 62
-		local node = text("TextButton", graph, x, y - 21, 54, 42, "", 17, pale)
+		local node = text("TextButton", lane, x, y - 21, 54, 42, "", 17, pale)
 		node.BackgroundTransparency = 0
 		node.BorderSizePixel = 0
 		make("UICorner", node, { CornerRadius = UDim.new(0, 13) })
 		local stroke = make("UIStroke", node, { Color = row.tint, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
-		Art.image(node, Art[row.id][tier], UDim2.fromOffset(5, 0), UDim2.fromOffset(24, 23))
+		Art.image(node, rowArt(row, tier), UDim2.fromOffset(5, 0), UDim2.fromOffset(24, 23))
 		local number = text("TextLabel", node, 28, 0, 24, 23, tostring(tier), 16, pale)
 		local cost = text("TextLabel", node, 2, 22, 50, 17, "", 13, muted)
 		number.TextXAlignment, cost.TextXAlignment = Enum.TextXAlignment.Center, Enum.TextXAlignment.Center
@@ -202,7 +219,13 @@ for index, config in {
 			render()
 		end)
 	end
-	level.Changed:Connect(function()
+	tab.Activated:Connect(function()
+		selected, selectedTier = row, math.min(level.Value + 1, #row.tiers)
+		render()
+	end)
+	local changed = if config.level then level.Changed else player:GetAttributeChangedSignal(attribute)
+	changed:Connect(function()
+		if not config.level then level.Value = player:GetAttribute(attribute) or 1 end
 		if player:GetAttribute("MoonUpgradeWaypoint") == config.target then
 			player:SetAttribute("MoonUpgradeWaypoint", nil)
 		end

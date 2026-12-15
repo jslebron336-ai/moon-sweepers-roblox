@@ -52,3 +52,7 @@ The IDs in `src/shared/CosmeticsConfig.luau` are disabled placeholders. For a se
 Publish a separate test experience, then enable **Game Settings → Security → Enable Studio Access to API Services** there. Earn credits and buy a sweeper and a backpack upgrade, stop the playtest, then rejoin as the same player. Confirm that the credit balance and both upgrades are restored and dust starts at zero. With API access disabled, the game remains playable but progress lasts only for that session. Avoid enabling Studio API access on the live experience: Studio can write to the same DataStores as live players.
 
 请发布一个独立的测试体验，在 **Game Settings → Security** 中开启 **Enable Studio Access to API Services**。出售月尘赚取金币并升级清扫工具和背包，然后结束试玩，用同一玩家重新加入。确认金币和两项升级已恢复、月尘归零。关闭 API 访问后仍可试玩，但不会保存进度。不要在正式体验中开启该设置，否则 Studio 可能会写入正式玩家的存档。
+
+Use the private [Moon Sweepers TEST](https://www.roblox.com/games/92732979025937/) experience (universe `10782035694`, place `92732979025937`) for Studio DataStore checks. Do not enable Studio API access on the live universe `10780959216`.
+
+使用私有测试体验 **Moon Sweepers TEST**（Universe ID：`10782035694`，Place ID：`92732979025937`）验证 Studio 存档。不要在正式体验 `10780959216` 中开启 Studio API 访问。
